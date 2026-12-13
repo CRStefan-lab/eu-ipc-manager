@@ -1,0 +1,410 @@
+IPC Manager
+Copyright (c) 2025-2026 Dr. Chitu Robert Stefan, Romania
+
+The source code of IPC Manager is licensed under the European Union Public
+Licence v. 1.2 (EUPL-1.2). The documentation (docs/, README.md), the country
+profiles (profiles/) and the synthetic demo data (dev-tools/demo_data*.json)
+are licensed under Creative Commons Attribution-ShareAlike 4.0 International
+(CC BY-SA 4.0): see LICENSES/CC-BY-SA-4.0.txt. The third-party libraries in
+src/lib keep their own licences: see src/lib/LIBRARIES.md and
+src/lib/licenses/.
+
+Below are the English and the Romanian versions of the EUPL-1.2, unchanged as
+published by the European Commission (Commission Implementing Decision (EU)
+2017/863, OJ L 128, 19.5.2017). Under Article 13 of the Licence, all
+linguistic versions approved by the European Commission have identical value.
+
+================================================================================
+EUPL-1.2 — English
+================================================================================
+
+                      EUROPEAN UNION PUBLIC LICENCE v. 1.2
+                      EUPL © the European Union 2007, 2016
+
+This European Union Public Licence (the ‘EUPL’) applies to the Work (as defined
+below) which is provided under the terms of this Licence. Any use of the Work,
+other than as authorised under this Licence is prohibited (to the extent such
+use is covered by a right of the copyright holder of the Work).
+
+The Work is provided under the terms of this Licence when the Licensor (as
+defined below) has placed the following notice immediately following the
+copyright notice for the Work:
+
+        Licensed under the EUPL
+
+or has expressed by any other means his willingness to license under the EUPL.
+
+1. Definitions
+
+In this Licence, the following terms have the following meaning:
+
+- ‘The Licence’: this Licence.
+
+- ‘The Original Work’: the work or software distributed or communicated by the
+  Licensor under this Licence, available as Source Code and also as Executable
+  Code as the case may be.
+
+- ‘Derivative Works’: the works or software that could be created by the
+  Licensee, based upon the Original Work or modifications thereof. This Licence
+  does not define the extent of modification or dependence on the Original Work
+  required in order to classify a work as a Derivative Work; this extent is
+  determined by copyright law applicable in the country mentioned in Article 15.
+
+- ‘The Work’: the Original Work or its Derivative Works.
+
+- ‘The Source Code’: the human-readable form of the Work which is the most
+  convenient for people to study and modify.
+
+- ‘The Executable Code’: any code which has generally been compiled and which is
+  meant to be interpreted by a computer as a program.
+
+- ‘The Licensor’: the natural or legal person that distributes or communicates
+  the Work under the Licence.
+
+- ‘Contributor(s)’: any natural or legal person who modifies the Work under the
+  Licence, or otherwise contributes to the creation of a Derivative Work.
+
+- ‘The Licensee’ or ‘You’: any natural or legal person who makes any usage of
+  the Work under the terms of the Licence.
+
+- ‘Distribution’ or ‘Communication’: any act of selling, giving, lending,
+  renting, distributing, communicating, transmitting, or otherwise making
+  available, online or offline, copies of the Work or providing access to its
+  essential functionalities at the disposal of any other natural or legal
+  person.
+
+2. Scope of the rights granted by the Licence
+
+The Licensor hereby grants You a worldwide, royalty-free, non-exclusive,
+sublicensable licence to do the following, for the duration of copyright vested
+in the Original Work:
+
+- use the Work in any circumstance and for all usage,
+- reproduce the Work,
+- modify the Work, and make Derivative Works based upon the Work,
+- communicate to the public, including the right to make available or display
+  the Work or copies thereof to the public and perform publicly, as the case may
+  be, the Work,
+- distribute the Work or copies thereof,
+- lend and rent the Work or copies thereof,
+- sublicense rights in the Work or copies thereof.
+
+Those rights can be exercised on any media, supports and formats, whether now
+known or later invented, as far as the applicable law permits so.
+
+In the countries where moral rights apply, the Licensor waives his right to
+exercise his moral right to the extent allowed by law in order to make effective
+the licence of the economic rights here above listed.
+
+The Licensor grants to the Licensee royalty-free, non-exclusive usage rights to
+any patents held by the Licensor, to the extent necessary to make use of the
+rights granted on the Work under this Licence.
+
+3. Communication of the Source Code
+
+The Licensor may provide the Work either in its Source Code form, or as
+Executable Code. If the Work is provided as Executable Code, the Licensor
+provides in addition a machine-readable copy of the Source Code of the Work
+along with each copy of the Work that the Licensor distributes or indicates, in
+a notice following the copyright notice attached to the Work, a repository where
+the Source Code is easily and freely accessible for as long as the Licensor
+continues to distribute or communicate the Work.
+
+4. Limitations on copyright
+
+Nothing in this Licence is intended to deprive the Licensee of the benefits from
+any exception or limitation to the exclusive rights of the rights owners in the
+Work, of the exhaustion of those rights or of other applicable limitations
+thereto.
+
+5. Obligations of the Licensee
+
+The grant of the rights mentioned above is subject to some restrictions and
+obligations imposed on the Licensee. Those obligations are the following:
+
+Attribution right: The Licensee shall keep intact all copyright, patent or
+trademarks notices and all notices that refer to the Licence and to the
+disclaimer of warranties. The Licensee must include a copy of such notices and a
+copy of the Licence with every copy of the Work he/she distributes or
+communicates. The Licensee must cause any Derivative Work to carry prominent
+notices stating that the Work has been modified and the date of modification.
+
+Copyleft clause: If the Licensee distributes or communicates copies of the
+Original Works or Derivative Works, this Distribution or Communication will be
+done under the terms of this Licence or of a later version of this Licence
+unless the Original Work is expressly distributed only under this version of the
+Licence — for example by communicating ‘EUPL v. 1.2 only’. The Licensee
+(becoming Licensor) cannot offer or impose any additional terms or conditions on
+the Work or Derivative Work that alter or restrict the terms of the Licence.
+
+Compatibility clause: If the Licensee Distributes or Communicates Derivative
+Works or copies thereof based upon both the Work and another work licensed under
+a Compatible Licence, this Distribution or Communication can be done under the
+terms of this Compatible Licence. For the sake of this clause, ‘Compatible
+Licence’ refers to the licences listed in the appendix attached to this Licence.
+Should the Licensee's obligations under the Compatible Licence conflict with
+his/her obligations under this Licence, the obligations of the Compatible
+Licence shall prevail.
+
+Provision of Source Code: When distributing or communicating copies of the Work,
+the Licensee will provide a machine-readable copy of the Source Code or indicate
+a repository where this Source will be easily and freely available for as long
+as the Licensee continues to distribute or communicate the Work.
+
+Legal Protection: This Licence does not grant permission to use the trade names,
+trademarks, service marks, or names of the Licensor, except as required for
+reasonable and customary use in describing the origin of the Work and
+reproducing the content of the copyright notice.
+
+6. Chain of Authorship
+
+The original Licensor warrants that the copyright in the Original Work granted
+hereunder is owned by him/her or licensed to him/her and that he/she has the
+power and authority to grant the Licence.
+
+Each Contributor warrants that the copyright in the modifications he/she brings
+to the Work are owned by him/her or licensed to him/her and that he/she has the
+power and authority to grant the Licence.
+
+Each time You accept the Licence, the original Licensor and subsequent
+Contributors grant You a licence to their contributions to the Work, under the
+terms of this Licence.
+
+7. Disclaimer of Warranty
+
+The Work is a work in progress, which is continuously improved by numerous
+Contributors. It is not a finished work and may therefore contain defects or
+‘bugs’ inherent to this type of development.
+
+For the above reason, the Work is provided under the Licence on an ‘as is’ basis
+and without warranties of any kind concerning the Work, including without
+limitation merchantability, fitness for a particular purpose, absence of defects
+or errors, accuracy, non-infringement of intellectual property rights other than
+copyright as stated in Article 6 of this Licence.
+
+This disclaimer of warranty is an essential part of the Licence and a condition
+for the grant of any rights to the Work.
+
+8. Disclaimer of Liability
+
+Except in the cases of wilful misconduct or damages directly caused to natural
+persons, the Licensor will in no event be liable for any direct or indirect,
+material or moral, damages of any kind, arising out of the Licence or of the use
+of the Work, including without limitation, damages for loss of goodwill, work
+stoppage, computer failure or malfunction, loss of data or any commercial
+damage, even if the Licensor has been advised of the possibility of such damage.
+However, the Licensor will be liable under statutory product liability laws as
+far such laws apply to the Work.
+
+9. Additional agreements
+
+While distributing the Work, You may choose to conclude an additional agreement,
+defining obligations or services consistent with this Licence. However, if
+accepting obligations, You may act only on your own behalf and on your sole
+responsibility, not on behalf of the original Licensor or any other Contributor,
+and only if You agree to indemnify, defend, and hold each Contributor harmless
+for any liability incurred by, or claims asserted against such Contributor by
+the fact You have accepted any warranty or additional liability.
+
+10. Acceptance of the Licence
+
+The provisions of this Licence can be accepted by clicking on an icon ‘I agree’
+placed under the bottom of a window displaying the text of this Licence or by
+affirming consent in any other similar way, in accordance with the rules of
+applicable law. Clicking on that icon indicates your clear and irrevocable
+acceptance of this Licence and all of its terms and conditions.
+
+Similarly, you irrevocably accept this Licence and all of its terms and
+conditions by exercising any rights granted to You by Article 2 of this Licence,
+such as the use of the Work, the creation by You of a Derivative Work or the
+Distribution or Communication by You of the Work or copies thereof.
+
+11. Information to the public
+
+In case of any Distribution or Communication of the Work by means of electronic
+communication by You (for example, by offering to download the Work from a
+remote location) the distribution channel or media (for example, a website) must
+at least provide to the public the information requested by the applicable law
+regarding the Licensor, the Licence and the way it may be accessible, concluded,
+stored and reproduced by the Licensee.
+
+12. Termination of the Licence
+
+The Licence and the rights granted hereunder will terminate automatically upon
+any breach by the Licensee of the terms of the Licence.
+
+Such a termination will not terminate the licences of any person who has
+received the Work from the Licensee under the Licence, provided such persons
+remain in full compliance with the Licence.
+
+13. Miscellaneous
+
+Without prejudice of Article 9 above, the Licence represents the complete
+agreement between the Parties as to the Work.
+
+If any provision of the Licence is invalid or unenforceable under applicable
+law, this will not affect the validity or enforceability of the Licence as a
+whole. Such provision will be construed or reformed so as necessary to make it
+valid and enforceable.
+
+The European Commission may publish other linguistic versions or new versions of
+this Licence or updated versions of the Appendix, so far this is required and
+reasonable, without reducing the scope of the rights granted by the Licence. New
+versions of the Licence will be published with a unique version number.
+
+All linguistic versions of this Licence, approved by the European Commission,
+have identical value. Parties can take advantage of the linguistic version of
+their choice.
+
+14. Jurisdiction
+
+Without prejudice to specific agreement between parties,
+
+- any litigation resulting from the interpretation of this License, arising
+  between the European Union institutions, bodies, offices or agencies, as a
+  Licensor, and any Licensee, will be subject to the jurisdiction of the Court
+  of Justice of the European Union, as laid down in article 272 of the Treaty on
+  the Functioning of the European Union,
+
+- any litigation arising between other parties and resulting from the
+  interpretation of this License, will be subject to the exclusive jurisdiction
+  of the competent court where the Licensor resides or conducts its primary
+  business.
+
+15. Applicable Law
+
+Without prejudice to specific agreement between parties,
+
+- this Licence shall be governed by the law of the European Union Member State
+  where the Licensor has his seat, resides or has his registered office,
+
+- this licence shall be governed by Belgian law if the Licensor has no seat,
+  residence or registered office inside a European Union Member State.
+
+Appendix
+
+‘Compatible Licences’ according to Article 5 EUPL are:
+
+- GNU General Public License (GPL) v. 2, v. 3
+- GNU Affero General Public License (AGPL) v. 3
+- Open Software License (OSL) v. 2.1, v. 3.0
+- Eclipse Public License (EPL) v. 1.0
+- CeCILL v. 2.0, v. 2.1
+- Mozilla Public Licence (MPL) v. 2
+- GNU Lesser General Public Licence (LGPL) v. 2.1, v. 3
+- Creative Commons Attribution-ShareAlike v. 3.0 Unported (CC BY-SA 3.0) for
+  works other than software
+- European Union Public Licence (EUPL) v. 1.1, v. 1.2
+- Québec Free and Open-Source Licence — Reciprocity (LiLiQ-R) or Strong
+  Reciprocity (LiLiQ-R+).
+
+The European Commission may update this Appendix to later versions of the above
+licences without producing a new version of the EUPL, as long as they provide
+the rights granted in Article 2 of this Licence and protect the covered Source
+Code from exclusive appropriation.
+
+All other changes or additions to this Appendix require the production of a new
+EUPL version.
+
+================================================================================
+EUPL-1.2 — română
+================================================================================
+
+LICENȚA PUBLICĂ A UNIUNII EUROPENE V. 1.2 
+EUPL© Uniunea Europeană 2007, 2016 
+Prezenta licență publică a Uniunii Europene („EUPL”) se aplică produselor (astfel cum sunt definite mai jos) care fac obiectul prezentei licențe. Orice utilizare a produsului, alta decât cea autorizată în temeiul prezentei licențe, este interzisă (în măsura în care o astfel de utilizare intră sub incidența unui drept al deținătorului drepturilor de autor asupra produsului). Produsul este furnizat în conformitate cu prevederile prezentei licențe în cazul în care licențiatorul (astfel cum este definit mai jos) a introdus următoarea mențiune imediat după mențiunea referitoare la dreptul de autor pentru produs: 
+                                 Licențiat în baza EUPL 
+sau și-a exprimat, prin orice altă modalitate, dorința de a licenția produsul în baza EUPL.
+
+1.Definiții 
+În prezenta licență, următorii termeni au următoarele semnificații:  
+— Licență: prezenta licență.  
+— Produs original: produsul sau produsul informatic distribuit sau comunicat de către licențiator în baza prezentei licențe, disponibil sub formă de cod sursă, precum și sub formă de cod executabil, după caz.  
+— Produse derivate: produsele sau programele informatice create de către licențiat, pe baza produsului original sau a modificărilor aduse acestuia. Prezenta licență nu definește proporția modificării sau a dependenței de produsul original necesare pentru a putea cataloga produsul ca fiind produs derivat; această proporție este stabilită de legea dreptului de autor în vigoare în țara menționată la articolul 15.  
+— Produs: produsul original sau produsele derivate din acesta.  
+— Cod sursă: formă a produsului care poate fi citită de om și care este cea mai potrivită pentru a fi studiată și modificată de om.  
+— Cod executabil: orice cod care a fost în general compilat și care este destinat a fi interpretat ca program de către un computer.  
+— Licențiator: persoana fizică sau juridică care distribuie sau comunică produsul în baza unei licențe.  
+— Contribuitor(i): orice persoană fizică sau juridică care modifică produsul în baza licenței sau care contribuie în alt mod la crearea unui produs derivat.  
+— Licențiat sau dumneavoastră: orice persoană fizică sau juridică care folosește în orice mod produsul în conformitate cu prevederile licenței.  
+— Distribuire sau Comunicare: orice act de vânzare, oferire, împrumut, închiriere, distribuire, comunicare, transmitere sau punere în orice alt mod la dispoziție, online sau offline, a unor copii ale produsului sau furnizarea accesului la funcțiile principale ale acestuia oricărei alte persoane fizice sau juridice. 
+
+2.Domeniul de aplicare al drepturilor conferite de licență 
+Licențiatorul vă oferă prin prezenta o licență internațională, scutită de redevențe, neexclusivă, care poate fi sublicențiată în următoarele scopuri, pe durata valabilității dreptului de autor dobândit pentru produsul original: 
+—  folosirea produsului în orice circumstanțe și pentru orice tip de utilizare, 
+—  reproducerea produsului, 
+—  modificarea produsului și crearea de produse derivate bazate pe produsul original, 
+—  comunicarea către public, inclusiv dreptul de a prezenta sau a pune la dispoziția publicului produsul sau copii ale acestuia și de a reda produsul în mod public, după caz,
+—  distribuirea produsului sau a copiilor acestuia, 
+—  împrumutul sau închirierea produsului sau a copiilor acestuia, 
+—  sublicențierea drepturilor asupra produsului sau a copiilor acestuia. 
+Aceste drepturi pot fi exercitate prin intermediul oricărui mijloc de comunicare, pe orice suport și în orice format, fie disponibil deja, fie care va fi inventat ulterior, în măsura în care acest lucru nu contravine legislației în vigoare. În țările în care se aplică drepturi morale, licențiatorul renunță la exercitarea dreptului său moral în măsura admisă de lege pentru ca licențierea drepturilor patrimoniale menționate mai sus să producă toate efectele. Licențiatorul nu solicită redevențe licențiatului și îi acordă drepturi de utilizare neexclusive pentru orice brevet de invenție deținut de licențiator, în măsura necesară pentru a se folosi de drepturile acordate asupra produsului în baza prezentei licențe. 
+
+3.Comunicarea codului sursă 
+Licențiatorul poate furniza produsul fie sub formă de cod sursă, fie sub formă de cod executabil. În cazul în care produsul este furnizat sub formă de cod executabil, licențiatorul va furniza, de asemenea, o copie care poate fi citită de computer a codului sursă al produsului pentru fiecare copie a produsului pe care licențiatorul o distribuie, sau indică, într-o mențiune care urmează mențiunii privind dreptul de autor anexată produsului, o arhivă unde codul sursă este accesibil ușor și în mod gratuit pe toată durata perioadei în care licențiatorul continuă să distribuie sau să comunice produsul. 
+
+4.Limitări ale dreptului de autor 
+Nicio prevedere a prezentei licențe nu are ca scop să priveze licențiatul de beneficiile rezultate din orice excepție sau limitare a drepturilor exclusive ale titularilor drepturilor asupra produsului, de încetarea acestor drepturi sau de alte limitări aplicabile acestora. 
+
+5.Obligațiile licențiatului 
+Conferirea drepturilor menționate mai sus face obiectul unor restricții și obligații impuse licențiatului. Aceste obligații sunt următoarele: 
+
+Dreptul de atribuire: licențiatul nu va aduce modificări niciunei mențiuni referitoare la dreptul de autor, la brevetul de invenție sau la marca înregistrată și niciunei mențiuni care face trimitere la licență și la renunțarea la garanții. Licențiatul trebuie să includă o copie a acestor mențiuni și o copie a licenței pentru fiecare copie a produsului pe care o distribuie sau o comunică. Licențiatul trebuie să se asigure de faptul că fiecare produs derivat poartă o mențiune vizibilă a faptului că produsul a fost modificat și data modificării. 
+
+Clauza „copyleft”: în cazul în care licențiatul distribuie sau comunică copii ale produselor originale sau ale produselor derivate, această distribuire sau comunicare se va face în condițiile prevăzute de prezenta licență sau de o versiune ulterioară a prezentei licențe, sub rezerva distribuirii exprese a produsului original exclusiv în baza prezentei versiuni a licenței – de exemplu, prin comunicarea „Exclusiv EUPL v. 1.2”. Licențiatul (care devine licențiator) nu poate oferi sau impune alți termeni sau condiții suplimentare în ceea ce privește produsul sau produsul derivat care modifică sau restricționează condițiile prevăzute de licență. 
+
+Clauza de compatibilitate: în cazul în care licențiatul distribuie sau comunică produse derivate sau copii ale acestora bazate atât pe produs, cât și pe un alt produs licențiat în baza unei licențe compatibile, această distribuire sau comunicare poate fi făcută în condițiile prevăzute de respectiva licență compatibilă. În sensul acestei clauze, prin „licență compatibilă” se înțelege oricare dintre licențele enumerate în anexa la prezenta licență. În cazul în care obligațiile licențiatului care derivă din licența compatibilă sunt în contradicție cu obligațiile care derivă din prezenta licență, vor prevala obligațiile prevăzute în licența compatibilă. 
+
+Furnizarea codului sursă: în momentul distribuirii sau comunicării de copii ale produsului, licențiatul va furniza o copie care poate fi citită de computer a codului sursă sau va indica o arhivă în care se va putea accesa ușor și gratuit acest cod sursă pe parcursul întregii perioade în care licențiatul continuă să distribuie sau să comunice produsul. 
+
+Protecția juridică: prezenta licență nu acordă permisiunea de a folosi denumirile comerciale, mărcile comerciale, mărcile de servicii sau numele licențiatorului, cu excepția situației în care acestea sunt necesare în cadrul unei utilizări rezonabile și normale pentru descrierea originii produsului și pentru reproducerea conținutului mențiunii referitoare la dreptul de autor.
+
+6.Lanțul de autori 
+Licențiatorul original garantează faptul că dreptul de autor pentru produsul original acordat prin prezenta este deținut de către acesta sau este licențiat în favoarea sa și că are competența și autoritatea de a acorda licența. Fiecare contribuitor garantează faptul că dreptul de autor asupra modificărilor pe care le aduce produsului este deținut de acesta sau este licențiat în favoarea sa și că are competența și autoritatea de a acorda licența. De fiecare dată când dumneavoastră acceptați licența, licențiatorul original și contribuitorii ulteriori vă acordă o licență asupra contribuțiilor lor aduse produsului, în condițiile prevăzute de prezenta licență. 
+
+7.Renunțarea la garanții 
+Produsul este un produs în curs de elaborare îmbunătățit în mod continuu de mai mulți contribuitori. Acesta nu este un produs finalizat și, prin urmare, poate conține deficiențe sau erori („bugs”) inerente acestui tip de dezvoltare. Având în vedere motivul de mai sus, produsul este furnizat în baza licenței „în stadiul în care se află” și fără alte garanții de nicio natură privind produsul, inclusiv, și fără a se limita la acestea, comercializarea, compatibilitatea în anumite scopuri, absența defectelor sau a erorilor, acuratețea, respectarea drepturilor de proprietate intelectuală, altele decât dreptul de autor, astfel cum este menționat la articolul 6 din prezenta licență. Această renunțare la garanții reprezintă o parte esențială a licenței și o condiție pentru acordarea oricăror drepturi asupra produsului. 
+
+8.Limitarea responsabilității 
+Cu excepția erorilor intenționate sau a daunelor cauzate în mod direct persoanelor fizice, licențiatorul nu va fi ținut răspunzător în nicio situație, pentru niciun fel de daune directe sau indirecte, materiale sau morale care derivă din licență sau din utilizarea produsului, inclusiv, și fără a se limita la acestea, daunele pentru pierderea fondului comercial, sau cele rezultate din întreruperea activității, nefuncționarea sau funcționarea necorespunzătoare a computerului, pierderea de date sau orice prejudicii comerciale, chiar dacă licențiatorul a fost informat asupra eventualității producerii unor astfel de daune. Cu toate acestea, licențiatorul va fi ținut răspunzător în baza legilor referitoare la răspunderea privind produsul în măsura în care astfel de legi se aplică în cazul produsului. 
+
+9.Convenții suplimentare 
+Cu ocazia distribuirii produsului, puteți opta să încheiați o convenție suplimentară, cu definirea unor obligații sau servicii conforme cu prezenta licență. Cu toate acestea, acceptând astfel de obligații, licențiatul poate acționa doar în nume personal și pe răspunderea proprie, și nu în numele licențiatorului original sau al oricărui alt contribuitor, și doar dacă acceptă să despăgubească, să apere și să protejeze contribuitorul de orice răspundere angajată sau de orice plângeri formulate împotriva acestuia, din cauza faptului că licențiatul a acceptat să ofere o garanție sau o răspundere suplimentară. 
+
+10.Acceptarea licenței 
+Prevederile prezentei licențe pot fi acceptate prin apăsarea butonului „Sunt de acord” din partea de jos a ferestrei care afișează textul prezentei licențe sau prin declararea consimțământului în orice alt mod similar, în conformitate cu normele aplicabile. Prin apăsarea acestui buton, licențiatul indică în mod clar și irevocabil faptul că acceptă prezenta licență, precum și toate clauzele și condițiile prevăzute de aceasta. De asemenea, licențiatul acceptă în mod irevocabil prezenta licență, împreună cu toate clauzele și condițiile prevăzute de aceasta, în momentul în care exercită orice drepturi conferite de articolul 2 al prezentei licențe, precum utilizarea produsului, crearea de către licențiat a unui produs derivat sau distribuirea sau comunicarea de către licențiat a produsului sau a unor copii ale acestuia. 
+
+11.Informarea publicului 
+În cazul oricărei distribuiri sau comunicări a produsului de către licențiat prin mijloace de comunicare electronică (de exemplu, prin oferirea posibilității de a descărca produsul de la distanță), canalul sau mijlocul de distribuire (de exemplu, un site web) trebuie să furnizeze publicului cel puțin informațiile necesare în temeiul legii aplicabile privind licențiatorul, licența și modul în care aceasta poate fi accesată, acceptată, stocată și reprodusă de către licențiat.
+
+12.Încetarea licenței 
+Licența și drepturile conferite de aceasta încetează automat în cazul oricărei încălcări de către licențiat a prevederilor licenței. O astfel de încetare nu va duce la încetarea licențelor oricărei persoane care a intrat în posesia produsului de la licențiat în baza licenței, cu condiția ca aceste persoane să respecte în totalitate prevederile licenței. 
+
+13.Diverse 
+Fără a aduce atingere articolului 9 de mai sus, licența reprezintă acordul integral dintre părți referitor la produs. În cazul în care orice prevedere a licenței este nulă sau nu poate fi aplicată în conformitate cu legislația aplicabilă, aceasta nu va afecta validitatea sau aplicabilitatea licenței în ansamblu. Aceste prevederi vor fi interpretate sau adaptate după cum se consideră necesar pentru a deveni valabile și aplicabile. Comisia Europeană poate publica alte versiuni lingvistice sau noi versiuni ale prezentei licenței sau versiuni actualizate ale apendicelui, în măsura în care acest lucru este necesar și rezonabil, fără a restrânge domeniul de aplicare al drepturilor conferite de licență. Noile versiuni ale licenței vor fi publicate cu un număr unic corespunzător versiunii. Toate versiunile lingvistice ale prezentei licențe, aprobată de Comisia Europeană, au valoare identică. Părțile pot alege să utilizeze oricare dintre versiunile lingvistice. 
+
+14.Competență 
+Fără a aduce atingere acordului între părți, 
+—  orice litigiu care decurge din interpretarea prezentei licențe, apărut între instituțiile, organismele sau agențiile Uniunii Europene, în calitate de licențiator, și un licențiat, va intra sub jurisdicția Curții de Justiție a Uniunii Europene, așa cum se prevede la articolul 272 din Tratatul privind funcționarea Uniunii Europene; 
+—  orice litigiu între alte părți, care rezultă din interpretarea prezentei licențe, va intra sub jurisdicția exclusivă a instanței competente din locul în care licențiatorul își are reședința sau își derulează activitatea comercială principală. 
+
+15.Dreptul aplicabil 
+Fără a aduce atingere acordului între părți, 
+—  prezenta licență intră sub incidența legislației statului din Uniunea Europeană în care licențiatorul își are reședința sau sediul social; 
+—  prezenta licență intră sub incidența legislației belgiene, în cazul în care licențiatorul nu își are reședința sau sediul social într-un stat membru al Uniunii Europene.
+
+
+Apendice 
+„Licențele compatibile” în temeiul articolului 5 EUPL sunt: 
+—  Licența publică generală GNU (GPL) v. 2, v. 3 
+—  Licența publică generală Affero GNU (AGPL) v. 3 
+—  Open Software License (OSL) v. 2.1, v. 3.0 
+—  Licența publică Eclipse (EPL) v. 1.0 
+—  CeCILL v. 2.0, v. 2.1 
+—  Licența publică Mozilla (MPL) v. 2 
+—  GNU Lesser General Public Licence (LGPL) v. 2.1, v. 3 
+—  Creative Commons Attribution-ShareAlike v. 3.0 Unported (CC BY-SA 3.0) pentru alte produse decât programe informatice 
+—  Licența publică a Uniunii Europene (EUPL) v. 1.1, v. 1.2 
+—  Québec Free and Open-Source Licence – Reciprocity (LiLiQ-R) or Strong Reciprocity (LiLiQ-R+).
+Comisia Europeană poate actualiza prezentul apendice, pentru a include versiunile ulterioare ale licențelor menționate mai sus, fără a da naștere unei noi versiuni ale EUPL, atât timp cât statele membre asigură drepturile acordate în temeiul articolului 2 din prezenta licență, precum și protejarea de însușirea exclusivă a codului sursă acoperit.
+Toate celelalte modificări sau completări la prezentul apendice necesită producerea unei noi versiuni a EUPL.

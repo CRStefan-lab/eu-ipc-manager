@@ -1,0 +1,85 @@
+# SPDX-License-Identifier: EUPL-1.2
+# SPDX-FileCopyrightText: 2025-2026 Dr. Chitu Robert Stefan
+#
+# IPC Manager: build, tests and GitHub Pages, in the public repository crstefan-lab/eu-ipc-manager (0.44, P5).
+# Kept in the private repository as dev-tools/public/workflows/build-release.yml, where it does not run;
+# dev-tools/eu-tools/public_export.js copies it to .github/workflows/ in the public snapshot.
+#
+# - Every push to main and every pull request: build and tests.
+# - A published release: build and tests, then the md5 of dist/index.html and dist/sw.js built here is compared
+#   with the values in the release notes (the lines "dist/index.html md5: ..." and "dist/sw.js md5: ...", printed
+#   by public_export.js from the same snapshot). Only when both are equal is the site deployed to GitHub Pages.
+name: build-release
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Tool dependencies (dev-tools/eu-tools)
+        run: npm ci --ignore-scripts --no-audit --no-fund
+        working-directory: dev-tools/eu-tools
+      - name: Build
+        run: node build.js
+      - name: Test suite
+        run: node dev-tools/test_xdr_engine.js
+      - name: Pure logic (test_pure.js sets TZ=Europe/Bucharest itself)
+        run: node dev-tools/test_pure.js
+
+  release:
+    if: github.event_name == 'release'
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build
+        run: node build.js
+      - name: Compare with the release notes (md5)
+        env:
+          NOTES: ${{ github.event.release.body }}
+        run: |
+          set -u
+          want_i=$(printf '%s\n' "$NOTES" | grep -oE 'dist/index\.html md5: [0-9a-f]{32}' | head -n1 | awk '{print $3}')
+          want_s=$(printf '%s\n' "$NOTES" | grep -oE 'dist/sw\.js md5: [0-9a-f]{32}' | head -n1 | awk '{print $3}')
+          got_i=$(md5sum dist/index.html | awk '{print $1}')
+          got_s=$(md5sum dist/sw.js | awk '{print $1}')
+          echo "dist/index.html md5: $got_i (release notes: ${want_i:-missing})"
+          echo "dist/sw.js md5: $got_s (release notes: ${want_s:-missing})"
+          if [ -z "$want_i" ] || [ -z "$want_s" ] || [ "$got_i" != "$want_i" ] || [ "$got_s" != "$want_s" ]; then
+            echo "The build differs from the one in the release notes: not deployed."; exit 1
+          fi
+      - name: Site files
+        run: cp version.json dist/
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+      - id: deploy
+        uses: actions/deploy-pages@v4

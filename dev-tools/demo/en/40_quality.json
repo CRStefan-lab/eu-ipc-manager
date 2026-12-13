@@ -1,0 +1,382 @@
+{
+  "_about": "English demo, quality control and calendar: autocontrol, audits, atp, uvcheck, documents, deadlines, events (dev-tools/demo/quality.js; the two planned trainings in events come from trainings.js). Ward names as in 00_config.json. Kept: ids, keys the app compares (result, status, frequency, category, audit item results, hand hygiene DA/NU and FR/SP, knowledge C/NC/NA), audit item texts stored in both languages (text_ro/text_en), item ref and section (shown through _audRef / _M at display), person names. Translated with the app's English labels: organisms (AUTO_GERMENI, autocontrol.js), hand hygiene professional categories (audit_prof_categories, from the common pairs), month names in deadline instances (LANG.en.months), the sampling-plan event title and notes (autocontrol.js saveOnePlanItem). Week instances are ' — W<n>': since v0.16 calendar.js writes 'W' in English ('S' in Romanian). IGM audit `section` is the joined ward names (rSec matches by name), so it follows the ward names of 00_config.json; the other audits store a ward id there (identity rule).",
+  "fields": {
+    "autocontrol": [
+      "details",
+      "nc_details",
+      "organism"
+    ],
+    "audits": [
+      "section",
+      "observations",
+      "recommendations",
+      "measures",
+      "items[].note",
+      "sections[].name",
+      "sections[].calups[].cat",
+      "sections_data.*.*.obs"
+    ],
+    "atp": [
+      "location",
+      "notes"
+    ],
+    "uvcheck": [
+      "notes"
+    ],
+    "documents": [
+      "name",
+      "observations"
+    ],
+    "deadlines": [
+      "name",
+      "_parentName",
+      "recipient",
+      "observations"
+    ],
+    "events": [
+      "title",
+      "description",
+      "notes"
+    ]
+  },
+  "keep": {
+    "autocontrol": [
+      "id",
+      "probe_type",
+      "result",
+      "section"
+    ],
+    "audits": [
+      "id",
+      "audit_type",
+      "audit_subtype",
+      "auditor",
+      "created_at",
+      "measure_responsible",
+      "items[].id",
+      "items[].text_ro",
+      "items[].text_en",
+      "items[].ref",
+      "items[].section",
+      "items[].result",
+      "sections[].id",
+      "sections[].calups[].id",
+      "sections[].calups[].*.val",
+      "sections[].calups[].*.met",
+      "sections[].knowledge.*"
+    ],
+    "atp": [
+      "id",
+      "section",
+      "surface_type",
+      "test_type",
+      "reg_number",
+      "probe_type",
+      "protein_result",
+      "protein_repeat",
+      "kit_lot",
+      "kit_reading"
+    ],
+    "uvcheck": [
+      "id",
+      "section",
+      "surface",
+      "result"
+    ],
+    "documents": [
+      "id",
+      "category"
+    ],
+    "deadlines": [
+      "id",
+      "frequency",
+      "status"
+    ],
+    "events": [
+      "id",
+      "category"
+    ]
+  },
+  "dict": {
+    "Autoclav 1 - ciclu 134 grade C": "Autoclave 1 - 134 °C cycle",
+    "Autoclav 2 - ciclu 121 grade C": "Autoclave 2 - 121 °C cycle",
+    "Masa de operatie sala 1": "Operating table, room 1",
+    "Masa de operatie sala 2": "Operating table, room 2",
+    "Masa instrumentar": "Instrument table",
+    "Aparat anestezie": "Anaesthesia machine",
+    "Lampa scialitica": "Surgical light",
+    "Carucior transfer pacient": "Patient transfer trolley",
+    "Sala de operatie 1 - inainte de interventie": "Operating room 1 - before surgery",
+    "Sala de operatie 2 - inainte de interventie": "Operating room 2 - before surgery",
+    "Sala de nasteri": "Delivery room",
+    "Box izolare": "Isolation room",
+    "Maini asistent medical": "Hands — nurse",
+    "Maini asistent medical tura de noapte": "Hands — nurse, night shift",
+    "Maini infirmiera": "Hands — nursing auxiliary",
+    "Maini medic": "Hands — doctor",
+    "Maini brancardier": "Hands — porter",
+    "Maini biolog": "Hands — biologist",
+    "Maini asistent laborator": "Hands — laboratory technician",
+    "Foarfeca chirurgicala": "Surgical scissors",
+    "Trusa pansament": "Dressing set",
+    "Pensa anatomica": "Dissecting forceps",
+    "Set instrumentar mica chirurgie": "Minor surgery instrument set",
+    "Comprese sterile": "Sterile gauze compresses",
+    "Campuri sterile": "Sterile drapes",
+    "Tampoane sterile": "Sterile swabs",
+    "Fese sterile": "Sterile bandages",
+    "Apa sterila spalare chirurgicala": "Sterile water for surgical hand scrub",
+    "Tensiometru": "Sphygmomanometer",
+    "Stetoscop": "Stethoscope",
+    "Chiuveta sala tratamente": "Treatment room sink",
+    "Blat oficiu alimentar": "Ward kitchen worktop",
+    "Lenjerie curata depozit sectie": "Clean linen, ward linen store",
+    "Biberon oficiu": "Feeding bottle, ward kitchen",
+    "Tetina oficiu": "Teat, ward kitchen",
+    "Vesela oficiu alimentar": "Tableware, ward kitchen",
+    "Filtru HEPA": "HEPA filter",
+    "Filtru apa robinet sala tratamente": "Tap water filter, treatment room",
+    "Monitor functii vitale": "Vital signs monitor",
+    "Carucior urgenta": "Emergency trolley",
+    "Hota flux laminar": "Laminar flow cabinet",
+    "Centrifuga": "Centrifuge",
+    "Frigider probe": "Sample refrigerator",
+    "Clanta usa laborator": "Laboratory door handle",
+    "Canapea consultatie": "Examination couch",
+    "Masa de lucru": "Work table",
+    "Clanta usa cabinet": "Consulting room door handle",
+    "Campanie anuala exsudate nazo-faringiene personal - agregat, fara nume": "Annual staff nasopharyngeal swab campaign - aggregate, no names",
+    "Incarcatura microbiana peste limita admisa; reluata curatenia si dezinfectia, recontrol programat": "Microbial load above the permitted limit; cleaning and disinfection repeated, repeat sampling scheduled",
+    "Germeni peste limita admisa; reinstruire igiena mainilor la locul de munca, recontrol": "Organisms above the permitted limit; on-the-job hand hygiene retraining, repeat sampling",
+    "Numar total germeni peste limita; verificata ventilatia si dezinfectia aeromicroflorei, recontrol": "Total colony count above the limit; ventilation and air disinfection checked, repeat sampling",
+    "Apa barbotor contaminata; inlocuire cu apa sterila si schimbare zilnica, recontrol": "Humidifier water contaminated; replaced with sterile water and changed daily, repeat sampling",
+    "Contaminare dupa reprocesare; verificat circuitul biberoanelor, recontrol": "Contamination after reprocessing; feeding bottle pathway checked, repeat sampling",
+    "Lenjerie contaminata; verificat circuitul lenjeriei curate si depozitarea": "Contaminated linen; clean linen pathway and storage checked",
+    "Test de sterilitate pozitiv; lot retras, verificat ciclul de sterilizare": "Positive sterility test; batch withdrawn, sterilisation cycle checked",
+    "Test de sterilitate pozitiv; lot retras, verificat ambalajul si ciclul de sterilizare": "Positive sterility test; batch withdrawn, packaging and sterilisation cycle checked",
+    "Portaj nazal S. aureus la personal; tratament de decolonizare prin medicina muncii, recontrol": "Nasal S. aureus carriage in staff; decolonisation through occupational health, repeat sampling",
+    "Staphylococcus spp.": "Staphylococcus spp.",
+    "Pseudomonas spp.": "Pseudomonas spp.",
+    "Enterobacter spp.": "Enterobacter spp.",
+    "Coliformi": "Coliforms",
+    "E. coli": "E. coli",
+    "Klebsiella spp.": "Klebsiella spp.",
+    "Mucegaiuri / Fungi": "Moulds / Fungi",
+    "Bacillus spp.": "Bacillus spp.",
+    "Staphylococcus aureus": "Staphylococcus aureus",
+    "ATI": "ICU",
+    "Chirurgie Generala": "General Surgery",
+    "Medicina Interna": "Internal Medicine",
+    "Neurologie": "Neurology",
+    "Pediatrie": "Paediatrics",
+    "Obstetrica-Ginecologie": "Obstetrics and Gynaecology",
+    "Urologie": "Urology",
+    "Ortopedie": "Orthopaedics",
+    "ATI, Chirurgie Generala": "ICU, General Surgery",
+    "Medicina Interna, Neurologie": "Internal Medicine, Neurology",
+    "Pediatrie, Obstetrica-Ginecologie": "Paediatrics, Obstetrics and Gynaecology",
+    "Urologie, Ortopedie, ATI": "Urology, Orthopaedics, ICU",
+    "Toate cerintele evaluate sunt respectate.": "All requirements assessed are met.",
+    "Deficientele constatate au fost comunicate sectiilor si serviciului administrativ; termen de remediere 7 zile.": "The deficiencies found were communicated to the wards and the administrative department; deadline for correction 7 days.",
+    "Remedierea neconformitatilor constatate si verificare la urmatorul audit.": "Correct the non-compliances found and check at the next audit.",
+    "Mentinerea practicilor actuale.": "Maintain current practice.",
+    "Reinstruirea personalului sectiei si reauditare in 30 de zile.": "Retrain the ward staff and re-audit within 30 days.",
+    "Remedierea punctelor neconforme; instruire la locul de munca": "Correct the non-compliant items; on-the-job training",
+    "Constatat la momentul auditului": "Observed at the time of the audit",
+    "Respectat partial": "Partially met",
+    "Lipsa dovezii documentare": "No documentary evidence",
+    "Remediat pe loc; se reverifica la urmatorul audit": "Corrected on the spot; to be rechecked at the next audit",
+    "Discutat cu asistentul sef al sectiei": "Discussed with the ward head nurse",
+    "Nefunctional": "Not working",
+    "Necesita curatare": "Needs cleaning",
+    "Greu accesibil": "Difficult to reach",
+    "Reluata curatenia si dezinfectia; repetitie la 30 de minute": "Cleaning and disinfection repeated; repeat reading after 30 minutes",
+    "Reluata curatenia si dezinfectia; repetitia nu a fost efectuata in aceeasi zi": "Cleaning and disinfection repeated; no repeat reading on the same day",
+    "Marker vizibil pe tablia patului; reinstruire personal curatenie": "Marker visible on the bed rail; cleaning staff retrained",
+    "Marker vizibil pe marginea noptierei; reinstruire personal curatenie": "Marker visible on the edge of the bedside table; cleaning staff retrained",
+    "Marker vizibil in coltul salonului; reinstruire personal curatenie": "Marker visible in the corner of the room; cleaning staff retrained",
+    "Marker vizibil pe perete langa chiuveta; reinstruire personal curatenie": "Marker visible on the wall next to the sink; cleaning staff retrained",
+    "Marker vizibil pe clanta usii; reinstruire personal curatenie": "Marker visible on the door handle; cleaning staff retrained",
+    "Autorizatie sanitara de functionare": "Sanitary operating authorisation",
+    "Aviz DSP - laborator analize medicale": "Public health authority approval - clinical laboratory",
+    "Autorizatie de securitate la incendiu": "Fire safety authorisation",
+    "Autorizatie de mediu": "Environmental permit",
+    "Plan de conformare - circuite functionale bloc operator": "Compliance plan - operating theatre functional pathways",
+    "Proces-verbal de control DSP - prevenirea IAAM": "Public health inspection report - HAI prevention",
+    "Certificat de acreditare ANMCS": "Accreditation certificate",
+    "Contract colectare si eliminare deseuri medicale periculoase": "Contract for the collection and disposal of hazardous medical waste",
+    "Contract service si validare autoclave": "Autoclave servicing and validation contract",
+    "Valabila pe durata functionarii in conditiile autorizate.": "Valid for as long as the hospital operates under the authorised conditions.",
+    "Dosarul de reinnoire a fost depus la DSP.": "The renewal application has been submitted to the public health authority.",
+    "Raport de progres semestrial catre DSP.": "Six-monthly progress report to the public health authority.",
+    "Masurile dispuse au fost raportate la termen.": "The required measures were reported by the deadline.",
+    "Act aditional de prelungire in curs de semnare.": "Extension addendum being signed.",
+    "Raportare saptamanala gripa / IACRS / SARI": "Weekly influenza / ARI / SARI report",
+    "Raportare lunara IAAM": "Monthly HAI report",
+    "Raportare lunara deseuri medicale": "Monthly medical waste report",
+    "Analiza trimestriala IAAM si consum antibiotice in Comitet": "Quarterly review of HAI and antibiotic consumption in the IPC Committee",
+    "Plan anual de supraveghere si limitare IAAM pentru anul urmator": "Annual HAI surveillance and control plan for the following year",
+    "Raspuns la procesul-verbal de control DSP nr. 245/2026": "Response to public health inspection report no. 245/2026",
+    "Plan de conformare - raport de progres semestrial": "Compliance plan - six-monthly progress report",
+    "Reevaluarea hartii punctelor si zonelor de risc (autocontrol)": "Review of the risk map of points and zones (quality control)",
+    "DSP": "Public health authority",
+    "DSP / Conducere unitate": "Public health authority / Hospital management",
+    "Conducere unitate": "Hospital management",
+    "Comitet CPIAAM": "IPC Committee",
+    "Comitet CPIAAM / Conducere": "IPC Committee / Hospital management",
+    "Transmis cu adresa nr. 3120/2026.": "Sent with letter no. 3120/2026.",
+    "Ziua mondiala a igienei mainilor": "World Hand Hygiene Day",
+    "Ziua europeana de informare despre antibiotice": "European Antibiotic Awareness Day",
+    "Control DSP - inspectie tematica prevenirea IAAM": "Public health authority inspection - thematic, HAI prevention",
+    "Evaluare ANMCS - vizita de monitorizare": "Accreditation body assessment - monitoring visit",
+    "Audit igiena mainilor - trimestrul IV (planificat)": "Hand hygiene audit - Q4 (planned)",
+    "Audit curatenie si dezinfectie - ATI (planificat)": "Cleaning and disinfection audit - ICU (planned)",
+    "Recoltare: Suprafete — altele — ATI": "Sampling: Surfaces — other — ICU",
+    "Recoltare: Aeromicroflora — Bloc Operator": "Sampling: Airborne microflora — Operating Theatre",
+    "Recoltare: Maini personal — Medicina Interna": "Sampling: Staff hands — Internal Medicine",
+    "Recoltare: Biberoane/tetine — Pediatrie": "Sampling: Baby bottles/teats — Paediatrics",
+    "Instruire: precautiuni de transmitere aeriana si prin picaturi — sezonul rece": "Training: airborne and droplet precautions — cold season",
+    "Instruire: utilizarea prudenta a antibioticelor — Ziua europeana a antibioticelor": "Training: prudent use of antibiotics — European Antibiotic Awareness Day",
+    "Analiza indicatorilor IAAM, autocontrol, audituri si consum antibiotice; aprobarea planului pentru trimestrul urmator.": "Review of the HAI, quality control, audit and antibiotic consumption indicators; approval of the plan for the next quarter.",
+    "Campanie in toate sectiile; demonstratie cu lampa UV si markeri fluorescenti.": "Campaign in all wards; demonstration with a UV lamp and fluorescent markers.",
+    "Campanie in toate sectiile; afise noi la punctele de igiena.": "Campaign in all wards; new posters at the hand hygiene stations.",
+    "Prezentare consum antibiotice si rezistenta locala in raportul de garda.": "Presentation of antibiotic consumption and local resistance at the morning handover meeting.",
+    "Prezentare consum antibiotice 2026 si antibiograma locala.": "Presentation of the 2026 antibiotic consumption and the local antibiogram.",
+    "Proces-verbal nr. 245/2026; raspuns la masurile dispuse pana la 22.05.2026.": "Inspection report no. 245/2026; response to the required measures by 22.05.2026.",
+    "Monitorizarea mentinerii conformitatii cu standardele de acreditare.": "Monitoring of continued compliance with the accreditation standards.",
+    "Sectiile Urologie si Ortopedie.": "Urology and Orthopaedics wards.",
+    "Toate sectiile cu paturi; formatori Dr. Elena Demo si As. Maria Exemplu. Test de evaluare la final.": "All inpatient wards; trainers Dr. Elena Demo and As. Maria Exemplu. Assessment test at the end.",
+    "Medicii din sectiile cu paturi; prezentarea consumului de antibiotice pe 2026 (DDD, AWaRe).": "Doctors of the inpatient wards; presentation of the 2026 antibiotic consumption (DDD, AWaRe).",
+    "Generat automat din planificarea recoltarii": "Auto-generated from sampling plan"
+  },
+  "rules": [
+    {
+      "re": "^(sec_[a-z]+)$",
+      "en": "$1"
+    },
+    {
+      "re": "^Salon (\\d+)$",
+      "en": "Room $1"
+    },
+    {
+      "re": "^Salon (\\d+), pat (\\d+)$",
+      "en": "Room $1, bed $2"
+    },
+    {
+      "re": "^Sala de operatie (\\d+)$",
+      "en": "Operating room $1"
+    },
+    {
+      "re": "^Noptiera salon (\\d+)$",
+      "en": "Bedside table, room $1"
+    },
+    {
+      "re": "^Tablie pat salon (\\d+)$",
+      "en": "Bed rail, room $1"
+    },
+    {
+      "re": "^Clanta usa salon (\\d+)$",
+      "en": "Door handle, room $1"
+    },
+    {
+      "re": "^Suport perfuzie salon (\\d+)$",
+      "en": "IV pole, room $1"
+    },
+    {
+      "re": "^Barbotor oxigen salon (\\d+)$",
+      "en": "Oxygen humidifier, room $1"
+    },
+    {
+      "re": "^Targa box (\\d+)$",
+      "en": "Stretcher, cubicle $1"
+    },
+    {
+      "re": "^Clanta usa box (\\d+)$",
+      "en": "Door handle, cubicle $1"
+    },
+    {
+      "re": "^Au fost constatate 1 neconformitati, discutate cu asistentul sef al sectiei\\.$",
+      "en": "1 non-compliance found, discussed with the ward head nurse."
+    },
+    {
+      "re": "^Au fost constatate (\\d+) neconformitati, discutate cu asistentul sef al sectiei\\.$",
+      "en": "$1 non-compliances found, discussed with the ward head nurse."
+    },
+    {
+      "re": "^Raportare saptamanala gripa / IACRS / SARI — S(\\d+) (\\d{4})$",
+      "en": "Weekly influenza / ARI / SARI report — W$1 $2"
+    },
+    {
+      "re": "^Raportare lunara IAAM — (Feb|Mar|Apr|Aug|Sep|Oct|Nov|Dec) (\\d{4})$",
+      "en": "Monthly HAI report — $1 $2"
+    },
+    {
+      "re": "^Raportare lunara IAAM — Ian (\\d{4})$",
+      "en": "Monthly HAI report — Jan $1"
+    },
+    {
+      "re": "^Raportare lunara IAAM — Mai (\\d{4})$",
+      "en": "Monthly HAI report — May $1"
+    },
+    {
+      "re": "^Raportare lunara IAAM — Iun (\\d{4})$",
+      "en": "Monthly HAI report — Jun $1"
+    },
+    {
+      "re": "^Raportare lunara IAAM — Iul (\\d{4})$",
+      "en": "Monthly HAI report — Jul $1"
+    },
+    {
+      "re": "^Raportare lunara deseuri medicale — (Feb|Mar|Apr|Aug|Sep|Oct|Nov|Dec) (\\d{4})$",
+      "en": "Monthly medical waste report — $1 $2"
+    },
+    {
+      "re": "^Raportare lunara deseuri medicale — Ian (\\d{4})$",
+      "en": "Monthly medical waste report — Jan $1"
+    },
+    {
+      "re": "^Raportare lunara deseuri medicale — Mai (\\d{4})$",
+      "en": "Monthly medical waste report — May $1"
+    },
+    {
+      "re": "^Raportare lunara deseuri medicale — Iun (\\d{4})$",
+      "en": "Monthly medical waste report — Jun $1"
+    },
+    {
+      "re": "^Raportare lunara deseuri medicale — Iul (\\d{4})$",
+      "en": "Monthly medical waste report — Jul $1"
+    },
+    {
+      "re": "^Analiza trimestriala IAAM si consum antibiotice in Comitet — (Mar|Sep|Dec) (\\d{4})$",
+      "en": "Quarterly review of HAI and antibiotic consumption in the IPC Committee — $1 $2"
+    },
+    {
+      "re": "^Analiza trimestriala IAAM si consum antibiotice in Comitet — Iun (\\d{4})$",
+      "en": "Quarterly review of HAI and antibiotic consumption in the IPC Committee — Jun $1"
+    },
+    {
+      "re": "^Plan anual de supraveghere si limitare IAAM pentru anul urmator — Dec (\\d{4})$",
+      "en": "Annual HAI surveillance and control plan for the following year — Dec $1"
+    },
+    {
+      "re": "^Raport anual activitate CPIAAM (\\d{4})$",
+      "en": "Annual IPC activity report $1"
+    },
+    {
+      "re": "^Sedinta Comitet CPIAAM - trimestrul I (\\d{4})$",
+      "en": "IPC Committee meeting - Q1 $1"
+    },
+    {
+      "re": "^Sedinta Comitet CPIAAM - trimestrul II (\\d{4})$",
+      "en": "IPC Committee meeting - Q2 $1"
+    },
+    {
+      "re": "^Sedinta Comitet CPIAAM - trimestrul III (\\d{4})$",
+      "en": "IPC Committee meeting - Q3 $1"
+    },
+    {
+      "re": "^Sedinta Comitet CPIAAM - trimestrul IV (\\d{4})$",
+      "en": "IPC Committee meeting - Q4 $1"
+    }
+  ]
+}

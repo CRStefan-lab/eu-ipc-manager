@@ -1,0 +1,1260 @@
+// SPDX-License-Identifier: EUPL-1.2
+// SPDX-FileCopyrightText: 2025-2026 Dr. Chitu Robert Stefan
+// ═════════════════════════════════════════════════════════════
+// CPIAAM — Consum Antibiotice — DDD / AWaRe
+// ═════════════════════════════════════════════════════════════
+
+// ═══════════════════════════════════════════════════════════════
+
+// ATB_LIST lookup helpers for DDD/AWaRe (cached)
+// v13.45 - foloseste getAtbList() (static + custom). Cache invalidat prin _invalidateAtbCache() la modificarea antibioticelor custom.
+var _atbFlatCache=null;
+function _invalidateAtbCache(){_atbFlatCache=null}
+function _atbFlat(){if(_atbFlatCache)return _atbFlatCache;const m={};(typeof getAtbList==='function'?getAtbList():ATB_LIST).forEach(g=>g.items.forEach(it=>{m[it.a]=it}));_atbFlatCache=m;return m}
+// 0.24 - cautarea dupa cod trece prin atcCanon (data_atb.js): o inregistrare cu codul de dinainte de 0.24 (J01DD62, J01XX05) are
+// aceeasi denumire, DDD si clasa AWaRe ca una migrata. `nume` (optional) = denumirea salvata langa cod, pentru garda pe nume.
+function _atbItem(atc,nume){const f=_atbFlat();return f[atcCanon(atc,nume)]||f[atc]}
+// 1.0 G3-d (b1): cu `cale` data, la un cod cu dddRoute (fosfomicina) DDD-ul caii (O / P); cale necunoscuta = null, DDD necalculabil (nu 0 si
+// nu cel parenteral). Fara `cale`: ca pana acum (ddd, cel parenteral la fosfomicina).
+// 1.0 D4: `forma` (optional) la codurile cu dddForm (amfotericina B): 'conv' / 'lipid'; data dar necunoscuta = null (DDD necalculabil)
+// 1.0 D5: la codurile cu dddInhRef calea inhalatorie = null (forma inhalatorie, DDD necalculabil si spus)
+function atbDDD(atc,nume,cale,forma){var it=_atbItem(atc,nume);if(it&&it.oralCode&&cale!==undefined&&atbRouteKind(cale)==='O')return atbDDD(it.oralCode,undefined,cale,forma);if(it&&it.dddForm&&forma!==undefined)return it.dddForm[forma]||null;if(it&&it.dddInhRef&&cale!==undefined&&atbRouteKind(cale)==='I')return null;if(it&&it.dddRoute&&cale!==undefined){var k=atbRouteKind(cale);return k&&it.dddRoute[k]?it.dddRoute[k]:null}return it?.ddd||0}
+// 1.0 G3-d - clasa AWaRe dupa lista OMS 2025 (data_atb.js). `cale` (optional): pentru codurile cu awRoute (fosfomicina, minociclina) clasa depinde
+// de cale; cu `cale` data dar necunoscuta (gol, INH, TOP, R, I) intoarce 'U' = in afara procentelor AWaRe, numarata si spusa (decizia userului:
+// cand datele nu ajung pentru o clasificare, nu se ghiceste). Fara `cale` (undefined): clasa de afisare (`aw`, cea parenterala), ca pana acum.
+function atbRouteKind(c){var s=String(c==null?'':c).trim().toUpperCase();if(s==='IV'||s==='IM'||s==='P')return 'P';if(s==='PO'||s==='O')return 'O';if(s==='INH'||s==='I')return 'I';return null}   // 1.0 D3: 'I' inhalator (colistina 3 MU)
+function atbAWaRe(atc,nume,cale){var it=_atbItem(atc,nume);if(!it)return 'X';if(it.awRoute&&cale!==undefined){var k=atbRouteKind(cale);return k&&it.awRoute[k]?it.awRoute[k]:'U'}return it.aw||'X'}   // 1.0 D3: o cale fara clasa in awRoute (inhalator) = U
+// 1.0 D6 (a): codul dupa care se calculeaza si se afiseaza o inregistrare — codul din lista (atcCanon), iar la J01XD01 cu calea orala P01AB01
+// (`oralCode`, data_atb.js). Datele salvate nu se schimba.
+function atcRouteCanon(atc,nume,cale){var c=atcCanon(atc,nume),it=_atbItem(c);return (it&&it.oralCode&&atbRouteKind(cale)==='O')?it.oralCode:c}
+// 1.0 D6 (b; constatarea 2 a lui Fable, decizia userului din 02.12.2026) - ce intra in numitorul procentelor AWaRe. ECDC, raportul ESAC-Net 2025
+// (ESAC-Net-AER-2025.pdf, md5 29a56e4a…), Table 2, verbatim: „Measured as the percentage of DID in the WHO AWaRe Access group out of all
+// antibacterials for systemic use (ATC J01) and non-J01 AWaRe antimicrobials (A07AA01, A07AA04-06, A07AA08-13, J04AB02-04 and P01AB01-08), as
+// listed in the 2025 WHO AWaRe classification.” Pana la 1.0 aplicatia lua doar J01. O singura functie, pentru toate locurile care calculeaza procentele.
+var AWARE_NON_J01=['A07AA01','A07AA04','A07AA05','A07AA06','A07AA08','A07AA09','A07AA10','A07AA11','A07AA12','A07AA13','J04AB02','J04AB03','J04AB04',
+  'P01AB01','P01AB02','P01AB03','P01AB04','P01AB05','P01AB06','P01AB07','P01AB08'];
+function awareInScope(atc){var a=String(atc||'').toUpperCase();return a.indexOf('J01')===0||AWARE_NON_J01.indexOf(a)>=0}
+// 1.0 G3-d (b2): eticheta liniei de referinta a tintei globale Access (BENCHMARKS atb.access_global, 70 %)
+function accessTargetWhat(isEN){return isEN?'global target for Access (all human antibiotic use)':'tinta globala pentru Access (tot consumul uman de antibiotice)'}
+// randul „fara cale cunoscuta” de langa procentele AWaRe; '' cand nu sunt astfel de doze
+// 1.0 G3-d (b1): `g` = gramele de fosfomicina fara cale, al caror DDD nu se poate calcula (OMS: 3 g oral, 8 g parenteral); fraza lor vine prima.
+var _dddRouteTouched=false;   // 1.0 D1: dialogul de consum — utilizatorul a ales calea (atunci dddUpdatePreview nu o mai schimba)
+// 1.0 D1: dozele OMS pe cale ale unui cod cu `dddRoute` („3 g oral, 8 g parenteral”), din lista, nu scrise de mana
+// 1.0 D4: formele amfotericinei B. atbFormLabel(f, isEN, scurt): eticheta formei ('' = nealeasa); dddFormDoses: dozele OMS pe forma, din lista
+var DDD_FORMS=['conv','lipid'];
+function atbFormLabel(f,isEN,scurt){if(f==='conv')return isEN?(scurt?'conventional':'Conventional (deoxycholate)'):(scurt?'conventionala':'Conventionala (deoxicolat)');
+  if(f==='lipid')return isEN?(scurt?'lipid formulation':'Lipid formulation (liposomal, lipid complex)'):(scurt?'forma lipidica':'Lipidica (lipozomala, complex lipidic)');
+  return isEN?'formulation not chosen':'forma nealeasa'}
+function dddFormDoses(atc,isEN){var it=_atbItem(atc),d=it&&it.dddForm;if(!d)return '';return DDD_FORMS.filter(function(k){return d[k]}).map(function(k){return fnr(d[k],3)+' g '+(k==='conv'?(isEN?'conventional':'conventionala'):(isEN?'lipid formulations':'formele lipidice'))}).join(', ')}
+function dddRouteDoses(atc,isEN){var it=_atbItem(atc),d=it&&it.dddRoute;if(!d)return '';var u=it.unit==='MU'?' MU':' g',p=[];if(d.O)p.push(fnr(d.O,3)+u+' oral');if(d.P)p.push(fnr(d.P,3)+u+' parenteral');if(d.I)p.push(fnr(d.I,3)+u+(isEN?' inhaled':' inhalator'));return p.join(', ')}   // 1.0 D3: unitatea si calea inhalatorie
+// 1.0 D1: `g` = gramele fara cale pe cod ({atc: grame}); un numar singur = fosfomicina (forma de pana la D1). O singura substanta: fraza de la b1
+// („8,0 g de fosfomicina … (OMS: 3 g oral, 8 g parenteral) …”); mai multe: lista, cu dozele fiecareia.
+// 1.0 D3: denumirea in mijlocul frazei, cu litere mici, in afara literelor singure („polimixina E”, „amfotericina B”)
+function _atbLow(s){return String(s).replace(/\S+/g,function(w){return w.replace(/[^A-Za-z]/g,'').length>1?w.toLowerCase():w})}
+function dddUnknownNote(g,isEN){
+  var m=(typeof g==='number')?{J01XX01:g}:(g||{}),all=Object.keys(m).filter(function(k){return m[k]>0});if(!all.length)return '';
+  // 1.0 D4: codurile cu DDD dupa forma (amfotericina B) au fraza lor (forma, nu calea); restul ca pana acum
+  var fk=all.filter(function(k){var it=_atbItem(k);return it&&it.dddForm}),ik=all.filter(function(k){var it=_atbItem(k);return it&&it.dddInhRef}),ks=all.filter(function(k){return fk.indexOf(k)<0&&ik.indexOf(k)<0});
+  var fz=fk.map(function(a){return dddFormNote(m[a],a,isEN)}).join(' ');var iz=ik.length?dddInhNote(m,ik,isEN):'';   // 1.0 D5: formele inhalatorii
+  return [ks.length?_dddUnknownRoute(m,ks,isEN):'',iz,fz].filter(Boolean).join(' ')}
+// 1.0 D5: gramele pe calea inhalatorie la codurile cu dddInhRef (aztreonam, tobramicina, amikacina, levofloxacina), cu dozele indexului pe forma
+function dddInhDoses(atc,isEN){var d=(_atbItem(atc)||{}).dddInhRef||{},p=[];if(d.powder)p.push(fnr(d.powder,3)+' g '+(isEN?'inhalation powder':'pulbere de inhalat'));if(d.solution)p.push(fnr(d.solution,3)+' g '+(isEN?'inhalation solution':'solutie de inhalat'));return p.join(', ')}
+function dddInhNote(m,ks,isEN){var nm=function(a){return _atbLow(atbLabel(a)||a)};
+  var lst=ks.map(function(a){return fnd(m[a],1)+(isEN?' g of ':' g de ')+nm(a)}).join(', ');
+  var who=ks.length===1?dddInhDoses(ks[0],isEN):ks.map(function(a){return nm(a)+' '+dddInhDoses(a,isEN)}).join('; ');
+  return isEN?lst+' by inhalation: the application does not calculate the DDD of the inhaled forms (WHO: '+who+'); not in the total DDD or the AWaRe percentages.'
+    :lst+' pe cale inhalatorie: aplicatia nu calculeaza DDD-ul formelor inhalatorii (OMS: '+who+'); nu intra in DDD total si nici in procentele AWaRe.'}
+function dddFormNote(g,a,isEN){var nm=_atbLow(atbLabel(a)||a);
+  return isEN?fnd(g,1)+' g of '+nm+' without the formulation (conventional or lipid): the DDD cannot be calculated (WHO: '+dddFormDoses(a,true)+'); not in the total DDD.'
+    :fnd(g,1)+' g de '+nm+' fara forma (conventionala sau lipidica): DDD-ul nu se poate calcula (OMS: '+dddFormDoses(a,false)+'); nu intra in DDD total.'}
+function _dddUnknownRoute(m,ks,isEN){
+  var nm=function(a){return _atbLow(atbLabel(a)||a)};
+  var lst=ks.map(function(a){var u=atbUnit(a)==='MU'?' MU':' g';return fnd(m[a],1)+u+(isEN?' of ':' de ')+nm(a)}).join(', ');   // 1.0 D3: MU la colistina
+  var who=ks.length===1?dddRouteDoses(ks[0],isEN):ks.map(function(a){return nm(a)+' '+dddRouteDoses(a,isEN)}).join('; ');
+  return isEN?lst+' without a known route of administration: the DDD cannot be calculated (WHO: '+who+'); not in the total DDD or the AWaRe percentages.'
+    :lst+' fara calea de administrare cunoscuta: DDD-ul nu se poate calcula (OMS: '+who+'); nu intra in DDD total si nici in procentele AWaRe.'}
+// 1.0 D1: mesajul din previzualizarea importului pentru randurile fara cale la substantele cu DDD pe cale (lista de randuri {atc, route})
+function dddImportNoRouteNote(rows,isEN){var n=(rows||[]).length;if(!n)return '';var nm={};rows.forEach(function(r){nm[_atbLow(atbLabel(r.atc)||r.atc)]=1});var l=Object.keys(nm).join(', ');
+  var u=n===1;   // 1.0 D4: singularul („1 rand … DDD-ul lui … randul”)
+  return isEN?(u?'1 row':n+' rows')+' without a route of administration for substances whose DDD depends on the route ('+l+'): '+(u?'its DDD is not calculated until you choose the route column or edit the row.':'their DDD is not calculated until you choose the route column or edit the rows.')
+    :(u?'1 rand':roNum(n,'randuri'))+' fara cale de administrare la substante cu DDD diferit pe cale ('+l+'): '+(u?'DDD-ul lui nu se calculeaza pana nu alegi coloana de cale sau editezi randul.':'DDD-ul lor nu se calculeaza pana nu alegi coloana de cale sau editezi randurile.')}
+// 1.0 D3 (planul §14): la import, cantitatea unui rand e in MU cand antetul coloanei de cantitate spune MU / MUI / „milioane” / „million”, sau cand
+// fisierul are o coloana de unitate (antetul „UM”, „U.M.”, „Unitate”, „Unitate de masura”, „Unit”, „Unit of measure”) si valoarea ei pe rand spune MU.
+// Altfel cantitatea e in grame (la colistina: DDD necalculabil, numarat in dddImportMuNote). Pure: randul de antet, randul, coloanele.
+var DDD_MU_RE=/\bMUI?\b|milioane|million/i;
+function dddUnitCol(hdr){return (hdr||[]).findIndex(function(h){return /^\s*(u\.?\s?m\.?|unitate(\s+de\s+masura)?|unit(\s+of\s+measure)?)\s*$/i.test(String(h==null?'':h))})}
+function dddRowMu(hdr,row,iQty,iUnit){if(iQty>=0&&DDD_MU_RE.test(String((hdr||[])[iQty]||'')))return true;return iUnit>=0&&DDD_MU_RE.test(String((row||[])[iUnit]||''))}
+// 1.0 D4: mesajul importului pentru amfotericina B (fisierul nu are forma)
+function dddImportNoFormNote(n,isEN){if(!(n>0))return '';var u=n===1;return isEN?(u?'1 amphotericin B row':n+' amphotericin B rows')+' without the formulation (the WHO DDD is 35 mg conventional, 210 mg for lipid formulations): '+(u?'its DDD is not calculated until you edit the row':'their DDD is not calculated until you edit the rows')+' and choose the formulation.'
+  :(u?'1 rand':roNum(n,'randuri'))+' de amfotericina B fara forma (DDD-ul OMS e 35 mg conventionala, 210 mg formele lipidice): '+(u?'DDD-ul lui nu se calculeaza pana nu editezi randul':'DDD-ul lor nu se calculeaza pana nu editezi randurile')+' si alegi forma.'}
+// 1.0 D3: mesajul importului pentru colistina citita in grame
+function dddImportMuNote(n,isEN){if(!(n>0))return '';var u=n===1;   // 1.0 D4: singularul
+  return isEN?(u?'1 colistin row':n+' colistin rows')+' with the quantity read in grams (the header of the quantity column does not say MU): the WHO gives the DDD of colistin in million units, so '+(u?'its':'their')+' DDD is not calculated. If the values are in million units, write “MU” in the column header.'
+  :(u?'1 rand':roNum(n,'randuri'))+' de colistina cu cantitatea citita in grame (antetul coloanei de cantitate nu spune MU): OMS da DDD-ul colistinei in milioane de unitati, deci DDD-ul '+(u?'lui':'lor')+' nu se calculeaza. Daca valorile sunt in milioane de unitati, scrie „MU” in antetul coloanei.'}
+// 1.0 D1: gramele fara cale (DDD necalculabil) pe cod, dintr-o lista de inregistrari de consum
+function dddUnkMap(recs){var m={};(recs||[]).forEach(function(r){var g=(typeof _dddUnkG==='function')?_dddUnkG(r):0;if(g>0){var a=atcRouteCanon(r.atc,r.atb_name,r.route);m[a]=(m[a]||0)+g}});return m}
+function awareUnknownNote(ddd,isEN,g,leg){var a=dddUnknownNote(g,isEN);var b=_awareUnknownDdd(ddd,isEN);var c=dddMuLegacyNote(leg,isEN);return [a,b,c].filter(Boolean).join(' ')}   // 1.0 D3: + inregistrarile vechi de colistina in grame
+function _awareUnknownDdd(ddd,isEN){if(!(ddd>0))return '';// 1.0 G5 (punctul 2b Fable): dupa b1 fosfomicina fara cale nu mai are DDD (dddUnknownNote o spune pe grame), deci aici e doar minociclina
+  return isEN?fnd(ddd,1)+' DDD of minocycline without a known route of administration are not in the AWaRe percentages: the WHO AWaRe 2025 list classifies it by route (IV Reserve, oral Watch).'
+  :fnd(ddd,1)+' DDD de minociclina fara calea de administrare cunoscuta nu intra in procentele AWaRe: lista OMS AWaRe 2025 o clasifica dupa cale (IV Reserve, oral Watch).'}
+// 1.0 G3-d (F2, verificarea Fable) - clasa AWaRe afisata: codul intern 'U' (cale necunoscuta) nu ajunge pe ecran sau in Word: „—”, cu
+// explicatia in title (ecran) si sub tabel (Word, awareDocKey). Aceeasi celula in tabelul paginii, in previzualizarea importului si a dialogului.
+function awareCell(aw,isEN){var u=aw==='U';return '<span class="ddd-aw-'+(u?'x':(aw||'x').toLowerCase())+'"'+(u?' title="'+(isEN?'route unknown: not in the AWaRe percentages':'cale necunoscuta: nu intra in procentele AWaRe')+'"':'')+'>'+(u?'—':aw)+'</span>'}
+// 1.0 G3-d (F2) - randul unei inregistrari de consum: codul din lista, clasa dupa cale si cheia de grupare. La codurile clasificate dupa
+// cale (fosfomicina / minociclina) cheia si eticheta poarta clasa caii („ (oral)”, „ (IV)”, „ (cale necunoscuta)”), ca un tabel pe substante
+// sa nu dea randului clasa primei inregistrari. Folosit de buildConsumMatrix si de tabelele pe substante din rapoarte.
+function atbConsumRow(r){
+  var c=atcRouteCanon(r.atc,r.atb_name,r.route),it=_atbItem(c),aw=atbAWaRe(c,r.atb_name,r.route==null?'':r.route),byR=!!(it&&it.awRoute);   // 1.0 D6: J01XD01 oral = P01AB01
+  var rl=byR?(aw==='U'?(CFG.lang==='en'?' (route unknown)':' (cale necunoscuta)'):(atbRouteKind(r.route)==='O'?(CFG.lang==='en'?' (oral)':' (oral)'):' (IV)')):'';
+  // 1.0 D5: formele inhalatorii (dddInhRef) au randul lor, fara DDD; celelalte cai ale codului raman pe un rand, cu `ddd`
+  if(it&&it.dddInhRef&&atbRouteKind(r.route)==='I')return {atc:c,aw:aw,key:c+'|I',label:(atbLabel(c)||r.name||r.atc)+(CFG.lang==='en'?' (inhaled)':' (inhalator)'),cale:'I'};
+  // 1.0 D4: amfotericina B — un rand pe forma (conventionala, lipidica, forma nealeasa); `form` = forma randului pentru DDD ('' = necalculabil)
+  if(it&&it.dddForm){var _f=it.dddForm[r.formulation]?r.formulation:'';return {atc:c,aw:aw,key:c+'|f'+(_f||'U'),label:(atbLabel(c)||r.name||r.atc)+' ('+atbFormLabel(_f,CFG.lang==='en',true)+')',cale:undefined,form:_f}}
+  // 1.0 D3: o inregistrare veche de colistina in grame are randul ei („(grams)”), cu DDD necalculabil
+  if(atbQtyLegacyMu(r))return {atc:c,aw:aw,key:c+'|g',label:(atbLabel(c)||r.name||r.atc)+(CFG.lang==='en'?' (grams)':' (grame)'),cale:undefined,legacy:true};
+  // 1.0 D1: si codurile cu DDD pe cale (dddRoute) au randuri pe cale: fara asta toate inregistrarile codului primeau DDD-ul caii primei inregistrari
+  // (masurat pe demo 2026: 31 608 DDD in loc de 28 192). Clasa AWaRe ramane a codului.
+  if(!byR&&it&&it.dddRoute){var _rk=atbRouteKind(r.route);rl=_rk==='O'?' (oral)':_rk==='P'?' (IV)':_rk==='I'?(CFG.lang==='en'?' (inhaled)':' (inhalator)'):(CFG.lang==='en'?' (route unknown)':' (cale necunoscuta)');   // 1.0 D3: + inhalator
+    return {atc:c,aw:aw,key:c+'|'+(_rk||'U'),label:(atbLabel(c)||r.name||r.atc)+rl,cale:_rk||''}}
+  // 1.0 G3-d (b1): `cale` = calea randului pentru DDD-ul dupa cale (dddRoute; '' = necunoscuta -> DDD necalculabil), undefined la celelalte coduri.
+  // Un cod cu dddRoute are si awRoute (fosfomicina), deci cheia imparte deja randurile dupa cale.
+  return {atc:c,aw:aw,key:c?(byR?c+'|'+aw:c):(r.name||'?'),label:(c?atbLabel(c)+rl:'')||r.name||r.atc,cale:it&&it.dddRoute?(atbRouteKind(r.route)||''):undefined}}
+function awareDocText(aw){return aw==='U'?'—':aw}
+function awareDocKey(isEN){return isEN?'— in the AWaRe column: route of administration unknown; these DDD are not in the AWaRe percentages.':'— in coloana AWaRe: cale de administrare necunoscuta; aceste DDD nu intra in procentele AWaRe.'}
+function atbName(atc,nume){return _atbItem(atc,nume)?.n||atc}
+function calcDDD(atc,qty_g,nume,cale,forma){const d=atbDDD(atc,nume,cale,forma);if(d===null)return null;return d>0?qty_g/d:0}   // 1.0 G3-d (b1): null = DDD necalculabil (cale necunoscuta)
+// 1.0 D3 (planul §14): unitatea cantitatii unui cod ('MU' la colistina, altfel 'g') si cantitatea unei inregistrari in unitatea codului. La codurile in MU
+// cantitatea e `quantity_mu`; o inregistrare veche, cu `quantity_g` si fara `quantity_mu`, nu are cantitate in MU (null): DDD-ul ei nu se calculeaza si se
+// spune (fara conversie automata — gramele depind de sarea cantarita). recDDD = DDD-ul unei inregistrari (null = necalculabil).
+function atbUnit(atc,nume){var it=_atbItem(atc,nume);return it&&it.unit==='MU'?'MU':'g'}
+function atbQty(r){if(!r)return 0;if(atbUnit(r.atc,r.atb_name)==='MU'){var q=r.quantity_mu;return (q===undefined||q===null||q==='')?null:(+q||0)}return +r.quantity_g||0}
+function atbQtyLegacyMu(r){var q=r&&r.quantity_mu;return !!r&&atbUnit(r.atc,r.atb_name)==='MU'&&(q===undefined||q===null||q==='')&&(+r.quantity_g>0)}
+function recDDD(r){var q=atbQty(r);if(q===null)return null;return calcDDD(r.atc,q,r.atb_name,r.route==null?'':r.route,r.formulation==null?'':r.formulation)}   // 1.0 D4: + forma
+function atbQtyText(r){return atbQtyLegacyMu(r)?fnd(+r.quantity_g||0,1)+'g':fnd(atbQty(r)||0,1)+(atbUnit(r.atc,r.atb_name)==='MU'?' MU':'g')}
+// fraza pentru inregistrarile vechi de colistina in grame (n = cate inregistrari); '' la 0
+function dddMuLegacyNote(n,isEN){if(!(n>0))return '';return isEN?(n===1?'1 colistin record':n+' colistin records')+' in grams: the WHO gives the DDD of colistin in million units (MU); re-enter the quantity in MU (until then the DDD is not calculated).'
+  :(n===1?'1 inregistrare':roNum(n,'inregistrari'))+' de colistina in grame: OMS da DDD-ul colistinei in milioane de unitati (MU); reintroduceti cantitatea in MU (pana atunci DDD-ul nu se calculeaza).'}
+// v13.95 (G-65) - fara numitor rata e null si se afiseaza „—", nu 0 (regula „Rate si numitori").
+function calcDDDper100(totalDDD,bedDays){return bedDays>0?(totalDDD/bedDays)*100:null}
+// 1.0 G0-c (N9): separatoarele limbii (fnd); pana la 1.0 toFixed. DDD / 100 zile-pacient se scrie peste tot cu 2 zecimale (pagina avea 1, Word 2).
+function _dddFmt(v,dec){return (v===null||v===undefined||isNaN(v))?'—':fnd(+v,dec)}
+// v13.95 (G-65) - decizia userului, aliniata la OMS/ECDC: numitorul DDD/100 sunt OM-ZILELE (zile-pacient)
+// din Statistici Spital, ca in Raportul Anual, Statistici si Obiective — nu paturile x zile (care
+// presupun ocupare 100% si dadeau o rata sistematic mai mica). Pe sectie se iau om-zilele sectiei
+// din aceeasi sursa. Fara om-zile pe perioada → null → „—", cu indicatie unde se completeaza.
+async function _atbPatientDays(year,secId,monthsList){
+  var ha=await getHospitalActivity(year);
+  var months=(monthsList&&monthsList.length)?monthsList:[1,2,3,4,5,6,7,8,9,10,11,12];
+  var total=0,any=false;
+  months.forEach(function(m){
+    var mo=ha.months[m-1];if(!mo)return;
+    if(secId){var sd=(mo.sections||[]).find(function(x){return x.section_id===secId});if(sd&&+sd.omzile>0){total+=+sd.omzile;any=true}}
+    else if(+mo.omzile>0){total+=+mo.omzile;any=true}
+  });
+  return any?total:null;
+}
+
+// 0.42 (E1, D7) - ESAC_REF a iesit: media UE/SEE e in BENCHMARKS (atb.esac_eu_ddd1000, atb.esac_eu_access, cu sursa si anul; benchmarks.js).
+// Valorile de pana la 0.41 (19,4 DDD si j01c…j01m, „2022 published”) nu aveau sursa scrisa; j01c…j01m nu le citea nimic.
+// 0.35 (A3) - media tarii nu mai e scrisa aici: vine din BENCHMARKS (atb.esac_country_*), deci editia RO o are din benchmarks.js, iar
+// editia EU doar din profilul de tara (fara profil, doar media UE/SEE). null = fara linia tarii (grafic, nota, coloana din Word).
+// 0.42 (E1) - si anul datelor (dddYear: total; awrYear: sectorul spitalicesc), scris langa valoare; null = fara an.
+function _esacCountry(){
+  var d=bmVal('atb','esac_country_ddd1000'),a=bmVal('atb','esac_country_access'),w=bmVal('atb','esac_country_watch'),r=bmVal('atb','esac_country_reserve');
+  if(!d&&!(a&&w&&r))return null;
+  return {ddd:d?d.value:null,awr:(a&&w&&r)?[a.value,w.value,r.value]:null,dddYear:(d&&d.year)||null,awrYear:(a&&w&&r&&a.year)||null};
+}
+// 0.42 (E1, D6–D7) - media UE/SEE (valori europene, BM_EU_ONLY): DDD/1000 locuitori/zi si % Access pe total; fara medie pe sectorul spitalicesc.
+function _esacEu(){
+  var d=bmVal('atb','esac_eu_ddd1000'),a=bmVal('atb','esac_eu_access');
+  return {ddd:d?d.value:null,dddYear:(d&&d.year)||null,access:a?a.value:null,accessYear:(a&&a.year)||null};
+}
+// „ (2025)” langa o valoare, cand anul e cunoscut
+function _esacYr(y){return y?' ('+y+')':''}
+// 0.42 (E1, D6) - tinta UE pentru Access (Recomandarea Consiliului, 2030: 65 % din consumul total, ref/README.md) e o TINTA, nu media;
+// se scrie separat de tinta globala ONU (BENCHMARKS atb.access_global, ≥ 70 %, 1.0 G3-d b2; pana atunci „tinta OMS ≥ 60 %”, fara document).
+var ESAC_EU_ACCESS_TARGET=65;
+// Codul tarii din eticheta: codul ISO al profilului (0.41 P6: „RO” scris direct al fostei editii RO a iesit).
+function _esacCC(){return cpv('meta.country')||(CFG.lang==='en'?'Country':'Tara')}
+
+function buildConsumMatrix(data,year,secFilter,monthFilter,monthsList,patientDays){
+  let filtered=data.filter(r=>r.year===year);
+  if(secFilter)filtered=filtered.filter(r=>r.section===secFilter);
+  if(monthFilter)filtered=filtered.filter(r=>r.month===+monthFilter);
+
+  // Bed-days calculation. v13.94 (G-33a) - numitorul urmeaza perioada filtrata: o luna sau lunile
+  // unui trimestru/semestru (`monthsList`), nu intregul an; altfel consumul unei luni se impartea
+  // la zilele-pat ale anului si DDD/100 iesea de ~12x mai mic pe ecran decat in Word.
+  // v13.95 (G-65) - `patientDays` = om-zilele perioadei (din _atbPatientDays); null = lipsesc → rata „—".
+  // Estimarea pe paturi x zile ramane DOAR pentru apelantii care nu trimit parametrul (niciunul azi).
+  let bedDays=0;
+  if(patientDays!==undefined){bedDays=patientDays>0?+patientDays:0}
+  else{
+    const _diy=((year%4===0&&year%100!==0)||year%400===0)?366:365;
+    const _mList=monthFilter?[+monthFilter]:(Array.isArray(monthsList)&&monthsList.length?monthsList:null);
+    const _days=_mList?_mList.reduce((s,m)=>s+new Date(year,+m,0).getDate(),0):_diy;
+    bedDays=(secFilter?getWeightedBeds(secFilter,year):getTotalWeightedBeds(year))*_days;
+  }
+
+  // Group by ATC
+  const byAtc={};
+  filtered.forEach(r=>{
+    // 0.24: o inregistrare nemigrata intra in randul codului din lista (atcCanon); 1.0 G3-d: fosfomicina / minociclina pe randuri dupa
+    // clasa caii (IV, oral, cale necunoscuta), ca procentele sa se adune — cheia si eticheta din atbConsumRow
+    const cr=atbConsumRow(r),c=cr.atc,k=cr.key;
+    // 1.0 D3: totalG = cantitatea in unitatea randului (MU la colistina; grame la inregistrarile ei vechi si la restul)
+    if(!byAtc[k])byAtc[k]={atc:c,name:cr.label,aw:cr.aw,cale:cr.cale,form:cr.form,totalG:0,byMonth:{},unit:cr.legacy?'g':atbUnit(c),legacy:!!cr.legacy,nRec:0};
+    var _q=cr.legacy?(+r.quantity_g||0):(atbQty(r)||0);byAtc[k].nRec++;
+    byAtc[k].totalG+=_q;
+    const mk=r.month||0;
+    if(!byAtc[k].byMonth[mk])byAtc[k].byMonth[mk]=0;
+    byAtc[k].byMonth[mk]+=_q;
+  });
+
+  // 1.0 G3-d (b1): DDD-ul randului dupa cale (fosfomicina orala 3 g, IV 8 g); cale necunoscuta -> totalDDD null, DDD/100 null („—”), gramele
+  // in unkDoseG, in afara DDD-ului total si a procentelor
+  const rows=Object.values(byAtc).map(r=>{
+    r.totalDDD=r.legacy?null:calcDDD(r.atc,r.totalG,undefined,r.cale,r.form);   // 1.0 D4: forma randului (amfotericina B)   // 1.0 D3: colistina in grame = necalculabil
+    r.dddPer100=r.totalDDD===null?null:calcDDDper100(r.totalDDD,bedDays);
+    return r;
+  }).sort((a,b)=>(b.totalDDD||0)-(a.totalDDD||0)||b.totalG-a.totalG);
+
+  // Totals
+  const unkDoseG=rows.filter(r=>r.totalDDD===null&&!r.legacy).reduce((s,r)=>s+r.totalG,0);
+  const unkDoseByAtc={};rows.filter(r=>r.totalDDD===null&&!r.legacy&&r.totalG>0).forEach(r=>{unkDoseByAtc[r.atc]=(unkDoseByAtc[r.atc]||0)+r.totalG});
+  const muLegacyN=rows.filter(r=>r.legacy).reduce((s,r)=>s+r.nRec,0);   // 1.0 D3   // 1.0 D1: pe cod
+  const totalDDD=rows.reduce((s,r)=>s+(r.totalDDD||0),0);
+  const dddPer100=calcDDDper100(totalDDD,bedDays);
+
+  // AWaRe breakdown — J01 + non-J01 AWaRe antimicrobials (1.0 D6 b, definitia ECDC); nu J02 / J05 / restul J04
+  // v13.94 (G-25) - o inregistrare fara `atc` (backup vechi, date straine) omora toata pagina.
+  // 1.0 G3-d: dozele cu cale necunoscuta ale codurilor clasificate dupa cale ('U') ies din numitorul procentelor si se numara (unkRouteDDD)
+  // 1.0 D6 (b): numitorul procentelor AWaRe = definitia ECDC (awareInScope: J01 + antimicrobienele AWaRe non-J01); numele j01* raman (istorice)
+  const j01all=rows.filter(r=>awareInScope(r.atc)),j01rows=j01all.filter(r=>r.aw!=='U');
+  const unkRouteDDD=j01all.filter(r=>r.aw==='U').reduce((s,r)=>s+(r.totalDDD||0),0);
+  const j01DDD=j01rows.reduce((s,r)=>s+r.totalDDD,0);
+  const accessDDD=j01rows.filter(r=>r.aw==='A').reduce((s,r)=>s+r.totalDDD,0);
+  const watchDDD=j01rows.filter(r=>r.aw==='W').reduce((s,r)=>s+r.totalDDD,0);
+  const reserveDDD=j01rows.filter(r=>r.aw==='R').reduce((s,r)=>s+r.totalDDD,0);
+  const pctAccess=j01DDD>0?(accessDDD/j01DDD*100):0;
+  const pctWatch=j01DDD>0?(watchDDD/j01DDD*100):0;
+  const pctReserve=j01DDD>0?(reserveDDD/j01DDD*100):0;
+
+  return {rows,bedDays,totals:{totalDDD,dddPer100,pctAccess,pctWatch,pctReserve,j01DDD,accessDDD,watchDDD,reserveDDD,unkRouteDDD,unkDoseG,unkDoseByAtc,muLegacyN}};
+}
+
+var _dddChartAware=null,_dddChartEsac=null;
+
+// 1.0+ J5c (sistemul J) - pagina Consum pe clase (styles.css, „Consum (J5)”), cu aceleasi valori; asezarea ramane cea de azi. Cardul plin:
+// „DDD / 100 zile-pacient” (aprobat de user la 03.12.2026); grila duratei tratamentului fara card plin. Dialogul de import ramane.
+async function rConsumATB(el){
+  const y=A.year;
+  const data=(await ga('atb_consum')).filter(r=>r.year===y);
+  const mx=buildConsumMatrix(data,y,null,null,null,await _atbPatientDays(y,null,null));
+  const t=mx.totals;
+  const nSub=new Set(data.map(r=>r.atc)).size;
+
+  let h=(CFG.lang==='en'?'<div class="ib inf">Continuous monitoring of antibiotic consumption based on pharmacy data. WHO methodology: DDD/100 patient-days (patient-days from Hospital Statistics), AWaRe classification (Access / Watch / Reserve).</div>':'<div class="ib inf">Monitorizare continua a consumului de antibiotice pe baza datelor din farmacie. Metodologie OMS: DDD/100 zile-pacient (om-zilele din Statistici Spital), clasificare AWaRe (Access / Watch / Reserve).</div>');
+  // v13.95 (G-65) - fara om-zile pe an, rata nu se poate calcula si se spune unde se completeaza.
+  if(!(mx.bedDays>0))h+='<div class="ib wrn"><span>'+(CFG.lang==='en'?'DDD/100 patient-days cannot be calculated: no patient-days recorded for '+y+' in <a href="#" onclick="nav(\'statistici\');return false">Hospital Statistics</a>.':'DDD/100 zile-pacient nu se poate calcula: nu exista om-zile pe '+y+' in <a href="#" onclick="nav(\'statistici\');return false">Statistici Spital</a>.')+'</span></div>';
+  // KPI cards
+  h+='<div class="kg">';
+  h+='<div class="kc'+kcState('n')+' k-main">'+kcIco('activity')+'<div class="kl">'+T('ddd_total')+'</div><div class="kv">'+_dddFmt(t.dddPer100,2)+'</div></div>';
+  // 1.0 G3-d (b2): cardul „% Access” e neutru si nu mai spune „WHO target met / Below WHO target (<60% Access)” — tinta de 60 % nu are document;
+  // dedesubt, linia de referinta a tintei globale ONU (70 %, tot consumul uman), fara prag si fara culoare
+  h+='<div class="kc'+kcState('n')+'">'+kcIco('percent')+'<div class="kl">'+T('ddd_access')+'</div><div class="kv">'+pctOrDash(t.accessDDD,t.j01DDD,t.pctAccess.toFixed(1)+'%')+'</div>';
+  h+=(t.j01DDD>0?bmRefLine('atb','access_global',CFG.lang==='en',accessTargetWhat(CFG.lang==='en')):'')+'</div>';
+  h+='<div class="kc'+kcState('n')+'">'+kcIco('percent')+'<div class="kl">'+T('ddd_watch')+'</div><div class="kv">'+pctOrDash(t.watchDDD,t.j01DDD,t.pctWatch.toFixed(1)+'%')+'</div></div>';
+  h+='<div class="kc'+kcState('n')+'">'+kcIco('percent')+'<div class="kl">'+T('ddd_reserve')+'</div><div class="kv">'+pctOrDash(t.reserveDDD,t.j01DDD,t.pctReserve.toFixed(1)+'%')+'</div></div>';
+  h+='<div class="kc'+kcState('n')+'">'+kcIco('hash')+'<div class="kl">'+T('ddd_substances')+'</div><div class="kv">'+nSub+'</div></div>';
+  h+='</div>';
+  if(t.unkRouteDDD>0||t.unkDoseG>0||t.muLegacyN>0)h+='<div class="ib wrn"><span>'+esc(awareUnknownNote(t.unkRouteDDD,CFG.lang==='en',t.unkDoseByAtc,t.muLegacyN))+'</span></div>';   // 1.0 G3-d (b1: si gramele fara DDD)
+
+  // Filters row
+  h+='<div class="ddd-bar">';
+  h+='<select class="ddd-sel" id="ddd-sec" onchange="dddRefresh()"><option value="">'+T('ddd_section')+': '+(CFG.lang==='en'?'All wards':T('ddd_all_months').replace('lunile','sectiile'))+'</option>'+secOptsGrouped('')+'</select>';
+  h+='<select class="ddd-sel" id="ddd-mo" onchange="dddRefresh()"><option value="">'+T('ddd_month')+': '+T('ddd_all_months')+'</option>';
+  const mo=getMO();for(let i=0;i<12;i++)h+='<option value="'+(i+1)+'">'+mo[i]+'</option>';
+  h+='</select>';
+  h+='<select class="ddd-sel" id="ddd-period" onchange="dddRefresh()">'+
+    (CFG.lang==='en'?'<option value="">Period: Full year</option>':'<option value="">Perioada: Anul complet</option>')+
+    (CFG.lang==='en'?'<option value="T1">Q1 (Jan-Mar)</option><option value="T2">Q2 (Apr-Jun)</option>':'<option value="T1">T1 (Ian-Mar)</option><option value="T2">T2 (Apr-Iun)</option>')+
+    (CFG.lang==='en'?'<option value="T3">Q3 (Jul-Sep)</option><option value="T4">Q4 (Oct-Dec)</option>':'<option value="T3">T3 (Iul-Sep)</option><option value="T4">T4 (Oct-Dec)</option>')+
+    (CFG.lang==='en'?'<option value="S1">H1 (Jan-Jun)</option><option value="S2">H2 (Jul-Dec)</option></select>':'<option value="S1">S1 (Ian-Iun)</option><option value="S2">S2 (Iul-Dec)</option></select>');
+  h+='<div class="ddd-f1"></div>';
+  // v0.13 - ordinea de pe toate paginile: import, export, apoi actiunea principala
+  h+='<button class="btn bs" onclick="dddBulkImport()">'+T('ddd_bulk')+'</button>';
+  h+='<button class="btn bw" onclick="genConsumATBWord()">'+T('ddd_export_word')+'</button>';
+  h+='<button class="btn bp" onclick="editConsumATB()">'+T('ddd_add')+'</button>';
+  h+='</div>';
+
+  // Charts row
+  h+='<div class="ddd-charts">';
+  h+='<div class="ddd-chart-box ddd-mw320"><h4>'+T('ddd_aware_dist')+'</h4><canvas id="ddd-chart-aware" width="280" height="260"></canvas></div>';
+  h+='<div class="ddd-chart-box"><h4>'+T('ddd_esac_title')+'</h4><canvas id="ddd-chart-esac" width="500" height="260"></canvas><div class="ddd-sm ddd-mt6" id="ddd-esac-ddd"></div><div class="ddd-sub ddd-mt6">'+T('ddd_esac_note')+'</div></div>';
+  h+='</div>';
+
+  // Data table
+  h+='<div id="ddd-table-wrap">';
+  // 0.34 (54) - anul fara niciun consum: caseta goala comuna cu importul (fara filtru aici: data = anul intreg)
+  h+=data.length?_dddBuildTable(data,mx):esAct(_dddBuildTable(data,mx),{label:T('ddd_bulk'),onclick:'dddBulkImport()',ico:'folder-open'},'consum');
+  h+='</div>';
+
+  // v13.55 - trei panouri colapsabile cerute de noul OMS. Inchise implicit: pagina arata
+  // la fel ca inainte pentru cine nu le foloseste.
+  const isEN=CFG.lang==='en';
+  const therapy=await _dddTherapyStats(y);
+  const approvals=(await ga('atb_approvals')).filter(r=>r.year===y);
+  h+='<div class="pn ddd-mt16" id="ddd-p-doc"><div class="ph"><h3>'+
+    (isEN?'Consumption by attending physician':'Consum pe medic curant')+'</h3></div>'+
+    '<div class="pb">'+_dddDoctorHTML(data)+'</div></div>';
+  h+='<div class="pn ddd-mt12" id="ddd-p-dur"><div class="ph"><h3>'+
+    (isEN?'Mean duration of antibiotic therapy':'Durata medie a terapiei antibiotice')+
+    (therapy.n?' <span class="ddd-lbl">('+therapy.mean.toFixed(1)+' '+(isEN?'days':'zile')+')</span>':'')+
+    '</h3></div><div class="pb">'+_dddTherapyHTML(therapy)+'</div></div>';
+  h+='<div class="pn ddd-mt12" id="ddd-p-avz"><div class="ph"><h3>'+
+    (isEN?'Restricted antibiotics — approval register':'Antibiotice cu avizare — registrul avizarilor')+
+    ' <span class="ddd-lbl">('+approvals.length+')</span>'+
+    '</h3></div><div class="pb">'+_dddApprovalsHTML(approvals,data)+'</div></div>';
+
+  el.innerHTML=h;
+  _dddRenderCharts(t);
+  _dddSetupCollapse();
+}
+
+function _dddBuildTable(data,mx){
+  if(mx.rows.length===0)return '<div class="es"><p>'+T('ddd_no_data')+'</p></div>';
+  const mo=getMO();
+  let h='<div class="ddd-wrap"><table class="dt"><thead><tr><th>'+T('ddd_substance')+'</th><th>ATC</th><th>'+T('ddd_aware_label')+'</th><th>'+T('ddd_quantity')+'</th><th>'+T('ddd_ddds')+'</th><th>'+T('ddd_per_100')+'</th></tr></thead><tbody>';
+  mx.rows.forEach(r=>{
+    h+='<tr><td>'+esc(r.name)+'</td><td class="ddd-sub">'+r.atc+'</td>';
+    h+='<td>'+awareCell(r.aw,CFG.lang==='en')+'</td>';   // 1.0 G3-d (F2)
+    h+='<td class="num">'+fnd(r.totalG,1)+(r.unit==='MU'?' MU':'g')+'</td>';   // 1.0 G0-c (N9): fnd, separatorul de mii al limbii; 1.0 D3: MU la colistina
+    h+='<td class="num">'+fnd(r.totalDDD,1)+'</td>';
+    h+='<td class="num">'+_dddFmt(r.dddPer100,2)+'</td></tr>';
+  });
+  // Totals row
+  h+='<tr class="ddd-total"><td>TOTAL</td><td></td><td></td>';
+  h+='<td class="num">'+fnd(mx.rows.filter(r=>r.unit!=='MU').reduce((s,r)=>s+r.totalG,0),1)+'g</td>';   // 1.0 D3: totalul de grame nu aduna MU
+  h+='<td class="num">'+fnd(mx.totals.totalDDD,1)+'</td>';
+  h+='<td class="num">'+_dddFmt(mx.totals.dddPer100,2)+'</td></tr>';
+  h+='</tbody></table></div>';
+
+  // Individual records table
+  const recs=data.sort((a,b)=>(a.month-b.month)||(a.atc||'').localeCompare(b.atc||''));
+  if(recs.length>0){
+    h+='<h4 class="ddd-h2">'+T('ddd_computed')+' ('+recs.length+(CFG.lang==='en'?' records)</h4>':' inregistrari)</h4>');
+    h+='<div class="ddd-wrap"><table class="dt"><thead><tr><th>'+T('ddd_month')+'</th><th>'+T('ddd_section')+'</th><th>'+T('ddd_substance')+'</th><th>ATC</th><th>'+T('ddd_quantity')+'</th><th>'+T('ddd_route')+'</th><th>'+T('ddd_ddds')+(CFG.lang==='en'?'</th><th>Actions</th></tr></thead><tbody>':'</th><th>Actiuni</th></tr></thead><tbody>');
+    recs.forEach(r=>{
+      const ddds=recDDD(r);   // 1.0 G3-d (b1): dupa cale; null -> „—”; 1.0 D3: cantitatea in unitatea codului
+      var _rc=atcRouteCanon(r.atc,r.atb_name,r.route);   // 1.0 D6: J01XD01 oral se afiseaza ca P01AB01
+      h+='<tr><td>'+mo[(r.month||1)-1]+'</td><td>'+rSec(r.section)+'</td><td>'+esc(_rc!==atcCanon(r.atc,r.atb_name)?atbLabel(_rc):atbLabel(r.atc,r.atb_name))+'</td>';
+      h+='<td class="ddd-sub">'+_rc+'</td>';
+      h+='<td class="num">'+atbQtyText(r)+'</td>';   // 1.0 D3
+      h+='<td>'+(r.route||'—')+'</td>';
+      h+='<td class="num">'+fnd(ddds,1)+'</td>';
+      h+='<td class="act"><button onclick="editConsumATB('+_jsArg(r.id)+')">&#9998;</button><button onclick="delRec(\'atb_consum\','+_jsArg(r.id)+')">'+ico('trash-2','solo')+'</button></td></tr>';
+    });
+    h+='</tbody></table></div>';
+  }
+  return h;
+}
+
+function _dddRenderCharts(t){
+  // AWaRe pie chart
+  // 0.34 (56) - fara DDD J01 procentele AWaRe nu exista: caseta goala in locul graficelor (titlul „<60% Access” pe un cerc gol)
+  if(_dddChartAware){try{_dddChartAware.destroy()}catch(e){}_dddChartAware=null}   // poate fi deja distrus de _chartsGc (ui.js)
+  if(_dddChartEsac){try{_dddChartEsac.destroy()}catch(e){}_dddChartEsac=null}
+  const ctx1=chartOrEmpty('ddd-chart-aware',t.j01DDD>0);
+  if(ctx1){
+    _dddChartAware=new Chart(ctx1,{type:'doughnut',data:{
+      labels:['Access','Watch','Reserve'],
+      datasets:[{data:[t.pctAccess,t.pctWatch,t.pctReserve],backgroundColor:[pal('ok'),pal('warn'),pal('alarm')],borderWidth:2,borderColor:pal('surface')}]
+    },options:{responsive:true,maintainAspectRatio:false,plugins:{
+      tooltip:{callbacks:{label:ctx=>ctx.label+': '+ctx.parsed.toFixed(1)+'%'}},
+      title:{display:true,text:CFG.lang==='en'?'AWaRe distribution':'Distributie AWaRe'}   // 1.0 G3-d (b2): fara tinta de 60 % si fara verde / rosu
+    }}});
+  }
+  // ESAC-Net comparison bar chart
+  const ctx2=chartOrEmpty('ddd-chart-esac',t.j01DDD>0);
+  if(ctx2){
+    // Calculate hospital class percentages (DDD distribution by ATC class)
+    // This is a simplified comparison
+    // v0.7 - graficul arata doar procentele AWaRe (aceeasi unitate). DDD/100 zile-pacient si referinta ESAC-Net
+    // (DDD/1000 locuitori/zi, consum comunitar) sunt unitati diferite: inainte stateau pe aceeasi axa, cu referinta
+    // inmultita cu 0,4 / 0,35 ca sa para comparabila. Acum se scriu sub grafic, fiecare in unitatea ei.
+    var _E=CFG.lang==='en',_dEl=document.getElementById('ddd-esac-ddd'),_ec=_esacCountry();
+    // 0.42 (E1, D5) - DDD/1000 locuitori/zi pe TOTAL (comunitar + spital), tara si UE/SEE, fiecare cu anul datelor; fara media UE/SEE, doar tara
+    var _eu=_esacEu();
+    var _esacParts=[];if(_ec&&_ec.ddd!=null)_esacParts.push(_esacCC()+' '+fnd(_ec.ddd,1)+_esacYr(_ec.dddYear));if(_eu.ddd!=null)_esacParts.push((_E?'EU/EEA ':'UE/SEE ')+fnd(_eu.ddd,1)+_esacYr(_eu.dddYear));
+    if(_dEl)_dEl.innerHTML='<strong>'+(_E?'Hospital: ':'Spital: ')+(t.dddPer100!=null?fnd(t.dddPer100,2):'—')+' DDD/100 '+(_E?'patient-days':'zile-pacient')+'</strong>'+(_esacParts.length?'<br><span class="ddd-mut">ESAC-Net ('+(_E?'total care: community + hospital':'total: comunitar + spital')+'): '+_esacParts.join(' · ')+' DDD/1000 '+(_E?'inhabitants/day — a different unit, not directly comparable':'locuitori/zi — alta unitate, nu se compara direct')+'</span>':'');
+    // 0.32 (44) - comparatia cu o referinta: bara e spitalul, referintele sunt marcaje pe bara (o liniuta verticala), nu alte
+    // doua bare in culorile entitatilor. Barele orizontale, ca etichetele sa se citeasca; bara deschisa, ca marcajele de peste ea sa se vada.
+    const _ref=(lbl,v,c)=>({type:'line',label:lbl,data:v,showLine:false,pointStyle:'line',pointRotation:90,pointRadius:13,pointHoverRadius:13,pointBorderWidth:3,borderColor:c,backgroundColor:c,order:1});
+    _dddChartEsac=new Chart(ctx2,{data:{
+      labels:['% Access','% Watch','% Reserve'],
+      datasets:[
+        {type:'bar',label:(CFG.lang==='en'?'Hospital':'Spital'),data:[t.pctAccess,t.pctWatch,t.pctReserve],backgroundColor:palA(pal('neutral'),.3),borderColor:pal('neutral'),borderWidth:1,pointStyle:'rect',order:2},
+        // 0.42 (E1, D4, D6) - marcajul tarii = sectorul spitalicesc (comparatorul unui spital), cu anul; marcajul „media UE/SEE” 65 / 30 / 5 a
+        // iesit (65 % e tinta UE, nu media, iar pe sectorul spitalicesc nu exista o medie UE/SEE publicata)
+        ...(_ec&&_ec.awr?[_ref(_esacCC()+(CFG.lang==='en'?' hospital sector':' sector spitalicesc')+_esacYr(_ec.awrYear),_ec.awr,pal('info'))]:[])
+      ]
+    },options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,plugins:{
+      legend:{labels:{usePointStyle:true,sort:(a,b)=>a.datasetIndex-b.datasetIndex}},
+      tooltip:{callbacks:{label:ctx=>ctx.dataset.label+': '+ctx.parsed.x.toFixed(1)}}
+    },scales:{x:{beginAtZero:true,max:100,title:palAxis(CFG.lang==='en'?'% of DDD':'% din DDD')}}}});
+  }
+}
+
+async function dddRefresh(){
+  const sec=document.getElementById('ddd-sec')?.value||'';
+  const mo=document.getElementById('ddd-mo')?.value||'';
+  const period=document.getElementById('ddd-period')?.value||'';
+  const y=A.year;
+  let data=(await ga('atb_consum')).filter(r=>r.year===y);
+  if(sec)data=data.filter(r=>r.section===sec);
+  var _mlist=null;
+  if(mo){data=data.filter(r=>r.month===+mo)}
+  else if(period){
+    var pm={T1:[1,2,3],T2:[4,5,6],T3:[7,8,9],T4:[10,11,12],S1:[1,2,3,4,5,6],S2:[7,8,9,10,11,12]};
+    if(pm[period]){data=data.filter(r=>pm[period].includes(r.month));_mlist=pm[period]}
+  }
+  const moFilter=mo||null;
+  // v13.94 (G-33a) - `moFilter` se calcula dar se trimitea `null`: consumul unei luni se impartea la
+  // zilele-pat ale intregului an, deci DDD/100 iesea de ~12x mai mic decat in tabelul lunar din Word.
+  const mx=buildConsumMatrix(data,y,sec||null,moFilter,_mlist,await _atbPatientDays(y,sec||null,moFilter?[+moFilter]:_mlist));
+  const wrap=document.getElementById('ddd-table-wrap');
+  if(wrap)wrap.innerHTML=_dddBuildTable(data,mx);
+  _dddRenderCharts(mx.totals);
+}
+
+async function editConsumATB(id){
+  const allData=await ga('atb_consum');
+  let r=id?allData.find(x=>x.id===id):{year:A.year,month:new Date().getMonth()+1,section:'',atc:'',atb_name:'',quantity_g:'',route:'',notes:''};   // 1.0 D1 (2a Fable): fara cale implicita; o pune dddUpdatePreview dupa cod
+  if(id&&r)_editRemember('atb_consum',r);   // v13.98
+  if(!r)r={year:A.year,month:new Date().getMonth()+1};
+
+  const mo=getMO();
+  let moH='';for(let i=1;i<=12;i++)moH+='<option value="'+i+'" '+(i===r.month?'selected':'')+'>'+mo[i-1]+'</option>';
+
+  let atbH='<option value="">— '+T('ddd_substance')+' —</option>';
+  (typeof getAtbList==='function'?getAtbList():ATB_LIST).forEach(g=>{
+    // Only J01 antibacterials for consumption tracking (skip J02 antifungals, J04 TB, J05 antivirals)
+    atbH+='<optgroup label="'+g.g+'">';
+    g.items.forEach(it=>{
+      const awBadge=it.aw?(' ['+it.aw+']'):'';
+      atbH+='<option value="'+it.a+'" '+(it.a===atcCanon(r.atc,r.atb_name)?'selected':'')+'>'+atbLabel(it.a,it.n)+' ('+it.a+')'+awBadge+'</option>';
+    });
+    atbH+='</optgroup>';
+  });
+
+  // 1.0 D1 (2a Fable): optiunea goala „—” (cale nealeasa); la codurile cu DDD pe cale dialogul nu propune nicio cale
+  const routeH='<option value="" '+(!r.route?'selected':'')+'>—</option>'+ATB_ROUTES.map(rt=>'<option value="'+rt.v+'" '+(rt.v===r.route?'selected':'')+'>'+rt.n+'</option>').join('');
+  _dddRouteTouched=!!id;
+  // v13.55 - medicul curant e text liber (ca in IAAM), cu sugestii din ce s-a introdus deja.
+  // Nu vine din CFG.personnel: acolo e echipa CPIAAM, nu medicii prescriptori din sectii.
+  const docsSeen=Array.from(new Set(allData.map(x=>(x.doctor||'').trim()).filter(Boolean))).sort();
+  const docList='<datalist id="ddd-doc-list">'+docsSeen.map(d=>'<option value="'+esc(d)+'"></option>').join('')+'</datalist>';
+
+  var isEN=CFG.lang==='en';
+  openM(id?(isEN?'Edit consumption':'Editare Consum'):(isEN?'Add antibiotic consumption':'Adauga Consum Antibiotic'),
+    '<div class="fr"><div class="fg"><label>'+T('ddd_section')+'</label><select id="f-sec"><option value="">—</option>'+secOptsGrouped(r.section)+'</select></div>'+
+    '<div class="fg"><label>'+T('ddd_month')+'</label><select id="f-mo">'+moH+'</select></div></div>'+
+    '<div class="fg"><label>'+T('ddd_substance')+'</label><select id="f-atc" onchange="dddUpdatePreview()">'+atbH+'</select></div>'+
+    '<div class="fr"><div class="fg"><label>'+T('ddd_quantity')+'<span id="f-qty-unit">'+(isEN?' (grams)':' (grame)')+'</span></label><input type="number" id="f-qty" value="'+(atbUnit(r.atc,r.atb_name)==='MU'?(r.quantity_mu!=null?r.quantity_mu:''):(r.quantity_g||''))+'" min="0" step="0.1" oninput="dddUpdatePreview()"></div>'+
+    '<div class="fg"><label>'+T('ddd_route')+'</label><select id="f-route" onchange="_dddRouteTouched=true;dddUpdatePreview()">'+routeH+'</select></div></div>'+
+    // 1.0 D4: forma, doar cand codul ales are DDD dupa forma (amfotericina B); fara alegere implicita
+    '<div class="fg" id="f-form-fg" style="display:none"><label>'+(isEN?'Formulation':'Forma')+'</label><select id="f-form" onchange="dddUpdatePreview()"><option value="">—</option>'+DDD_FORMS.map(function(f){return '<option value="'+f+'" '+(f===r.formulation?'selected':'')+'>'+atbFormLabel(f,isEN)+'</option>'}).join('')+'</select></div>'+
+    (isEN?'<div class="fg"><label>Attending physician <span class="cnsd-b400-ctxtL-fs11">(optional)</span></label>':'<div class="fg"><label>Medic curant <span class="cnsd-b400-ctxtL-fs11">(optional)</span></label>')+
+      '<input id="f-doc" list="ddd-doc-list" value="'+esc(r.doctor||'')+(isEN?'" placeholder="e.g. Dr. John Smith" autocomplete="off">':'" placeholder="ex: Dr. Popescu Ion" autocomplete="off">')+docList+'</div>'+
+    '<div id="ddd-preview" class="cnsd-p8_12-bgbg-r6-fs12-mt6"></div>'+
+    (isEN?'<div class="fg cnsd-mt8"><label>Notes</label><textarea id="f-n" rows="2">':'<div class="fg cnsd-mt8"><label>Observatii</label><textarea id="f-n" rows="2">')+(r.notes||'')+'</textarea></div>',
+  '<button class="btn bo" onclick="safeCloseM()">'+T('btn_cancel')+'</button><button class="btn bp" onclick="saveConsumATB('+_jsArg(id||null)+')">'+T('btn_save')+'</button>');
+  setTimeout(()=>{dddUpdatePreview();attachDirtyTracking()},50);
+}
+
+function dddUpdatePreview(){
+  const atc=document.getElementById('f-atc')?.value||'';
+  const qty=parseFloat(document.getElementById('f-qty')?.value)||0;
+  const prev=document.getElementById('ddd-preview');
+  if(!prev)return;
+  // 1.0 D1 (2a Fable): la o inregistrare noua, cat timp calea n-a fost atinsa: „IV” la codurile cu un singur DDD (ca pana acum), nimic la cele cu DDD
+  // pe cale — utilizatorul o alege; salvarea fara cale e permisa, cu DDD-ul spus ca necalculabil
+  var _rtEl=document.getElementById('f-route');if(_rtEl&&!_dddRouteTouched&&atc){var _itR=_atbItem(atc);_rtEl.value=(_itR&&_itR.dddRoute)?'':'IV'}
+  // 1.0 D3: eticheta unitatii dupa cod (MU la colistina)
+  var _qu=document.getElementById('f-qty-unit');if(_qu)_qu.textContent=atbUnit(atc)==='MU'?(CFG.lang==='en'?' (MU, million units)':' (MU, milioane de unitati)'):(CFG.lang==='en'?' (grams)':' (grame)');
+  // 1.0 D4: campul formei se vede doar la codurile cu DDD dupa forma
+  var _ffg=document.getElementById('f-form-fg'),_itF=_atbItem(atc);if(_ffg)_ffg.style.display=(_itF&&_itF.dddForm)?'':'none';
+  if(!atc||!qty){prev.innerHTML=(CFG.lang==='en'?'<span class="cnsd-ctxtL">Select the antibiotic and enter the quantity to see the calculated DDDs.</span>':'<span class="cnsd-ctxtL">Selecteaza antibioticul si introdu cantitatea pentru a vedea DDD-urile calculate.</span>');return}
+  const _rt=document.getElementById('f-route')?.value||'';const _fm=document.getElementById('f-form')?.value||'';const ddd=atbDDD(atc,undefined,_rt,_fm);const aw=atbAWaRe(atc,undefined,_rt);const ddds=calcDDD(atc,qty,undefined,_rt,_fm);   // 1.0 D4: + forma   // 1.0 G3-d: clasa si (b1) DDD-ul dupa calea aleasa
+  // 1.0 G3-d (b1): fara cale aleasa, la fosfomicina DDD-ul unitar si DDD-urile sunt „—” (OMS: 3 g oral, 8 g parenteral)
+  prev.innerHTML=(CFG.lang==='en'?'Unit DDD: <b>':'DDD unitar: <b>')+(ddd===null?'—':ddd+(atbUnit(atc)==='MU'?' MU':'g'))+'</b> | AWaRe: '+awareCell(aw,CFG.lang==='en')+' | '+T('ddd_ddds')+': <b>'+(ddds===null?'—':ddds.toFixed(2))+'</b>'+
+    (ddd===null?' <span class="cnsd-ctxtL">'+((_itF&&_itF.dddInhRef&&atbRouteKind(_rt)==='I')?(CFG.lang==='en'?'(inhaled form: the application does not calculate its DDD; WHO '+dddInhDoses(atc,true)+')':'(forma inhalatorie: aplicatia nu ii calculeaza DDD-ul; OMS '+dddInhDoses(atc,false)+')'):(_itF&&_itF.dddForm)?(CFG.lang==='en'?'(choose the formulation: WHO DDD '+dddFormDoses(atc,true)+')':'(alege forma: DDD OMS '+dddFormDoses(atc,false)+')'):(CFG.lang==='en'?'(choose the route: WHO DDD '+dddRouteDoses(atc,true)+')':'(alege calea: DDD OMS '+dddRouteDoses(atc,false)+')'))+'</span>':'');   // 1.0 D4: forma; 1.0 D5: forma inhalatorie   // 1.0 D1: dozele codului ales
+}
+
+async function saveConsumATB(id){
+  const mc=document.getElementById('mdc');
+  const v=s=>{const el=mc.querySelector('#'+s)||document.getElementById(s);return el?el.value:''};
+  const sec=v('f-sec'),mo=+v('f-mo'),atc=v('f-atc'),qty=parseFloat(v('f-qty'))||0,route=v('f-route'),notes=v('f-n').trim();
+  if(needSection(sec))return;
+  if(!atc){alert(_M('Selecteaza antibioticul.'));return}
+  if(qty<=0){alert(atbUnit(atc)==='MU'?_M('Introdu cantitatea in MU (milioane de unitati).'):_M('Introdu cantitatea in grame.'));return}
+  // 1.0 D3: la colistina cantitatea se salveaza in quantity_mu (fara quantity_g); editarea unei inregistrari vechi in grame o trece pe MU
+  const rec={year:A.year,month:mo,section:sec,atc:atc,atb_name:atbName(atc),route:route,doctor:v('f-doc').trim(),notes:notes};
+  if(atbUnit(atc)==='MU')rec.quantity_mu=qty;else rec.quantity_g=qty;
+  {const _itS=_atbItem(atc);if(_itS&&_itS.dddForm)rec.formulation=v('f-form');}   // 1.0 D4: forma, doar la amfotericina B ('' = nealeasa)
+  if(id)rec.id=id;
+  if(id&&!(await _editCheckConflict('atb_consum',id)))return;   // v13.98
+  await pt('atb_consum',rec);
+  logActivity((CFG.lang==='en'?(id?'Edited':'Added')+' ATB consumption — ':(id?'Editat':'Adaugat')+' consum ATB — ')+(CFG.lang==='en'?atbLabel(atc):atbName(atc))+' '+qty+(atbUnit(atc)==='MU'?' MU ':'g ')+rSec(sec));toastSaved();
+  closeM();render();
+}
+
+var _dddImportRows=[];
+function dddBulkImport(){
+  _dddImportRows=[];
+  var isEN=CFG.lang==='en';
+  openM((isEN?'Import Data — Antibiotic Consumption':'Import Date — Consum Antibiotice'),
+    (isEN?'<div class="ib inf">Upload a CSV/Excel file with antibiotic consumption data from the pharmacy. The application detects the columns automatically and matches wards by name.</div>':'<div class="ib inf">Incarca un fisier CSV/Excel cu datele de consum antibiotice din farmacie. Aplicatia detecteaza automat coloanele si potriveste sectiile dupa nume.</div>')+
+    '<div class="cnsd-dflex-g10-aicenter-m12_0">'+
+      (isEN?'<label class="btn bp cnsd-curpointer"><input type="file" accept=".csv,.txt,.xls,.xlsx,.html,.htm" onchange="dddParseFile(this.files[0])" class="cnsd-dnone">'+ico('folder-open')+'Select file (CSV / Excel)</label>':'<label class="btn bp cnsd-curpointer"><input type="file" accept=".csv,.txt,.xls,.xlsx,.html,.htm" onchange="dddParseFile(this.files[0])" class="cnsd-dnone">'+ico('folder-open')+'Selecteaza fisier (CSV / Excel)</label>')+
+      (isEN?'<span id="ddd-imp-fname" class="cnsd-fs12-ctxtL">No file selected</span></div>':'<span id="ddd-imp-fname" class="cnsd-fs12-ctxtL">Niciun fisier selectat</span></div>')+
+    '<div id="ddd-imp-mapping" class="cnsd-m12_0-p12-bgbg-r8" style="display:none"></div>'+
+    '<div id="ddd-imp-preview"></div>'+
+    '<div id="ddd-imp-stats" class="cnsd-mt10" style="display:none"></div>','');
+}
+
+function _dddDetectSep(line){
+  var tab=line.split('\t').length,semi=line.split(';').length,comma=line.split(',').length;
+  if(tab>=semi&&tab>=comma&&tab>1)return '\t';
+  if(semi>=comma&&semi>1)return ';';
+  return ',';
+}
+
+function _dddMatchSection(name){
+  if(!name)return null;
+  var nl=name.trim().toLowerCase();
+  // Try exact ID match first
+  var byId=CFG.sections.find(function(s){return s.id===name.trim()});
+  if(byId)return byId.id;
+  // Try exact name match
+  var byName=CFG.sections.find(function(s){return(s.name||'').toLowerCase()===nl});
+  if(byName)return byName.id;
+  // Try code match
+  var byCode=CFG.sections.find(function(s){return(s.code||'').toLowerCase()===nl});
+  if(byCode)return byCode.id;
+  // Fuzzy: contains
+  var byContains=CFG.sections.find(function(s){return(s.name||'').toLowerCase().includes(nl)||nl.includes((s.name||'').toLowerCase())});
+  if(byContains)return byContains.id;
+  return null;
+}
+
+function _dddMatchATC(val){
+  if(!val)return null;
+  var v=val.trim().toUpperCase();
+  // Direct ATC code
+  var flat=_atbFlat();
+  if(flat[v])return v;
+  // 0.24 - un cod de dinainte de 0.24 (J01DD62, J01XX05) primeste codul din lista (atcCanon, data_atb.js)
+  var vc=atcCanon(v);
+  if(vc!==v&&flat[vc])return vc;
+  // Try by name
+  var vl=val.trim().toLowerCase();
+  var found=null;
+  var _al=(typeof getAtbList==='function'?getAtbList():ATB_LIST);
+  _al.forEach(function(g){g.items.forEach(function(it){
+    if(!found&&it.n.toLowerCase()===vl)found=it.a;
+  })});
+  if(found)return found;
+  // Fuzzy name match (first 6 chars)
+  _al.forEach(function(g){g.items.forEach(function(it){
+    if(!found&&vl.length>=4&&it.n.toLowerCase().startsWith(vl.substring(0,6)))found=it.a;
+  })});
+  return found;
+}
+
+function _dddDetectColumns(headers){
+  var map={section:-1,month:-1,atc:-1,quantity:-1,route:-1,doctor:-1};
+  headers.forEach(function(h,i){
+    var hl=h.toLowerCase().trim();
+    if(map.section<0&&(/sect|departm|ward|clinica|compartiment/.test(hl)))map.section=i;
+    if(map.month<0&&(/luna|month|perioada|period/.test(hl)))map.month=i;
+    if(map.atc<0&&(/atc|cod.*atc|antibiotic|substant|medicam/.test(hl)))map.atc=i;
+    if(map.quantity<0&&(/cantit|quantit|grame|gram|qty|consum|amount/.test(hl)))map.quantity=i;
+    if(map.route<0&&(/cale|route|admin/.test(hl)))map.route=i;
+    // v13.55 - medicul curant, cerut de noul OMS pentru defalcarea consumului
+    if(map.doctor<0&&(/medic|doctor|prescri|curant/.test(hl)))map.doctor=i;
+  });
+  return map;
+}
+
+function _dddParseMonth(val){
+  if(!val)return 0;
+  var v=String(val).trim();
+  // 1.0 G2-a (K1b) - o celula de tip data din .xlsx iese acum AAAA-LL-ZZ (dateNF): luna e a doua parte. Pana la 1.0 iesea „3/1/26”, iar
+  // parseInt lua prima cifra (luna, din intamplare corect); „2026-03-01” ar fi dat 2026, deci luna necunoscuta. La fel „2026-03”.
+  var mI=v.match(/^(\d{4})-(\d{1,2})(?:-(\d{1,2}))?(?:[ T].*)?$/);
+  if(mI){var mo=+mI[2];return (mo>=1&&mo<=12&&(!mI[3]||(typeof _dateYMD==='function'?!!_dateYMD(+mI[1],mo,+mI[3]):true)))?mo:0}
+  var n=parseInt(v);if(n>=1&&n<=12)return n;
+  var moNames=['ian','feb','mar','apr','mai','iun','iul','aug','sep','oct','nov','dec',
+               'jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
+  var vl=v.toLowerCase().substring(0,3);
+  var idx=moNames.indexOf(vl);
+  if(idx>=0)return(idx%12)+1;
+  return 0;
+}
+
+async function dddParseFile(file){
+  if(!file)return;
+  document.getElementById('ddd-imp-fname').textContent=file.name+' ('+Math.round(file.size/1024)+' KB)';
+  var rows=[];
+  // v13.96 (G-33c) - butonul spunea „CSV / Excel" si accepta .xlsx, dar citea fisierul ca TEXT: un .xlsx
+  // (arhiva ZIP) dadea antete gunoi si „Nu s-au gasit randuri valide". Un Excel adevarat (ZIP sau OLE)
+  // se citeste cu SheetJS, deja incarcat, si intra pe acelasi drum ca un CSV.
+  if(/\.xlsx?$/i.test(file.name)&&typeof XLSX!=='undefined'){
+    try{
+      var _buf=await file.arrayBuffer();var _u8=new Uint8Array(_buf);
+      var _isZip=_u8[0]===0x50&&_u8[1]===0x4B,_isOle=_u8[0]===0xD0&&_u8[1]===0xCF;
+      if(_isZip||_isOle){
+        // 1.0 G2-a (K1b) - o luna scrisa ca data Excel iese AAAA-LL-ZZ (cellDates + xlsxIsoDates; dateNF acopera doar numFmt 14), nu „m/d/yy”;
+        // _dddParseMonth o citeste
+        var _wb=XLSX.read(_buf,{type:'array',cellDates:true,dateNF:'yyyy-mm-dd'});var _ws=_wb.Sheets[_wb.SheetNames[0]];xlsxIsoDates(_ws);
+        rows=XLSX.utils.sheet_to_json(_ws,{header:1,raw:false,defval:'',dateNF:'yyyy-mm-dd'}).map(function(r){return r.map(function(c){return String(c==null?'':c).trim()})}).filter(function(r){return r.some(function(c){return c!==''})});
+        if(rows.length<2){alert(_M('Fisierul trebuie sa aiba cel putin un header + un rand de date.'));return}
+        _dddBuildMapping(rows);return;
+      }
+    }catch(e){errAlert(e,'Nu am putut citi fisierul Excel.','Could not read the Excel file.');return}
+  }
+  var txt=await file.text();
+  // Auto-detect HTML (Excel saves as HTML)
+  if(txt.trim().startsWith('<')||file.name.match(/\.xls$/i)){
+    var parser=new DOMParser();
+    var doc=parser.parseFromString(txt,'text/html');
+    var tables=doc.querySelectorAll('table');
+    if(tables.length===0){alert(_M('Nu s-au gasit tabele in fisier.'));return}
+    var table=tables[0];
+    table.querySelectorAll('tr').forEach(function(tr){
+      var cells=[];tr.querySelectorAll('td,th').forEach(function(td){cells.push(td.textContent.trim())});
+      if(cells.length>0&&cells.some(function(c){return c!==''}))rows.push(cells);
+    });
+  }else{
+    // CSV/TSV
+    var lines=txt.split(/\r?\n/).filter(function(l){return l.trim()});
+    if(lines.length===0){alert(_M('Fisierul e gol.'));return}
+    var sep=_dddDetectSep(lines[0]);
+    rows=lines.map(function(l){return l.split(sep).map(function(c){return c.trim().replace(/^"|"$/g,'')})});
+  }
+  if(rows.length<2){alert(_M('Fisierul trebuie sa aiba cel putin un header + un rand de date.'));return}
+  _dddBuildMapping(rows);
+}
+
+function _dddBuildMapping(rows){
+  var headers=rows[0];
+  var auto=_dddDetectColumns(headers);
+  var isEN=CFG.lang==='en';
+  var colOpts=(isEN?'<option value="-1">— ignore —</option>':'<option value="-1">— ignora —</option>');
+  headers.forEach(function(h,i){colOpts+='<option value="'+i+'">'+esc(h||(isEN?'Column ':'Coloana ')+(i+1))+'</option>'});
+
+  var mapDiv=document.getElementById('ddd-imp-mapping');
+  mapDiv.style.display='';
+  mapDiv.innerHTML=
+    (isEN?'<div class="cnsd-b600-mb8-fs13">Column mapping</div>':'<div class="cnsd-b600-mb8-fs13">Potrivire coloane</div>')+
+    '<div class="cnsd-dflex-fwwrap-g10">'+
+    (isEN?'<div class="fg cnsd-f1-mw140"><label class="cnsd-fs11">Ward</label><select id="ddd-map-sec" onchange="_dddRefreshPreview()" class="cnsd-fs12-p4">':'<div class="fg cnsd-f1-mw140"><label class="cnsd-fs11">Sectie</label><select id="ddd-map-sec" onchange="_dddRefreshPreview()" class="cnsd-fs12-p4">')+colOpts.replace('value="'+auto.section+'"','value="'+auto.section+'" selected')+'</select></div>'+
+    (isEN?'<div class="fg cnsd-f1-mw140"><label class="cnsd-fs11">Month</label><select id="ddd-map-mo" onchange="_dddRefreshPreview()" class="cnsd-fs12-p4">':'<div class="fg cnsd-f1-mw140"><label class="cnsd-fs11">Luna</label><select id="ddd-map-mo" onchange="_dddRefreshPreview()" class="cnsd-fs12-p4">')+colOpts.replace('value="'+auto.month+'"','value="'+auto.month+'" selected')+'</select></div>'+
+    '<div class="fg cnsd-f1-mw140"><label class="cnsd-fs11">Antibiotic / ATC</label><select id="ddd-map-atc" onchange="_dddRefreshPreview()" class="cnsd-fs12-p4">'+colOpts.replace('value="'+auto.atc+'"','value="'+auto.atc+'" selected')+'</select></div>'+
+    (isEN?'<div class="fg cnsd-f1-mw140"><label class="cnsd-fs11">Quantity (g)</label><select id="ddd-map-qty" onchange="_dddRefreshPreview()" class="cnsd-fs12-p4">':'<div class="fg cnsd-f1-mw140"><label class="cnsd-fs11">Cantitate (g)</label><select id="ddd-map-qty" onchange="_dddRefreshPreview()" class="cnsd-fs12-p4">')+colOpts.replace('value="'+auto.quantity+'"','value="'+auto.quantity+'" selected')+'</select></div>'+
+    (isEN?'<div class="fg cnsd-f1-mw140"><label class="cnsd-fs11">Route of administration</label><select id="ddd-map-route" onchange="_dddRefreshPreview()" class="cnsd-fs12-p4">':'<div class="fg cnsd-f1-mw140"><label class="cnsd-fs11">Cale administrare</label><select id="ddd-map-route" onchange="_dddRefreshPreview()" class="cnsd-fs12-p4">')+colOpts.replace('value="'+auto.route+'"','value="'+auto.route+'" selected')+'</select></div>'+
+    (isEN?'<div class="fg cnsd-f1-mw140"><label class="cnsd-fs11">Attending physician (optional)</label><select id="ddd-map-doc" onchange="_dddRefreshPreview()" class="cnsd-fs12-p4">':'<div class="fg cnsd-f1-mw140"><label class="cnsd-fs11">Medic curant (optional)</label><select id="ddd-map-doc" onchange="_dddRefreshPreview()" class="cnsd-fs12-p4">')+colOpts.replace('value="'+auto.doctor+'"','value="'+auto.doctor+'" selected')+'</select></div>'+
+    '</div>';
+  // Store raw rows for preview
+  window._dddRawRows=rows;
+  _dddRefreshPreview();
+}
+
+function _dddRefreshPreview(){
+  var rows=window._dddRawRows;if(!rows||rows.length<2)return;
+  var iSec=+document.getElementById('ddd-map-sec').value;
+  var iMo=+document.getElementById('ddd-map-mo').value;
+  var iAtc=+document.getElementById('ddd-map-atc').value;
+  var iQty=+document.getElementById('ddd-map-qty').value;
+  // 1.0 D3: antetul coloanei de cantitate sau o coloana de unitate spune MU (milioane de unitati)? Doar atunci colistina intra in MU (dddRowMu)
+  var iUnit=dddUnitCol(rows[0]);
+  var iRoute=+document.getElementById('ddd-map-route').value;
+  var iDoc=(document.getElementById('ddd-map-doc')?+document.getElementById('ddd-map-doc').value:-1);
+  var isEN=CFG.lang==='en';
+
+  if(iAtc<0||iQty<0){
+    document.getElementById('ddd-imp-preview').innerHTML=(isEN?'<div class="ib wrn">Select at least the Antibiotic/ATC and Quantity columns.</div>':'<div class="ib wrn">Selecteaza cel putin coloanele Antibiotic/ATC si Cantitate.</div>');
+    return;
+  }
+
+  _dddImportRows=[];
+  var errors=0,warnings=0;
+  for(var i=1;i<rows.length;i++){
+    var r=rows[i];
+    var rawSec=iSec>=0?r[iSec]||'':'';
+    var rawMo=iMo>=0?r[iMo]||'':'';
+    var rawAtc=iAtc>=0?r[iAtc]||'':'';
+    var rawQty=iQty>=0?r[iQty]||'':'';
+    var rawRoute=iRoute>=0?r[iRoute]||'':'';
+    var rawDoc=iDoc>=0?String(r[iDoc]||'').trim():'';
+    // v13.62 - parseLocalNum (vezi helpers.js): „1.250,5 g" devenea 1,25 g cu parserul vechi,
+    // deci DDD/100 zile-pacient pleca la DSP de o mie de ori mai mic.
+    var qty=parseLocalNum(rawQty);
+    if(!(qty>0)){errors++;continue}
+    var matchedSec=_dddMatchSection(rawSec);
+    var matchedAtc=_dddMatchATC(rawAtc);
+    var month=_dddParseMonth(rawMo);
+    if(!matchedAtc){errors++;continue}
+    if(!matchedSec&&rawSec)warnings++;
+    _dddImportRows.push({
+      rawSec:rawSec,section:matchedSec||'',month:month||new Date().getMonth()+1,
+      atc:matchedAtc,atb_name:atbName(matchedAtc),qty:qty,
+      // 1.0 G3-d: la fosfomicina / minociclina (clasa dupa cale) calea lipsa din fisier ramane goala (cale necunoscuta, in afara procentelor),
+      // nu „IV” presupus; previzualizarea arata clasa „U”. Restul codurilor: „IV” implicit, ca pana acum.
+      // 1.0 D1: la fel la codurile cu DDD pe cale (dddRoute): calea lipsa ramane goala (DDD necalculabil, spus), nu „IV” presupus
+      route:rawRoute||(((_atbItem(matchedAtc)||{}).awRoute||(_atbItem(matchedAtc)||{}).dddRoute)?'':'IV'),mu:dddRowMu(rows[0],r,iQty,iUnit)&&atbUnit(matchedAtc)==='MU',doctor:rawDoc,secWarn:!matchedSec&&!!rawSec,moWarn:!month
+    });
+  }
+
+  // Build preview table
+  var mo=getMO();
+  var h=(isEN?'<div class="cnsd-b600-m12_0_8-fs13">Import preview ('+_dddImportRows.length+' valid rows'+(errors>0?', '+errors+' skipped':'')+'):</div>':'<div class="cnsd-b600-m12_0_8-fs13">Preview import ('+_dddImportRows.length+' randuri valide'+(errors>0?', '+errors+' ignorate':'')+'):</div>');
+  if(_dddImportRows.length===0){
+    h+=(isEN?'<div class="ib wrn">No valid rows found. Check the column mapping.</div>':'<div class="ib wrn">Nu s-au gasit randuri valide. Verifica mapping-ul coloanelor.</div>');
+  }else{
+    h+=(isEN?'<div class="cnsd-xh300-overauto"><table class="dt cnsd-fs12"><thead><tr><th>Ward</th><th>Month</th><th>Antibiotic</th><th>ATC</th><th>Quantity (g)</th><th>AWaRe</th><th>Physician</th></tr></thead><tbody>':'<div class="cnsd-xh300-overauto"><table class="dt cnsd-fs12"><thead><tr><th>Sectie</th><th>Luna</th><th>Antibiotic</th><th>ATC</th><th>Cantitate (g)</th><th>AWaRe</th><th>Medic</th></tr></thead><tbody>');
+    _dddImportRows.slice(0,50).forEach(function(row){
+      var secDisplay=row.section?rSec(row.section):(row.rawSec?(isEN?'<span class="cnsd-calarm" title="Ward not found">'+ico('triangle-alert'):'<span class="cnsd-calarm" title="Sectia nu a fost gasita">'+ico('triangle-alert'))+esc(row.rawSec)+'</span>':'<em class="cnsd-ctxtL">—</em>');
+      var aw=atbAWaRe(row.atc,undefined,row.route||'');   // 1.0 G3-d: dupa cale; U = cale necunoscuta
+      h+='<tr><td>'+secDisplay+'</td><td>'+mo[(row.month||1)-1]+(row.moWarn?' '+ico('triangle-alert','solo'):'')+'</td>';
+      h+='<td>'+esc(row.atb_name)+'</td><td class="cnsd-fs11-ctxtL">'+row.atc+'</td>';
+      h+='<td class="cnsd-taright">'+fnd(row.qty,1)+(row.mu?' MU':'')+'</td>';   // 1.0 D3
+      h+='<td>'+awareCell(aw,isEN)+'</td>';
+      h+='<td class="cnsd-fs11">'+(row.doctor?esc(row.doctor):'<em class="cnsd-ctxtL">—</em>')+'</td></tr>';
+    });
+    if(_dddImportRows.length>50)h+=(isEN?'<tr><td colspan="7" class="cnsd-tacenter-ctxtL">... and '+(_dddImportRows.length-50)+' more rows</td></tr>':'<tr><td colspan="7" class="cnsd-tacenter-ctxtL">... si inca '+(_dddImportRows.length-50)+' randuri</td></tr>');
+    h+='</tbody></table></div>';
+  }
+  document.getElementById('ddd-imp-preview').innerHTML=h;
+
+  // Stats + unmatched sections dropdown
+  var unmatched=_dddImportRows.filter(function(r){return!r.section});
+  var statsDiv=document.getElementById('ddd-imp-stats');
+  if(_dddImportRows.length>0){
+    statsDiv.style.display='';
+    var sh='';
+    // 1.0 D1: randurile fara cale la substantele cu DDD pe cale — DDD-ul lor nu se calculeaza; spus inainte de import, cu substantele
+    var _noRt=_dddImportRows.filter(function(r){var it=_atbItem(r.atc);return it&&it.dddRoute&&!(it.unit==='MU'&&!r.mu)&&!atbRouteKind(r.route)});   // 1.0 D3: colistina citita in grame o spune dddImportMuNote
+    // 1.0 D3: colistina citita in grame (antetul nu spune MU): DDD-ul nu se calculeaza; spus inainte de import
+    var _muG=_dddImportRows.filter(function(r){return atbUnit(r.atc)==='MU'&&!r.mu}).length;
+    if(_muG)sh+='<div class="ib wrn cnsd-mb10"><span>'+esc(dddImportMuNote(_muG,isEN))+'</span></div>';
+    if(_noRt.length)sh+='<div class="ib wrn cnsd-mb10"><span>'+esc(dddImportNoRouteNote(_noRt,isEN))+'</span></div>';
+    // 1.0 D4: fisierul nu spune forma amfotericinei B: randurile ei intra fara forma (DDD necalculabil), spus inainte de import
+    var _noF=_dddImportRows.filter(function(r){var it=_atbItem(r.atc);return it&&it.dddForm}).length;
+    if(_noF)sh+='<div class="ib wrn cnsd-mb10"><span>'+esc(dddImportNoFormNote(_noF,isEN))+'</span></div>';
+    if(unmatched.length>0){
+      sh+='<div class="ib wrn cnsd-mb10"><span><strong>'+unmatched.length+(isEN?' rows without a matching ward.</strong> Select a default ward or correct the names in the file:<br>':' randuri fara sectie potrivita.</strong> Selecteaza o sectie implicita sau corecteaza numele in fisier:<br>')+
+        (isEN?'<select id="ddd-imp-fallback-sec" class="cnsd-mt6-p4-fs12"><option value="">— Leave without ward —</option>':'<select id="ddd-imp-fallback-sec" class="cnsd-mt6-p4-fs12"><option value="">— Lasa fara sectie —</option>')+secOptsGrouped('')+'</select>'+
+        (isEN?' <button class="btn bo bsm" onclick="_dddApplyFallbackSec()">Apply</button></span></div>':' <button class="btn bo bsm" onclick="_dddApplyFallbackSec()">Aplica</button></span></div>');
+    }
+    sh+='<div class="cnsd-dflex-g8-jcflexend">'+
+      (isEN?'<button class="btn bo" onclick="safeCloseM()">Cancel</button>':'<button class="btn bo" onclick="safeCloseM()">Anuleaza</button>')+
+      (isEN?'<button class="btn bp" onclick="dddDoImport()">&#10003; Import '+_dddImportRows.length+' records</button></div>':'<button class="btn bp" onclick="dddDoImport()">&#10003; Importa '+_dddImportRows.length+' inregistrari</button></div>');
+    statsDiv.innerHTML=sh;
+  }else{
+    statsDiv.style.display='none';
+  }
+}
+
+function _dddApplyFallbackSec(){
+  var fb=document.getElementById('ddd-imp-fallback-sec')?.value||'';
+  _dddImportRows.forEach(function(r){if(!r.section){r.section=fb;r.secWarn=!fb&&!!r.rawSec}});
+  // Re-render preview
+  var mo=getMO();
+  var tbody=document.querySelector('#ddd-imp-preview tbody');
+  if(tbody){
+    var trs=tbody.querySelectorAll('tr');
+    _dddImportRows.slice(0,50).forEach(function(row,i){
+      if(trs[i]){
+        var td=trs[i].querySelector('td');
+        if(td)td.innerHTML=row.section?rSec(row.section):(row.rawSec?'<span class="cnsd-calarm">'+ico('triangle-alert')+esc(row.rawSec)+'</span>':'<em class="cnsd-ctxtL">—</em>');
+      }
+    });
+  }
+  showToast(CFG.lang==='en'?'Default ward applied to '+_dddImportRows.filter(function(r){return r.section===fb}).length+' rows':'Sectie implicita aplicata pentru '+_dddImportRows.filter(function(r){return r.section===fb}).length+' randuri');
+}
+
+async function dddDoImport(){
+  if(_dddImportRows.length===0){alert(_M('Nu exista randuri de importat.'));return}
+  var noSec=_dddImportRows.filter(function(r){return!r.section});
+  if(noSec.length>0&&!confirm(_Mf('{n} randuri nu au sectie atribuita. Continui importul?',{n:noSec.length})))return;
+  // v13.62 - avertisment la suprapunere. `pt` fara id creeaza mereu o inregistrare noua
+  // (store autoIncrement), deci un al doilea import al aceluiasi fisier dubla tacit cantitatile
+  // pe lunile respective — si odata cu ele DDD/100 zile-pacient din Raportul Anual, fara niciun
+  // semn vizual. Nu stergem nimic automat, doar spunem exact ce exista deja.
+  var luni={};_dddImportRows.forEach(function(r){if(r.month)luni[r.month]=true});
+  var existente=(await ga('atb_consum')).filter(function(r){return r.year===A.year&&luni[r.month]});
+  if(existente.length){
+    var lstr=Object.keys(luni).map(Number).sort(function(a,b){return a-b}).map(function(m){return MO[m-1]||m}).join(', ');
+    if(!confirm(_Mf('Exista deja {n} inregistrari de consum pe {y}, in lunile: {l}.',{n:existente.length,y:A.year,l:lstr})+'\n\n'+
+      (CFG.lang==='en'?'The import ADDS them — it does not replace them. If you have already imported this file, the quantities will double.\n\n':'Importul le ADAUGA — nu le inlocuieste. Daca ai importat deja acest fisier, cantitatile se vor dubla.\n\n')+
+      (CFG.lang==='en'?'Continue?':'Continui?')))return;
+  }
+  var ok=0;
+  for(var i=0;i<_dddImportRows.length;i++){
+    var r=_dddImportRows[i];
+    // 1.0 D3: la colistina cantitatea intra in MU doar cand antetul coloanei de cantitate spune MU; altfel ramane in grame (DDD necalculabil, spus)
+    var _rec={year:A.year,month:r.month,section:r.section,atc:r.atc,atb_name:r.atb_name,route:r.route,doctor:r.doctor||'',notes:'Import fisier'};
+    if(atbUnit(r.atc)==='MU'&&r.mu)_rec.quantity_mu=r.qty;else _rec.quantity_g=r.qty;
+    await pt('atb_consum',_rec);
+    ok++;
+  }
+  logActivity(CFG.lang==='en'?'ATB consumption import: '+ok+' records from file':'Import consum ATB: '+ok+' inregistrari din fisier');
+  closeM();render();
+  showToast(CFG.lang==='en'?'Imported '+ok+' antibiotic consumption records':'Importate '+ok+' inregistrari consum antibiotice');
+}
+
+async function genConsumATBWord(aiText){
+  const data=await ga('atb_consum');
+  const y=A.year;
+  const mx=buildConsumMatrix(data,y,null,null,null,await _atbPatientDays(y,null,null));
+  if(mx.rows.length===0){alert(_M('Nu exista date de consum antibiotice.'));return}
+  const t=mx.totals;
+  const E=CFG.lang==='en';
+  const title=E?'ANTIBIOTIC CONSUMPTION REPORT':'RAPORT CONSUM ANTIBIOTICE';
+  const subtitle=CFG.hospital_name+' — '+y;
+  const children=[...wCover(title,subtitle,WC.navy),wH1(title),wSp(40)];
+
+  // Summary info box
+  children.push(wInfoBox(E?
+    'Analysis of antibiotic consumption for '+y+' using WHO DDD/100 patient-days methodology and AWaRe classification.':
+    'Analiza consumului de antibiotice pentru anul '+y+' utilizand metodologia OMS DDD/100 zile-pat si clasificarea AWaRe.',WC.bgBlue,WC.blue));
+  children.push(wSp(60));
+
+  // KPI summary table
+  children.push(wH2(E?'Key Indicators':'Indicatori Cheie'));
+  const kpiW=[4500,4526];
+  const kpiRows=[
+    wTblHead([E?'Indicator':'Indicator',E?'Value':'Valoare'],kpiW),
+    wTblRow([E?'Total DDD/100 patient-days':'Total DDD/100 zile-pacient',_dddFmt(t.dddPer100,2)],kpiW,false),
+    wTblRow(['% Access (AWaRe)',t.pctAccess.toFixed(1)+'%'],kpiW,true),   // 1.0 G3-d (b2): fara „(tinta OMS atinsa / sub tinta OMS)” — 60 % fara document
+    wTblRow(['% Watch (AWaRe)',t.pctWatch.toFixed(1)+'%'],kpiW,false),
+    wTblRow(['% Reserve (AWaRe)',t.pctReserve.toFixed(1)+'%'],kpiW,true),
+    wTblRow([E?'Total DDDs':'Total DDD-uri',fnd(t.totalDDD,1)],kpiW,false),
+    wTblRow([E?'Substances used':'Substante utilizate',String(mx.rows.length)],kpiW,true),
+    wTblRow([E?'Patient-days (denominator, from Hospital Statistics)':'Om-zile / zile-pacient (numitor, din Statistici Spital)',mx.bedDays>0?fn(Math.round(mx.bedDays)):'—'],kpiW,false)
+  ];
+  children.push(new Table({width:{size:9026,type:WidthType.DXA},rows:kpiRows}));
+  children.push(wSp(80));
+
+  // 1.0 G3-d (b2): caseta „tinta OMS de >=60% … ATINSA / NU este atinsa” a iesit (60 % fara document); in locul ei, linia de referinta a tintei
+  // globale ONU (70 %), fara prag si fara culoare
+  if(t.j01DDD>0)children.push(...bmRefParas('atb','access_global',E,accessTargetWhat(E)));
+  children.push(wSp(80));
+
+  // v12.83: Grafice Chart.js embedded — AWaRe donut + top 10 DDD bar + benchmarks panel
+  try{
+    if(typeof wChartImage==='function'){
+      var accessDdd=t.totalDDD*t.pctAccess/100;
+      var watchDdd=t.totalDDD*t.pctWatch/100;
+      var reserveDdd=t.totalDDD*t.pctReserve/100;
+      var unclDdd=Math.max(0,t.totalDDD-accessDdd-watchDdd-reserveDdd);
+      children.push(wH2(E?'AWaRe Distribution':'Distributie AWaRe'));
+      var awareChart=await wChartImage('doughnut',{labels:['Access','Watch','Reserve',(E?'Unclassified':'Neclasificat')],
+        datasets:[{data:[accessDdd,watchDdd,reserveDdd,unclDdd],backgroundColor:[pal('ok',true),pal('warn',true),pal('alarm',true),pal('nodata',true)]}]},
+        {width:500,height:280,title:(E?'DDD Distribution — AWaRe (WHO)':'Distributie DDD pe clasele AWaRe (WHO)')});
+      children.push(awareChart);
+      // Top 10 bar orizontal
+      if(mx.rows.length>0){
+        var top10c=mx.rows.slice(0,10);
+        var topChart=await wChartImage('bar',{labels:top10c.map(function(r){return(r.name||r.atc||'').substring(0,24)}),
+          datasets:[{label:'DDD total',data:top10c.map(function(r){return Math.round(r.totalDDD*10)/10}),backgroundColor:top10c.map(function(r){return (r.aw==='A'||r.aw==='Access')?pal('ok',true):(r.aw==='W'||r.aw==='Watch')?pal('warn',true):(r.aw==='R'||r.aw==='Reserve')?pal('alarm',true):pal('nodata',true)})}]},
+          {width:600,height:320,title:(E?'Top 10 antibiotics by DDD':'Top 10 antibiotice dupa DDD'),unit:'DDD',chartOptions:{indexAxis:'y',plugins:{legend:{display:false}}}});
+        children.push(topChart);
+      }
+      // Benchmarks inline
+      // 1.0 G0-e (A20): doar cu macar o valoare de referinta
+      var _unkW=awareUnknownNote(t.unkRouteDDD,E,t.unkDoseByAtc,t.muLegacyN);if(_unkW)children.push(wP(_unkW,{size:18,italics:true}));   // 1.0 G3-d
+      // 1.0 G3-d (b2): panoul „Benchmarks (WHO AWaRe targets)” avea un singur rand, „% Access” fata de 60 % cu Status; a iesit (tinta globala de 70 %
+      // e doar rand de referinta, fara Status, mai sus)
+    }
+  }catch(e){console.warn('Grafice ATB esuate:',e)}
+  children.push(wSp(80));
+
+  // Top 10 table
+  children.push(wH2(E?'Top 10 Antibiotics by DDD Consumption':'Top 10 Antibiotice dupa Consum DDD'));
+  const top10=mx.rows.slice(0,10);
+  const t10w=[600,2600,1200,800,1200,1200,1426];
+  const t10rows=[wTblHead(['#',E?'Substance':'Substanta','ATC','AWaRe',E?'Quantity (g)':'Cantitate (g)','DDD','DDD/100'],t10w)];
+  top10.forEach((r,i)=>{
+    t10rows.push(wTblRow([String(i+1),r.name,r.atc,awareDocText(r.aw),fnd(r.totalG,1)+(r.unit==='MU'?' MU':''),_dddFmt(r.totalDDD,1),_dddFmt(r.dddPer100,2)],t10w,i%2===1));   // 1.0 D3: MU; DDD necalculabil „—”
+  });
+  children.push(new Table({width:{size:9026,type:WidthType.DXA},rows:t10rows}));
+  if(top10.some(r=>r.aw==='U'))children.push(wP(awareDocKey(E),{size:18,italics:true}));   // 1.0 G3-d (F2)
+  children.push(wSp(80));
+
+  // Monthly evolution table
+  children.push(wH2(E?'Monthly Evolution':'Evolutie Lunara'));
+  const moNames=E?['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec']:['Ian','Feb','Mar','Apr','Mai','Iun','Iul','Aug','Sep','Oct','Nov','Dec'];
+  const mow=[1500,...Array(12).fill(627)];
+  const moHead=wTblHead([E?'Indicator':'Indicator',...moNames],mow);
+  // Monthly DDD/100
+  const monthlyDDD=[];const monthlyAccess=[];
+  for(let m=1;m<=12;m++){
+    const mdata=data.filter(r=>r.year===y&&r.month===m);
+    const mmx=buildConsumMatrix(data,y,null,String(m),null,await _atbPatientDays(y,null,[m]));
+    monthlyDDD.push(_dddFmt(mmx.totals.dddPer100,2));
+    monthlyAccess.push(mmx.totals.j01DDD>0?fnd(mmx.totals.pctAccess,0)+'%':'—');   // 1.0 G0-e (A2): luna fara consum J01 = „—”, nu „0%” (ca randul DDD/100)
+  }
+  const moRows=[moHead,
+    wTblRow(['DDD/100',...monthlyDDD],mow,false),
+    wTblRow(['%Access',...monthlyAccess],mow,true)
+  ];
+  children.push(new Table({width:{size:9026,type:WidthType.DXA},rows:moRows}));
+  children.push(wSp(80));
+
+  // ESAC-Net comparison
+  children.push(wH2(E?'ESAC-Net Comparison (Indicative)':'Comparatie ESAC-Net (Orientativa)'));
+  // 0.42 (E1, D4–D6) - nota spune ce compara fiecare coloana: AWaRe al tarii = sectorul spitalicesc; DDD = total (alta unitate); UE/SEE fara
+  // medie pe sectorul spitalicesc, deci doar DDD si Access pe total. Sirul romanesc de pana la 0.41 („consumul comunitar”) iese, declarat.
+  children.push(wP(E?'Note: the country AWaRe percentages are those of the hospital sector (the comparator for a hospital); DDD per 1000 inhabitants per day is total consumption (community + hospital), a different unit from DDD per 100 patient-days, so it is indicative only. There is no published EU/EEA mean for the hospital sector: the EU/EEA column gives DDD and the Access share for total care.':
+    'Nota: procentele AWaRe ale tarii sunt cele ale sectorului spitalicesc (comparatorul unui spital); DDD la 1000 de locuitori pe zi e consumul total (comunitar + spital), alta unitate decat DDD la 100 de zile-pacient, deci doar orientativ. Pentru UE/SEE nu exista o medie publicata pe sectorul spitalicesc: coloana UE/SEE da DDD si procentul Access pe total.',{size:18,italic:true}));
+  // 0.35 (A3) - coloana tarii doar cand exista media ei: editia RO (benchmarks.js) sau editia EU cu profilul tarii. Fara ea, doar UE/SEE.
+  const _ec=_esacCountry();
+  const _ecCol=function(cells,c){if(_ec)cells.splice(2,0,c);return cells};
+  const _ecDdd=_ec&&_ec.ddd!=null?fnd(_ec.ddd,1)+_esacYr(_ec.dddYear):'—',_ecP=function(k){return _ec&&_ec.awr?fnd(_ec.awr[k],1)+'%'+_esacYr(_ec.awrYear):'—'};
+  const _eu=_esacEu(),_euDdd=_eu.ddd!=null?fnd(_eu.ddd,1)+_esacYr(_eu.dddYear):'—',_euAcc=_eu.access!=null?fnd(_eu.access,1)+'%'+_esacYr(_eu.accessYear):'—';
+  const ecW=_ec?[3000,2013,2013,2000]:[3000,3013,3013];
+  const ecRows=[
+    wTblHead(_ecCol([E?'Parameter':'Parametru',E?'Hospital':'Spital','EU/EEA'],(profileOverride('meta.countryName')||_esacCC())+(E?' avg':' media')),ecW),
+    // v0.7 - referinta ESAC-Net in unitatea ei (DDD/1000 locuitori/zi), nu inmultita cu 0,4 / 0,35
+    // 0.40 M7a (N4, din CPIAAM 14.4) - cate un rand pe unitate: spitalul pe DDD/100 zile-pacient, ESAC-Net pe DDD/1000 locuitori/zi (regula 0.22:
+    // unitati diferite nu stau pe acelasi rand); cifrele cu separatoarele limbii (fnd), nu cu punctul din toFixed.
+    wTblRow(_ecCol(['DDD/100 '+(!E?'zile-pacient (spital)':'patient-days (hospital)'),fnd(t.dddPer100,2),'—'],_ec?'—':null),ecW,false),
+    wTblRow(_ecCol(['DDD/1000 '+(!E?'locuitori/zi (ESAC-Net, total)':'inhabitants/day (ESAC-Net, total care)'),'—',_euDdd],_ecDdd),ecW,true),
+    wTblRow(_ecCol(['% Access',fnd(t.pctAccess,1)+'%',_euAcc],_ecP(0)),ecW,true),
+    wTblRow(_ecCol(['% Watch',fnd(t.pctWatch,1)+'%','—'],_ecP(1)),ecW,false),
+    wTblRow(_ecCol(['% Reserve',fnd(t.pctReserve,1)+'%','—'],_ecP(2)),ecW,true)
+  ];
+  children.push(new Table({width:{size:9026,type:WidthType.DXA},rows:ecRows}));
+  // 0.42 (E1, D6) - tintele, scrise ca tinte si separat, nu ca „media UE/SEE”. 1.0 G3-d (b2): tinta globala ONU (BENCHMARKS atb.access_global, 70 %,
+  // tot consumul uman) in locul „tintei OMS ≥ 60 %” (fara document); tinta UE (Consiliu, 2030) ramane
+  var _glb=bmVal('atb','access_global');
+  children.push(wP((E?'Targets for the Access share: ':'Tinte pentru procentul Access: ')+(_glb?(E?'global target ≥ ':'tinta globala ≥ ')+fnd(_glb.value,0)+(E?' % of all human antibiotic use (UN, 2024); ':' % din tot consumul uman de antibiotice (ONU, 2024); '):'')+
+    (E?'EU target '+ESAC_EU_ACCESS_TARGET+' % (Council, 2030).':'tinta UE '+ESAC_EU_ACCESS_TARGET+' % (Consiliu, 2030).'),{size:18,italic:true}));
+  children.push(wSp(80));
+
+  // 1.0 G5-f: sectiunea „Recomandari” a iesit. Toate cele trei recomandari automate veneau din praguri fara sursa — tinta OMS de 60 % Access
+  // (G3-d b2), „Reserve > 10 %” si „> 80 DDD/100 zile-pacient” (regula userului: o tinta fara sursa iese) —, iar fara ele sectiunea scria
+  // „Indicatorii … sunt in limite acceptabile”, o judecata fara temei (corectia b2). Analiza AI, daca e ceruta, ramane mai jos.
+
+  if(aiText)children.push(...wAISection(aiText));
+  children.push(...wSigBlock());
+  const sfx=aiText?'_AI':'';
+  const doc=makeDoc(children,title+(aiText?' + AI':''),(E?'Antibiotic Consumption':'Consum Antibiotice'));
+  await saveDocx(doc,(E?'Antibiotic_Consumption_Report':'Raport_Consum_ATB')+sfx+'_'+y+'.docx');
+  if(aiText)logActivity((E?'Generated Antibiotic Consumption Report AI ':'Generat Raport Consum ATB AI ')+y);
+}
+
+// ═══════════════════════════════════════════════════════════════
+// v13.55 — DEFALCARE PE MEDIC CURANT / DURATA TERAPIEI / ANTIBIOTICE CU AVIZARE
+// Cerinte ale noului OMS. Toate trei sunt panouri colapsabile sub tabelul principal —
+// pagina isi pastreaza aspectul, iar cine nu foloseste campurile nu vede nimic in plus.
+// ═══════════════════════════════════════════════════════════════
+
+// Colapsare pe pattern-ul deja folosit in Configurare (.pn-collapsed + .pn-chev),
+// ca sa nu introduc CSS nou. Starea traieste in sesiune, ca in config_page.js.
+var _dddPanelOpen={};
+function _dddSetupCollapse(){
+  ['ddd-p-doc','ddd-p-dur','ddd-p-avz'].forEach(function(id){
+    var pn=document.getElementById(id);if(!pn)return;
+    if(!_dddPanelOpen[id])pn.classList.add('pn-collapsed');
+    var h3=pn.querySelector('.ph h3');if(!h3)return;
+    if(!h3.querySelector('.pn-chev')){
+      var chev=document.createElement('span');
+      chev.className='pn-chev';
+      chev.style.cssText='display:inline-block;transition:transform .2s;margin-right:6px;font-size:11px;color:var(--txtL)';
+      chev.innerHTML=ico('chevron-right','solo');
+      h3.insertBefore(chev,h3.firstChild);
+    }
+    h3.style.cursor='pointer';
+    h3.onclick=function(){_dddTogglePanel(id)};
+  });
+}
+function _dddTogglePanel(id){
+  var pn=document.getElementById(id);if(!pn)return;
+  var open=pn.classList.contains('pn-collapsed');
+  pn.classList.toggle('pn-collapsed',!open);
+  _dddPanelOpen[id]=open;
+}
+
+// ── 1. Consum defalcat pe medic curant ─────────────────────────
+function _dddDoctorHTML(data){
+  var isEN=CFG.lang==='en';
+  var by={};
+  data.forEach(function(r){
+    var d=(r.doctor||'').trim();
+    var k=d||'__none__';
+    if(!by[k])by[k]={name:d,n:0,g:0,ddd:0,a:0,w:0,rz:0};
+    by[k].n++;if(atbUnit(r.atc,r.atb_name)!=='MU'||atbQtyLegacyMu(r))by[k].g+=(+r.quantity_g||0);   // 1.0 D3: grame doar din grame
+    var dd=recDDD(r)||0;   // 1.0 G3-d (b1): fara cale cunoscuta (fosfomicina) 0; 1.0 D3
+    by[k].ddd+=dd;
+    if(awareInScope(atcRouteCanon(r.atc,r.atb_name,r.route))){   // 1.0 D6 (b)
+      var aw=atbAWaRe(r.atc,r.atb_name,r.route==null?'':r.route);   // 1.0 G3-d
+      if(aw==='A')by[k].a+=dd;else if(aw==='W')by[k].w+=dd;else if(aw==='R')by[k].rz+=dd;
+    }
+  });
+  var rows=Object.keys(by).map(function(k){return by[k]}).sort(function(a,b){return b.ddd-a.ddd});
+  var named=rows.filter(function(r){return r.name});
+  if(!named.length){
+    return '<div class="ib inf">'+(isEN
+      ?'No prescriber recorded yet. Fill in "Attending physician" when adding consumption, or map that column on file import.'
+      :'Nu exista inca niciun medic curant inregistrat. Completeaza campul „Medic curant" cand adaugi consum, sau potriveste coloana respectiva la importul din fisier.')+'</div>';
+  }
+  var totalDDD=rows.reduce(function(s,r){return s+r.ddd},0);
+  var h='<div class="ddd-scroll"><table class="dt"><thead><tr>'+
+    '<th>'+(isEN?'Attending physician':'Medic curant')+'</th>'+
+    '<th class="ddd-w80">'+(isEN?'Records':'Inregistrari')+'</th>'+
+    '<th class="ddd-w100">'+(isEN?'Quantity (g)':'Cantitate (g)')+'</th>'+
+    '<th class="ddd-w90">DDD</th><th class="ddd-w90">% '+(isEN?'of total':'din total')+'</th>'+
+    '<th class="ddd-w150">AWaRe (A / W / R)</th></tr></thead><tbody>';
+  rows.forEach(function(r){
+    var j01=r.a+r.w+r.rz;
+    var pa=j01>0?Math.round(r.a/j01*100):null;
+    var pw=j01>0?Math.round(r.w/j01*100):null;
+    var pr=j01>0?Math.round(r.rz/j01*100):null;
+    var share=totalDDD>0?(r.ddd/totalDDD*100).toFixed(1):'—';
+    var nm=r.name?esc(r.name):'<em class="ddd-mut">'+(isEN?'Not specified':'Nespecificat')+'</em>';
+    h+='<tr><td>'+nm+'</td><td class="num">'+r.n+'</td>'+
+      '<td class="num">'+fnd(r.g,1)+'</td>'+
+      '<td class="num ddd-b">'+fnd(r.ddd,1)+'</td>'+
+      '<td class="num">'+share+'%</td>'+
+      '<td class="ddd-sm">'+(j01>0
+        ?('<span class="ddd-aw-a">'+pa+'%</span> / <span class="ddd-aw-w">'+pw+'%</span> / <span class="ddd-aw-r">'+pr+'%</span>')
+        :'<span class="ddd-mut">—</span>')+'</td></tr>';
+  });
+  h+='</tbody></table></div>';
+  h+='<div class="ddd-sub ddd-mt8">'+(isEN
+    ?'AWaRe percentages are computed on J01 antibacterials and the non-J01 AWaRe antimicrobials (ECDC definition), as in the main table.'
+    :'Procentele AWaRe sunt calculate pe antibacterienele J01 si pe antimicrobienele AWaRe din afara J01 (definitia ECDC), la fel ca in tabelul principal.')+'</div>';
+  return h;
+}
+
+// ── 2. Durata medie a terapiei ─────────────────────────────────
+// Sursa: antibioticele din fisele IAAM (au date de start/stop). Sunt singurele prescrieri
+// cu durata pe care CPIAAM le detine — datele din farmacie sunt cantitati lunare agregate,
+// din ele NU se poate deduce durata. Etichetat explicit ca atare, ca sa nu fie citit ca
+// durata medie pe tot spitalul.
+async function _dddTherapyStats(year){
+  var cases=(await ga('iaam')).filter(function(r){return r.year===year});
+  var durations=[],bySub={},nCases=0;
+  cases.forEach(function(c){
+    var list=Array.isArray(c.antibiotics)?c.antibiotics:[];
+    var used=false;
+    list.forEach(function(a){
+      var d=calcDays(a.date_start,a.date_stop);
+      if(d===''||d===null||isNaN(+d))return;
+      var days=+d+1;   // v13.97 - zile de terapie INCLUSIV ziua de start (conventia DOT): o cura de o zi nu mai e exclusa, iar media nu mai e cu o zi mai scurta
+      if(days<=0)return;
+      used=true;
+      durations.push(days);
+      var k=atcCanon(a.atc,a.name)||a.name||'?';   // 0.24: codul din lista si pentru o inregistrare nemigrata
+      if(!bySub[k])bySub[k]={name:atbLabel(a.atc||'',a.name),atc:atcCanon(a.atc,a.name)||'',n:0,sum:0};
+      bySub[k].n++;bySub[k].sum+=days;
+    });
+    if(used)nCases++;
+  });
+  durations.sort(function(a,b){return a-b});
+  var mean=durations.length?durations.reduce(function(s,x){return s+x},0)/durations.length:null;
+  var median=null;
+  if(durations.length){
+    var m=Math.floor(durations.length/2);
+    median=(durations.length%2)?durations[m]:(durations[m-1]+durations[m])/2;
+  }
+  return {n:durations.length,nCases:nCases,mean:mean,median:median,
+    min:durations.length?durations[0]:null,max:durations.length?durations[durations.length-1]:null,
+    bySub:Object.keys(bySub).map(function(k){var s=bySub[k];s.avg=s.sum/s.n;return s}).sort(function(a,b){return b.n-a.n})};
+}
+
+function _dddTherapyHTML(st){
+  var isEN=CFG.lang==='en';
+  if(!st.n){
+    return '<div class="ib inf">'+(isEN
+      ?'No antibiotic with both start and stop dates found in this year’s HAI case forms. Duration is calculated from step 5 "Antibiotic treatment" of the case form.'
+      :'Nicio prescriere cu data de start SI de stop in fisele IAAM din anul curent. Durata se calculeaza din pasul 5 „Tratament ATB" al fisei de caz.')+'</div>';
+  }
+  var h='<div class="kg ddd-mb12">'+
+    '<div class="kc'+kcState('n')+'">'+kcIco('clock')+'<div class="kl">'+(isEN?'Mean duration':'Durata medie')+'</div><div class="kv">'+st.mean.toFixed(1)+'</div><div class="ks">'+(isEN?'days':'zile')+'</div></div>'+
+    '<div class="kc'+kcState('n')+'">'+kcIco('clock')+'<div class="kl">'+(isEN?'Median':'Mediana')+'</div><div class="kv">'+st.median.toFixed(1)+'</div><div class="ks">'+(isEN?'days':'zile')+'</div></div>'+
+    '<div class="kc'+kcState('n')+'">'+kcIco('hash')+'<div class="kl">'+(isEN?'Prescriptions':'Prescrieri')+'</div><div class="kv">'+st.n+'</div><div class="ks">'+st.nCases+' '+(isEN?'cases':'cazuri')+'</div></div>'+
+    '<div class="kc'+kcState('n')+'">'+kcIco('clock')+'<div class="kl">'+(isEN?'Range':'Interval')+'</div><div class="kv ddd-big">'+st.min+'–'+st.max+'</div><div class="ks">'+(isEN?'days':'zile')+'</div></div>'+
+    '</div>';
+  h+='<div class="ddd-scroll"><table class="dt"><thead><tr><th>'+(isEN?'Substance':'Substanta')+'</th><th class="ddd-w80">ATC</th>'+
+    '<th class="ddd-w100">'+(isEN?'Prescriptions':'Prescrieri')+'</th><th class="ddd-w120">'+(isEN?'Mean days':'Durata medie (zile)')+'</th></tr></thead><tbody>';
+  st.bySub.forEach(function(s){
+    h+='<tr><td>'+esc(s.name)+'</td><td class="ddd-sub">'+esc(s.atc)+'</td>'+
+      '<td class="num">'+s.n+'</td><td class="num ddd-b">'+s.avg.toFixed(1)+'</td></tr>';
+  });
+  h+='</tbody></table></div>';
+  h+='<div class="ddd-sub ddd-mt8">'+(isEN
+    ?'Source: antibiotics recorded in HAI case forms (step 5) — the only prescriptions with start/stop dates held by the IPC team. NOT a hospital-wide average; pharmacy consumption is an aggregated monthly quantity, from which duration cannot be derived.'
+    :'Sursa: antibioticele din fisele IAAM (pasul 5) — singurele prescrieri cu date de start/stop pe care le detine '+_team('n')+'. NU este media pe tot spitalul; consumul din farmacie e cantitate lunara agregata, din care durata nu se poate deduce.')+'</div>';
+  return h;
+}
+
+// ── 3. Antibiotice cu regim restrictionat + evidenta avizarilor ─
+// 0.24 - comparatia pe cod trece prin atcCanon pe ambele parti (lista din Configurare si inregistrarea), cu numele fiecareia.
+function _atbIsRestricted(atc,nume){
+  if(!atc||!Array.isArray(CFG.atb_restricted))return false;
+  var c=atcCanon(atc,nume);
+  return CFG.atb_restricted.some(function(x){return atcCanon(x.atc||'',x.name)===c});
+}
+function _atbRestrictedName(atc){
+  var c=atcCanon(atc);
+  var x=(CFG.atb_restricted||[]).find(function(y){return atcCanon(y.atc||'',y.name)===c});
+  return atbLabel(atc,x?x.name:'');
+}
+
+function _dddApprovalsHTML(approvals,data){
+  var isEN=CFG.lang==='en';
+  var list=CFG.atb_restricted||[];
+  var h='';
+  if(!list.length){
+    h+='<div class="ib wrn">'+(isEN
+      ?'No restricted antibiotic list defined yet. Set it in Settings → Data entry → Restricted antibiotics.'
+      :'Lista antibioticelor cu regim restrictionat nu e definita inca. Se configureaza in Configurare → Introducere date → Antibiotice cu avizare.')+
+      ' <button class="btn bo bsm" onclick="nav(\'config\');setTimeout(function(){location.hash=\'#cfg-atb-restricted\'},300)">'+(isEN?'Go to Settings':'Mergi la Configurare')+'</button></div>';
+  }else{
+    // Consum din anul curent pe antibioticele restrictionate — cu cate avizari exista
+    var byAtc={};
+    data.forEach(function(r){
+      if(!_atbIsRestricted(r.atc,r.atb_name))return;
+      var k=atcCanon(r.atc,r.atb_name);   // 0.24: cheia = codul din lista
+      if(!byAtc[k])byAtc[k]={atc:k,g:0,ddd:0};
+      byAtc[k].g+=(r.quantity_g||0);
+      byAtc[k].ddd+=recDDD(r)||0;   // 1.0 G3-d (b1); 1.0 D3
+    });
+    var nApr={};
+    approvals.forEach(function(a){var k=atcCanon(a.atc,a.atb_name);nApr[k]=(nApr[k]||0)+1});
+    h+='<div class="ddd-scroll"><table class="dt ddd-mb14"><thead><tr>'+
+      '<th>'+(isEN?'Restricted antibiotic':'Antibiotic cu avizare')+'</th><th class="ddd-w80">ATC</th>'+
+      '<th class="ddd-w110">'+(isEN?'Approver':'Avizeaza')+'</th>'+
+      '<th class="ddd-w100">'+(isEN?'Consumption (DDD)':'Consum (DDD)')+'</th>'+
+      '<th class="ddd-w100">'+(isEN?'Approvals':'Avizari')+'</th></tr></thead><tbody>';
+    list.forEach(function(x){
+      var xk=atcCanon(x.atc||'',x.name);
+      var c=byAtc[xk];
+      var na=nApr[xk]||0;
+      var warn=(c&&c.ddd>0&&na===0);
+      h+='<tr><td>'+esc(atbLabel(x.atc,x.name))+'</td><td class="ddd-sub">'+esc(x.atc||'')+'</td>'+
+        '<td class="ddd-sm">'+(x.approver?esc(x.approver):'<span class="ddd-mut">—</span>')+'</td>'+
+        '<td class="num">'+(c?c.ddd.toFixed(1):'<span class="ddd-mut">—</span>')+'</td>'+
+        '<td class="num'+(warn?' ddd-warn':'')+'">'+na+(warn?' '+ico('triangle-alert','solo'):'')+'</td></tr>';
+    });
+    h+='</tbody></table></div>';
+    // Semnal invers: se consuma antibiotice WHO Reserve care NU sunt in lista cu avizare.
+    // Inseamna ca lista din Configurare a ramas in urma fata de practica reala.
+    var resNoAviz={};
+    data.forEach(function(r){
+      if(_atbIsRestricted(r.atc,r.atb_name))return;
+      if(atbAWaRe(r.atc,r.atb_name,r.route==null?'':r.route)!=='R')return;   // 1.0 G3-d
+      resNoAviz[atcCanon(r.atc,r.atb_name)]=true;
+    });
+    var names=Object.keys(resNoAviz).map(function(a){return atbLabel(a)});
+    if(names.length){
+      h+='<div class="ib wrn ddd-mb12">'+(isEN
+        ?'Reserve-group antibiotics consumed without being on the restricted list: '
+        :'Se consuma antibiotice din grupa Reserve care nu sunt in lista cu avizare: ')+
+        esc(names.join(', '))+'.</div>';
+    }
+  }
+  // Registrul avizarilor
+  h+='<div class="ddd-hbar">'+
+    '<div class="ddd-h">'+(isEN?'Approval register':'Registrul avizarilor')+' ('+approvals.length+')</div>'+
+    '<button class="btn bo bsm" onclick="editAtbApproval()">+ '+(isEN?'Add approval':'Adauga avizare')+'</button></div>';
+  if(!approvals.length){
+    h+='<div class="es"><p>'+(isEN?'No approvals recorded for this year.':'Nicio avizare inregistrata in anul curent.')+'</p></div>';
+  }else{
+    h+='<div class="ddd-scroll"><table class="dt"><thead><tr><th class="ddd-w95">'+(isEN?'Date':'Data')+'</th>'+
+      (dpUseFo()?'<th class="ddd-w80">'+(isEN?'Record no.':'Nr. FO')+'</th>':'')+'<th>'+(isEN?'Antibiotic':'Antibiotic')+'</th><th>'+(isEN?'Section':'Sectia')+'</th>'+
+      '<th>'+(isEN?'Requested by':'Solicitat de')+'</th><th>'+(isEN?'Approved by':'Avizat de')+'</th>'+
+      '<th class="ddd-w80">'+(isEN?'Decision':'Decizie')+'</th><th class="ddd-w60"></th></tr></thead><tbody>';
+    approvals.slice().sort(function(a,b){return (b.date||'').localeCompare(a.date||'')}).forEach(function(a){
+      var dec=a.decision==='respins'
+        ?'<span class="bdg bdg-r">'+(isEN?'Rejected':'Respins')+'</span>'
+        :'<span class="bdg bdg-g">'+(isEN?'Approved':'Avizat')+'</span>';
+      h+='<tr><td>'+fmtDate(a.date)+'</td>'+(dpUseFo()?'<td>'+esc(a.fo||'')+'</td>':'')+
+        '<td>'+esc(atbLabel(a.atc||'',a.atb_name))+'</td><td>'+(a.section?esc(rSec(a.section)):'—')+'</td>'+
+        '<td>'+esc(a.requested_by||'')+'</td><td>'+esc(a.approved_by||'')+'</td><td>'+dec+'</td>'+
+        '<td class="act"><button onclick="editAtbApproval('+_jsArg(a.id)+(isEN?')" title="Edit">&#9998;</button>':')" title="Editeaza">&#9998;</button>')+
+        '<button onclick="delAtbApproval('+_jsArg(a.id)+(isEN?')" title="Delete">'+ico('trash-2','solo')+'</button></td></tr>':')" title="Sterge">'+ico('trash-2','solo')+'</button></td></tr>');
+    });
+    h+='</tbody></table></div>';
+  }
+  return h;
+}
+
+async function editAtbApproval(id){
+  var isEN=CFG.lang==='en';
+  var all=await ga('atb_approvals');
+  var r=id?all.find(function(x){return x.id===id}):null;if(r)_editRemember('atb_approvals',r);   // v13.98
+  if(!r)r={date:todayISO(),fo:'',atc:'',section:'',requested_by:'',approved_by:'',decision:'avizat',indication:'',duration_days:'',notes:''};
+  // In lista intra antibioticele marcate cu avizare; daca lista e goala, oferim toate.
+  var restricted=CFG.atb_restricted||[];
+  var opts='<option value="">—</option>';
+  if(restricted.length){
+    restricted.forEach(function(x){opts+='<option value="'+esc(x.atc||'')+'"'+(atcCanon(x.atc||'',x.name)===atcCanon(r.atc,r.atb_name)?' selected':'')+'>'+esc(atbLabel(x.atc||'',x.name))+'</option>'});
+  }else{
+    (typeof getAtbList==='function'?getAtbList():ATB_LIST).forEach(function(g){
+      opts+='<optgroup label="'+esc(g.g)+'">';
+      g.items.forEach(function(it){opts+='<option value="'+it.a+'"'+(it.a===atcCanon(r.atc,r.atb_name)?' selected':'')+'>'+esc(atbLabel(it.a,it.n))+'</option>'});
+      opts+='</optgroup>';
+    });
+  }
+  openM(id?(isEN?'Edit approval':'Editare avizare'):(isEN?'New approval':'Avizare antibiotic'),
+    '<div class="fr"><div class="fg"><label>'+(isEN?'Date':'Data')+'</label><input type="date" id="f-av-date" value="'+(r.date||'')+'"></div>'+
+    // 0.26 (3) - fara FO campul lipseste, iar la salvare ramane valoarea veche
+    (dpUseFo()?(isEN?'<div class="fg"><label>Record no.</label><input id="f-av-fo" value="':'<div class="fg"><label>Nr. FO</label><input id="f-av-fo" value="')+esc(r.fo||'')+(isEN?'" placeholder="e.g. 12345"></div>':'" placeholder="ex: 12345"></div>'):'')+
+    '<div class="fg"><label>'+(isEN?'Section':'Sectia')+'</label><select id="f-av-sec"><option value="">—</option>'+secOptsGrouped(r.section)+'</select></div></div>'+
+    '<div class="fg"><label>'+(isEN?'Antibiotic':'Antibiotic')+'</label><select id="f-av-atc">'+opts+'</select></div>'+
+    '<div class="fr"><div class="fg"><label>'+(isEN?'Requested by':'Solicitat de (medic curant)')+'</label><input id="f-av-req" value="'+esc(r.requested_by||'')+'"></div>'+
+    '<div class="fg"><label>'+(isEN?'Approved by':'Avizat de')+'</label><input id="f-av-apr" value="'+esc(r.approved_by||'')+'"></div></div>'+
+    '<div class="fr"><div class="fg"><label>'+(isEN?'Decision':'Decizie')+'</label><select id="f-av-dec">'+
+      '<option value="avizat"'+(r.decision!=='respins'?' selected':'')+'>'+(isEN?'Approved':'Avizat')+'</option>'+
+      '<option value="respins"'+(r.decision==='respins'?' selected':'')+'>'+(isEN?'Rejected':'Respins')+'</option></select></div>'+
+    '<div class="fg"><label>'+(isEN?'Approved duration (days)':'Durata avizata (zile)')+'</label><input type="number" id="f-av-dur" min="0" value="'+(r.duration_days||'')+'"></div></div>'+
+    '<div class="fg"><label>'+(isEN?'Indication':'Indicatia')+'</label><input id="f-av-ind" value="'+esc(r.indication||'')+'" placeholder="'+(isEN?'e.g. sepsis with MDR Klebsiella':'ex: sepsis cu Klebsiella MDR')+'"></div>'+
+    '<div class="fg"><label>'+(isEN?'Notes':'Observatii')+'</label><textarea id="f-av-n" rows="2">'+esc(r.notes||'')+'</textarea></div>',
+    '<button class="btn bo" onclick="safeCloseM()">'+T('btn_cancel')+'</button>'+
+    '<button class="btn bp" onclick="saveAtbApproval('+_jsArg(id||null)+')">'+T('btn_save')+'</button>');
+  setTimeout(function(){if(typeof attachDirtyTracking==='function')attachDirtyTracking()},50);
+}
+
+async function saveAtbApproval(id){
+  var mc=document.getElementById('mdc');
+  var v=function(s){var el=(mc?mc.querySelector('#'+s):null)||document.getElementById(s);return el?el.value:''};
+  var date=v('f-av-date');if(!date){alert(_M('Selectati data.'));return}
+  var atc=v('f-av-atc');if(!atc){alert(_M('Selectati antibioticul.'));return}
+  var rec={year:yearOfDate(date),date:date,fo:v('f-av-fo').trim(),atc:atc,atb_name:atbName(atc),
+    section:v('f-av-sec'),requested_by:v('f-av-req').trim(),approved_by:v('f-av-apr').trim(),
+    decision:v('f-av-dec')||'avizat',duration_days:(v('f-av-dur')===''?null:+v('f-av-dur')),
+    indication:v('f-av-ind').trim(),notes:v('f-av-n').trim()};
+  var foEl=(mc?mc.querySelector('#f-av-fo'):null)||document.getElementById('f-av-fo');
+  if(id)rec.id=id;
+  if(id&&!(await _editCheckConflict('atb_approvals',id)))return;   // v13.98
+  if(!foEl&&id){var old=(await ga('atb_approvals')).find(function(x){return x.id===id});rec.fo=old&&old.fo||''}   // 0.26 (3)
+  await pt('atb_approvals',rec);
+  _dddPanelOpen['ddd-p-avz']=true;
+  logActivity((CFG.lang==='en'?(id?'Edited':'Added')+' antibiotic approval — ':(id?'Editata':'Adaugata')+' avizare antibiotic — ')+(CFG.lang==='en'?atbLabel(atc):atbName(atc)));toastSaved();
+  closeM();render();
+}
+
+async function delAtbApproval(id){
+  if(!confirm(CFG.lang==='en'?'Delete this approval?':'Stergi aceasta avizare?'))return;
+  await dl('atb_approvals',id);
+  _dddPanelOpen['ddd-p-avz']=true;
+  logActivity(CFG.lang==='en'?'Deleted antibiotic approval':'Stearsa avizare antibiotic');
+  render();
+}

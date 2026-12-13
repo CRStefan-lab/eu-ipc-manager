@@ -1,0 +1,166 @@
+{
+  "_about": "English demo, stores outbreaks, icd_cases, aes_events (module dev-tools/demo/outbreaks.js; app: focare.js saveFocar, icd.js saveICD/saveICDLab, aes.js saveAES/saveAESFig2/saveAESFig3). Kept: ids, links (case_ids, iaam_ref, sections), and every value saved as an <option value> key whatever the language (outbreak and action status, MDR profile, CDI source / onset place / test / da-nu, AES category, mechanism, moment, device, PPE, vaccination status, da-nu answers), internal staff codes (MM-xxxx), initials. Translated: what the user types (outbreak name, organism/agent, description, conclusions, action plan; CDI notes; AES place, fluid, measures, notes). The outbreak name follows the app's proposal for a detected cluster: organism + ' — ' + ward name (focare.js, _focMkCluster / rSec). Person names in the action plan pass unchanged (en.js nameFix converts them).",
+  "fields": {
+    "outbreaks": [
+      "name",
+      "pathogen",
+      "description",
+      "conclusions",
+      "actions[].action",
+      "actions[].responsible"
+    ],
+    "icd_cases": [
+      "notes",
+      "histopathology"
+    ],
+    "aes_events": [
+      "loc",
+      "fluid",
+      "masuri",
+      "notes"
+    ]
+  },
+  "keep": {
+    "outbreaks": [
+      "id",
+      "mdr",
+      "status",
+      "sections[]",
+      "case_ids[]",
+      "actions[].status"
+    ],
+    "icd_cases": [
+      "id",
+      "kind",
+      "source",
+      "section",
+      "reg_number",
+      "patient_initials",
+      "sex",
+      "onset_place",
+      "test_type",
+      "colonoscopy",
+      "complicated",
+      "classification_manual",
+      "iaam_ref",
+      "prev_stay_12w",
+      "prev_episode_onset"
+    ],
+    "aes_events": [
+      "id",
+      "kind",
+      "cod",
+      "categorie",
+      "section",
+      "status_vacc",
+      "nat_intepare",
+      "nat_taiere",
+      "leziune",
+      "nat_contact",
+      "loc_contact",
+      "nat_aerosoli",
+      "manevra",
+      "mecanism",
+      "precautiuni",
+      "epp[]",
+      "dispozitiv",
+      "moment",
+      "sig_exista",
+      "sig_activat",
+      "cutie_prezenta",
+      "cutie_supra"
+    ]
+  },
+  "dict": {
+    "Rotavirus — Pediatrie": "Rotavirus — Paediatrics",
+    "Norovirus — Neurologie / Medicina Interna": "Norovirus — Neurology / Internal Medicine",
+    "Klebsiella pneumoniae OXA-48 — ATI": "Klebsiella pneumoniae OXA-48 — ICU",
+
+    "Rotavirus": "Rotavirus",
+    "Norovirus (genogrup II)": "Norovirus (genogroup II)",
+    "Klebsiella pneumoniae (OXA-48)": "Klebsiella pneumoniae (OXA-48)",
+
+    "Gastroenterita acuta la 4 copii internati in Pediatrie pentru afectiuni respiratorii, in 5 zile, in doua saloane alaturate. Test rapid antigen rotavirus pozitiv la toti. Transmitere probabila prin mamele insotitoare si jucariile comune.": "Acute gastroenteritis in 4 children admitted to Paediatrics for respiratory illness, within 5 days, in two adjacent patient rooms. Rapid rotavirus antigen test positive in all of them. Probable transmission via the accompanying mothers and shared toys.",
+    "Gastroenterita acuta (varsaturi, diaree) la 5 pacienti din Neurologie in 72 de ore; alte 2 cazuri in Medicina Interna dupa transferul unui pacient simptomatic pe 10.02. Norovirus GII detectat prin PCR in 3 din 4 probe de scaun. Doua asistente din Neurologie au avut aceleasi simptome (excluse de la lucru pana la 48 de ore dupa disparitia simptomelor; nu sunt cazuri IAAM, deci nu sunt legate aici).": "Acute gastroenteritis (vomiting, diarrhoea) in 5 Neurology patients within 72 hours; 2 further cases in Internal Medicine after the transfer of a symptomatic patient on 10.02. Norovirus GII detected by PCR in 3 of 4 stool samples. Two Neurology nurses had the same symptoms (excluded from work until 48 hours after their symptoms resolved; they are not HAI cases, so they are not linked here).",
+    "Trei infectii asociate asistentei medicale cu Klebsiella pneumoniae producatoare de carbapenemaza OXA-48 in ATI, in 15 zile (pneumonie asociata ventilatiei, infectie urinara asociata cateterului, infectie sanguina asociata CVC). Acelasi profil de rezistenta la toate trei tulpinile; tiparea a fost ceruta laboratorului de referinta.": "Three healthcare-associated infections with OXA-48 carbapenemase-producing Klebsiella pneumoniae in the ICU within 15 days (ventilator-associated pneumonia, catheter-associated urinary tract infection, CVC-associated bloodstream infection). Same resistance profile in all three isolates; typing has been requested from the reference laboratory.",
+
+    "4 cazuri IAAM in Pediatrie, fara forme severe, fara decese. Ultimul caz pe 07.03; fara cazuri noi in 7 zile, focar inchis pe 14.03. Recomandare: izolarea de la internare a copiilor cu diaree si reguli scrise pentru mamele insotitoare.": "4 HAI cases in Paediatrics, no severe disease, no deaths. Last case on 07.03; no new cases for 7 days, outbreak closed on 14.03. Recommendation: isolation of children with diarrhoea from admission, and written rules for accompanying mothers.",
+    "7 cazuri IAAM (5 Neurologie, 2 Medicina Interna), fara decese. Ultimul caz pe 14.02; fara cazuri noi dupa 96 de ore, focar inchis pe 20.02. Recomandare: izolare imediata la primul caz de diaree acuta si fara transferuri ale pacientilor simptomatici.": "7 HAI cases (5 Neurology, 2 Internal Medicine), no deaths. Last case on 14.02; no new cases after 96 hours, outbreak closed on 20.02. Recommendation: immediate isolation as soon as the first case of acute diarrhoea appears, and no transfers of symptomatic patients.",
+
+    "Izolare in cohorta a copiilor simptomatici, grup sanitar dedicat": "Cohort isolation of symptomatic children, dedicated toilet facilities",
+    "Test rapid antigen rotavirus la toti copiii cu diaree": "Rapid rotavirus antigen test for all children with diarrhoea",
+    "Dezinfectia jucariilor si a suprafetelor din salon de doua ori pe zi; scoaterea jucariilor de plus": "Disinfection of toys and room surfaces twice a day; removal of soft toys",
+    "Instruirea mamelor insotitoare privind spalarea mainilor si schimbarea scutecelor": "Training of accompanying mothers on handwashing and nappy changing",
+    "Notificarea DSP si raportul final de focar": "Notification of the public health authority and final outbreak report",
+    "Precautiuni de contact si izolare in cohorta a pacientilor simptomatici; grupuri sanitare dedicate": "Contact precautions and cohort isolation of symptomatic patients; dedicated toilet facilities",
+    "Suspendarea internarilor si a transferurilor din sectia afectata": "Suspension of admissions to and transfers from the affected ward",
+    "Recoltarea probelor de scaun pentru PCR norovirus de la primele cazuri": "Collection of stool samples from the first cases for norovirus PCR",
+    "Dezinfectie cu produs pe baza de clor (1000 ppm) a saloanelor, grupurilor sanitare si suprafetelor frecvent atinse, de doua ori pe zi": "Disinfection of patient rooms, toilet facilities and high-touch surfaces with a chlorine-based product (1000 ppm), twice a day",
+    "Spalarea mainilor cu apa si sapun (solutia alcoolica singura nu este suficienta) - instruirea tuturor turelor": "Handwashing with soap and water (alcohol-based hand rub alone is not sufficient) - training of all shifts",
+    "Excluderea personalului simptomatic pana la 48 de ore dupa disparitia simptomelor": "Exclusion of symptomatic staff until 48 hours after their symptoms have resolved",
+    "Curatenie terminala si reluarea internarilor": "Terminal cleaning and resumption of admissions",
+    "Precautiuni de contact si izolare in cohorta a celor 3 pacienti, cu personal dedicat": "Contact precautions and cohort isolation of the 3 patients, with dedicated staff",
+    "Notificarea DSP": "Notification of the public health authority",
+    "Screening rectal CPE la internare si saptamanal pentru toti pacientii din ATI": "Rectal CPE screening on admission and weekly for all ICU patients",
+    "Reinstruirea personalului ATI privind precautiunile de contact si igiena mainilor": "Retraining of ICU staff on contact precautions and hand hygiene",
+    "Probe de mediu (sifoane, chiuvete, suprafetele ventilatoarelor)": "Environmental sampling (sink drains, sinks, ventilator surfaces)",
+    "Audit de igiena a mainilor in ATI, cu feedback catre echipa": "Hand hygiene audit in the ICU, with feedback to the team",
+    "Revizuirea utilizarii carbapenemelor in ATI (antibiotic stewardship)": "Review of carbapenem use in the ICU (antimicrobial stewardship)",
+
+    "Medicina muncii": "Occupational health",
+
+    "Ceftriaxona pentru pneumonie inainte de debut. Tratament cu vancomicina orala.": "Ceftriaxone for pneumonia before onset. Treated with oral vancomycin.",
+    "Debut in ziua a 8-a dupa hemicolectomie. Tratament cu vancomicina orala.": "Onset on day 8 after hemicolectomy. Treated with oral vancomycin.",
+    "Fara spitalizare in ultimul an; amoxicilina de la medicul de familie. Tratata ambulatoriu.": "No hospital stay in the past year; amoxicillin from the general practitioner. Treated as an outpatient.",
+    "Forma severa la un pacient cu soc septic; vancomicina orala si metronidazol intravenos. Deces pe 02.09.": "Severe CDI in a patient with septic shock; oral vancomycin and intravenous metronidazole. Died on 02.09.",
+    "Externat din Urologie pe 20.08 dupa tratament cu ciprofloxacina; debut la domiciliu dupa 8 saptamani.": "Discharged from Urology on 20.08 after treatment with ciprofloxacin; onset at home 8 weeks later.",
+    "Ciprofloxacina pentru pielonefrita inainte de debut. Tratament cu vancomicina orala.": "Ciprofloxacin for pyelonephritis before onset. Treated with oral vancomycin.",
+    "Debut in ziua a 8-a dupa hemicolectomie dreapta. Tratament cu vancomicina orala.": "Onset on day 8 after right hemicolectomy. Treated with oral vancomycin.",
+    "Fara spitalizare in ultimul an; amoxicilina cu acid clavulanic de la medicul de familie. Tratata ambulatoriu.": "No hospital stay in the past year; amoxicillin-clavulanic acid from the general practitioner. Treated as an outpatient.",
+    "Forma severa (leucocitoza, insuficienta renala acuta); vancomicina orala si metronidazol intravenos. Diareea s-a remis pe 16.05, externat pe 20.05.": "Severe CDI (leucocytosis, acute kidney injury); oral vancomycin and intravenous metronidazole. Diarrhoea resolved on 16.05, discharged on 20.05.",
+    "Recidiva episodului din mai; reinternat prin UPU, tratament cu fidaxomicina. Fara fisa IAAM noua: recidiva episodului deja inregistrat.": "Recurrence of the May episode; readmitted through the Emergency Department, treated with fidaxomicin. No new HAI case form: recurrence of an episode already recorded.",
+    "Externata din Urologie pe 29.05 dupa ciprofloxacina; debut la domiciliu dupa aproximativ 6 saptamani.": "Discharged from Urology on 29.05 after ciprofloxacin; onset at home about 6 weeks later.",
+    "Forma severa cu ileus; vancomicina orala si metronidazol intravenos. Transferat pentru evaluare chirurgicala.": "Severe CDI with ileus; oral vancomycin and intravenous metronidazole. Transferred for surgical assessment.",
+    "Rezultat pozitiv comunicat de un laborator extern; locul debutului nu este documentat - s-a cerut informatia medicului de familie.": "Positive result reported by an external laboratory; place of onset not documented - information requested from the general practitioner.",
+    "Debut in a doua zi de internare, dar externata din Medicina Interna cu 17 zile inainte. Tratament cu fidaxomicina (risc crescut de recidiva).": "Onset on the second day of admission, but discharged from Internal Medicine 17 days earlier. Treated with fidaxomicin (high risk of recurrence).",
+
+    "Sala de tratamente": "Treatment room",
+    "Depozitul de deseuri": "Waste storage area",
+    "Zona de pre-analitica": "Pre-analytical area",
+    "Zona centrifugii": "Centrifuge area",
+    "Sala de nasteri": "Delivery room",
+
+    "Sange": "Blood",
+    "Sange (ser)": "Blood (serum)",
+    "Lichid amniotic cu sange": "Blood-stained amniotic fluid",
+
+    "Cutia pentru intepatoare mutata langa caruciorul de tratament.": "Sharps container moved next to the treatment trolley.",
+    "Recomandata dubla manusa la suturile ortopedice.": "Double gloving recommended for orthopaedic suturing.",
+    "Ac gasit intr-un sac de deseuri infectioase: reinstruire privind colectarea separata a intepatoarelor.": "Needle found in an infectious waste bag: retraining on the separate collection of sharps.",
+    "Recoltarile la pacientii agitati se fac in doi.": "Blood sampling in agitated patients is done by two staff members.",
+    "Eprubeta fisurata in centrifuga; manusi de nitril mai groase pentru pre-analitica.": "Tube cracked in the centrifuge; thicker nitrile gloves for pre-analytical work.",
+    "Verificarea schemei de vaccinare anti-HVB la angajare, impreuna cu medicina muncii.": "HBV vaccination schedule checked at recruitment, together with occupational health.",
+    "Ac uitat in lenjerie: verificarea patului dupa manevre, inainte de schimbarea lenjeriei.": "Needle left in the bed linen: the bed is checked after procedures, before the linen is changed.",
+    "Bisturie cu lama retractabila introduse in UPU.": "Scalpels with retractable blades introduced in the Emergency Department.",
+    "Accidentare inainte de activarea mecanismului de siguranta; activarea imediat dupa scoaterea acului, reluata la instruirea sectiei.": "Injury before the safety mechanism was activated; activation immediately after needle withdrawal, covered again in the ward training.",
+    "Cutiile pentru intepatoare se inlocuiesc la 3/4; verificare zilnica trecuta in lista de control a sectiei.": "Sharps containers are replaced when 3/4 full; daily check added to the ward checklist.",
+    "Recapisonare din obisnuinta in urgenta: reamintire la instruirea turei de noapte, cutie fixata pe fiecare carucior de urgenta.": "Recapping out of habit in an emergency: reminder at the night-shift training, sharps container fixed to every emergency trolley.",
+    "Zona neutra (tavita renala) pentru transferul instrumentelor taietoare, introdusa in ambele sali.": "Neutral zone (kidney dish) for passing sharp instruments, introduced in both theatres.",
+    "Ac gasit intr-un sac de deseuri infectioase: reinstruire privind colectarea separata; manusi rezistente pentru transportul deseurilor.": "Needle found in an infectious waste bag: retraining on separate collection; puncture-resistant gloves for waste transport.",
+    "Demonstratie practica privind activarea holderului de siguranta al sistemului de recoltare.": "Hands-on demonstration of how to activate the safety holder of the blood collection system.",
+    "Eprubetele se deschid doar in spatele ecranului de protectie; ochelari de protectie obligatorii la centrifuga.": "Tubes are opened only behind the protective screen; safety goggles mandatory at the centrifuge.",
+    "A doua expunere a aceluiasi cod in ATI: recoltarea arteriala la pacientii agitati se face in doi.": "Second exposure for the same staff code in the ICU: arterial blood sampling in agitated patients is done by two staff members.",
+    "Protectoare faciale la fiecare pat de nastere; instruirea studentilor privind EPP inainte de prima tura.": "Face shields at every delivery bed; students trained on PPE before their first shift.",
+    "Dubla manusa la inchiderea plagilor ortopedice.": "Double gloving when closing orthopaedic wounds.",
+    "Cutii pentru intepatoare suplimentare, fixate pe perete, in boxele de resuscitare.": "Additional wall-mounted sharps containers in the resuscitation bays.",
+    "Ac uitat in lenjerie: audit al eliminarii intepatoarelor la patul pacientului in Neurologie.": "Needle left in the bed linen: audit of bedside sharps disposal in Neurology."
+  },
+  "rules": [
+    { "re": "^((?:Dr|As)\\. [A-Z][a-z]+ [A-Z][a-z]+)$", "en": "$1" },
+    { "re": "^Salon (\\d+)$", "en": "Patient room $1" },
+    { "re": "^Salon (\\d+), lenjeria patului$", "en": "Patient room $1, bed linen" },
+    { "re": "^ATI patul (\\d+)$", "en": "ICU, bed $1" },
+    { "re": "^UPU, box (\\d+)$", "en": "Emergency Department, bay $1" },
+    { "re": "^Sala de operatie (\\d+)$", "en": "Operating theatre $1" }
+  ]
+}

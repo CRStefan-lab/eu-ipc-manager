@@ -1,0 +1,582 @@
+// SPDX-License-Identifier: EUPL-1.2
+// SPDX-FileCopyrightText: 2025-2026 Dr. Chitu Robert Stefan
+// ═════════════════════════════════════════════════════════════
+// CPIAAM — UI — Navigation, Modal, Dark Mode, Notifications
+// ═════════════════════════════════════════════════════════════
+
+// SIDEBAR UPDATE
+function updateSidebar(){
+  document.getElementById('sb-title').textContent=CFG.cpiaam_name||COUNTRY.app.unitName;
+  document.getElementById('sb-sub').textContent=CFG.hospital_name||'—';
+  // v13.62 - `el.textContent=...` sterge TOTI copiii elementului. Anteturile de grup aveau
+  // data-t pe ele insele, deci fiecare apel de aici stergea chevronul si contorul injectate de
+  // _sbGroupsInit. La pornire ordinea era norocoasa (updateSidebar rula inaintea injectarii),
+  // dar saveCfg() cheama updateSidebar() — deci la primul merge de sync, sau la orice salvare
+  // de configurare, indicatorii dispareau si nu mai reveneau pana la reincarcarea paginii.
+  // De aceea grupurile pareau ca nu au niciun indiciu ca se pot plia, inca din v13.59.
+  // Acum data-t sta pe un <span> interior; re-injectarea de mai jos e a doua plasa de siguranta.
+  document.querySelectorAll('[data-t]').forEach(el=>{el.textContent=T(el.dataset.t)});
+  // v0.2 EU - titlurile (tooltip) din bara de sus, eticheta afisata pe sidebar-ul minimizat si fisierul
+  // de sincronizare din meniu erau fixe, in romana, in index.html.
+  document.querySelectorAll('[data-t-title]').forEach(el=>{el.title=T(el.dataset.tTitle)});
+  document.querySelectorAll('.ni[data-tooltip]').forEach(a=>{const s=a.querySelector('[data-t]');if(s)a.dataset.tooltip=s.textContent});
+  var _rcd=document.getElementById('sync-reconnect-desc');if(_rcd)_rcd.textContent=(CFG.lang==='en'?'Select '+COUNTRY.app.dataFileName+' again':'Re-selecteaza '+COUNTRY.app.dataFileName);
+  if(typeof _sbGroupsInit==='function')_sbGroupsInit();
+  document.getElementById('sb-footer').innerHTML=
+    (CFG.lang==='en'?'<div>Developed by <strong>Dr. Chitu Robert Stefan</strong><br>with the assistance of Claude AI (Anthropic)<br>&copy; 2025&ndash;':'<div>Dezvoltat de <strong>Dr. Chitu Robert Stefan</strong><br>cu asistenta Claude AI (Anthropic)<br>&copy; 2025&ndash;')+new Date().getFullYear()+' &middot; <a href="#" onclick="_goSecuritate();return false" class="sbf-ctxtL-fs11">EUPL-1.2</a></div>'+   // 0.44 (P3): licenta, textul pe pagina Securitate
+    '<div class="sbf-mt4">v'+APP_VERSION+' &middot; '+(CFG.lang==='en'?'Local data':'Date locale')+' — IndexedDB</div>'+
+    '<div class="sbf-mt4"><a href="#" onclick="event.preventDefault();nav(\'terms\')" class="sb-terms sbf-fs11-tdunderline">'+T('sb_termeni')+'</a></div>';
+}
+
+// NAVIGATION, MODAL, UTILITIES
+// ═══════════════════════════════════════════════════════════════
+// PT a fost sters in v13.74: constanta cu titlurile paginilor era COD MORT (zero utilizari).
+// Titlul din bara de sus vine din getPageTitle(), care are propria harta de chei de traducere.
+// Descoperit cand pagina ICD noua afisa „Dashboard" desi ii adaugasem titlul in PT.
+
+
+function nav(p,opts){
+  // v0.10 - plecarea din Configurare cu carduri nesalvate cere confirmare (config_page.js, _cfgHasDirty)
+  if(A.page==='config'&&p!=='config'&&typeof _cfgHasDirty==='function'&&_cfgHasDirty()&&!confirm(_M('Ai modificari nesalvate in Configurare (cardurile marcate „nesalvat”). Pleci fara sa le salvezi?')))return;
+  A.page=p;document.querySelectorAll('.ni').forEach(n=>n.classList.toggle('a',n.dataset.p===p));
+  document.querySelectorAll('.sb-hl').forEach(function(n){n.classList.toggle('a',n.dataset.p===p)});
+  _sbRevealGroup(p);
+  // Calendar tab override: nav('calendar', {calTab:'termene'}) preserves custom tab
+  if(p==='calendar'){_calTab=(opts&&opts.calTab)||'calendar'}
+  // Highlight target: nav(page, {highlightId:42}) scrolls to + flashes element after render
+  if(opts&&opts.highlightId!=null)window._navHighlight={page:p,id:opts.highlightId};
+  if(p==='autocontrol'&&typeof _acOnNav==='function')_acOnNav();   // 0.38 (P6): editia EU intra pe pagina principala
+  document.getElementById('pt').textContent=getPageTitle(p);closeSidebar();dch();render()}
+function dch(){Object.values(A.charts).forEach(c=>{try{c.destroy()}catch(e){}});A.charts={}}
+// Intoarce promisiunea, ca apelantii care au nevoie sa stie CAND s-a terminat randarea sa poata
+// astepta (startup-ul o foloseste ca sa nu ascunda ecranul de incarcare prea devreme).
+// Apelantii care o ignora se comporta exact ca inainte.
+function render(){return Promise.resolve(renderPage(A.page)).then(function(r){_chartsGc();_esOneFilled();return r})}
+// 0.34 - regula 0.9 (un singur buton plin pe pagina): cand pagina arata un ecran gol cu actiunea lui (butonul plin din .es, 54), celelalte
+// butoane pline ale paginii trec pe contur, ca actiunea ecranului gol sa fie singura evidentiata (la Consum erau doua: „+ Add
+// Consumption” si „Import Data”). Doar in pagina (#app-mn), dupa randare; dialogurile nu sunt atinse.
+function _esOneFilled(){
+  var mn=document.getElementById('app-mn');if(!mn)return;
+  var keep=mn.querySelector('.es .btn.bp');if(!keep)return;
+  mn.querySelectorAll('.btn.bp').forEach(function(b){if(b!==keep){b.classList.remove('bp');b.classList.add('bo')}});
+}
+// 0.34 (R3) - graficele unei pagini parasite care nu stau in A.charts (Consum, Multi-an) ramaneau in Chart.instances, cu
+// canvas-ul scos din pagina. Dupa fiecare randare se distrug cele al caror canvas nu mai e in document. Graficele pentru Word
+// (wChartImage) isi lipesc canvas-ul in document cat se deseneaza, deci nu sunt atinse.
+function _chartsGc(){
+  if(typeof Chart==='undefined'||!Chart.instances)return;
+  Object.values(Chart.instances).forEach(function(c){try{if(!c.canvas||!c.canvas.isConnected)c.destroy()}catch(e){}});
+}
+// v13.94 (G-24) - redesenare care pastreaza focusul si cursorul in campul din care a pornit.
+// `render()` reconstruieste pagina, deci campul de cautare disparea din DOM la fiecare litera si
+// userul trebuia sa dea click in el dupa fiecare caracter (audituri, biocide, documente, calendar…).
+async function _renderKeepFocus(){
+  var el=document.activeElement,id=el&&el.id,pos=null;
+  try{pos=el&&el.selectionStart}catch(e){}
+  await renderPage(A.page);
+  if(id){var n=document.getElementById(id);if(n){n.focus();try{if(pos!=null)n.setSelectionRange(pos,pos)}catch(e){}}}
+}
+function changeYear(d){A.year+=d;document.getElementById('ys').value=A.year;render()}
+
+var _formDirty=false;
+function openM(t,body,foot){const m=document.getElementById('mdc');
+  _formDirty=false;m.classList.remove('iw-modal');
+  m.innerHTML='<div class="mh"><h3>'+t+'</h3><button class="cx" onclick="safeCloseM()">&times;</button></div><div class="mb">'+body+'</div>'+(foot?'<div class="mf">'+foot+'</div>':'');
+  document.getElementById('mov').classList.add('sh');
+  // A2-03 - focusul se aseaza singur in primul camp editabil. Inainte ramanea pe BODY, deci
+  // intr-un formular cu 14 campuri userul trebuia sa ia mouse-ul ca sa inceapa sa scrie.
+  // Sarim peste input[type=file] (deschide un dialog de sistem la Enter) si peste campurile
+  // ascunse sau dezactivate. setTimeout, ca sa apuce randarea sa se aseze.
+  setTimeout(function(){
+    try{
+      var f=m.querySelector('.mb input:not([type=file]):not([type=hidden]):not([disabled]):not([readonly]),.mb select:not([disabled]),.mb textarea:not([disabled]):not([readonly])');
+      if(f&&f.offsetParent!==null)f.focus({preventScroll:true});
+    }catch(e){}
+  },60);
+}
+function closeM(){_formDirty=false;document.getElementById('mov').classList.remove('sh')}
+function markFormDirty(){_formDirty=true}
+function attachDirtyTracking(){
+  const mo=document.querySelector('.md');if(!mo)return;
+  mo.querySelectorAll('input,select,textarea').forEach(el=>{
+    el.addEventListener('change',markFormDirty);
+    el.addEventListener('input',markFormDirty);
+  });
+}
+function safeCloseM(){
+  if(_formDirty){showUnsavedWarning();return}
+  closeM();
+}
+function showUnsavedWarning(){
+  if(document.getElementById('unsaved-warning'))return;
+  var isEN=CFG.lang==='en';
+  const d=document.createElement('div');d.id='unsaved-warning';
+  /* D5a: regula #unsaved-warning din styles.css */
+  d.innerHTML='<div class="uwd-bgcard-r12-p24-xw360-w90p-tacenter-b">'+
+    '<div class="uwd-fs28-mb12">'+ico('triangle-alert','solo')+'</div>'+
+    (isEN?'<h3 class="uwd-fs16-b600-cneutral-mb8">Unsaved data</h3>':'<h3 class="uwd-fs16-b600-cneutral-mb8">Date nesalvate</h3>')+
+    (isEN?'<p class="uwd-fs13-ctxtL-mb20">You have entered data that has not been saved. Are you sure you want to close without saving?</p>':'<p class="uwd-fs13-ctxtL-mb20">Ai date introduse care nu au fost salvate. E\u0219ti sigur c\u0103 vrei s\u0103 \u00EEnchizi f\u0103r\u0103 s\u0103 salvezi?</p>')+
+    '<div class="uwd-dflex-g10-jccenter">'+
+    (isEN?'<button class="btn bo uwd-mw120" onclick="dismissWarningAndClose()">Close without saving</button>':'<button class="btn bo uwd-mw120" onclick="dismissWarningAndClose()">\u00CEnchide f\u0103r\u0103 salvare</button>')+
+    (isEN?'<button class="btn bp uwd-mw120" onclick="dismissWarning()">Stay in the form</button>':'<button class="btn bp uwd-mw120" onclick="dismissWarning()">R\u0103m\u00E2n \u00EEn formular</button>')+
+    '</div></div>';
+  document.body.appendChild(d);
+}
+function dismissWarning(){const w=document.getElementById('unsaved-warning');if(w)w.remove()}
+function dismissWarningAndClose(){dismissWarning();_formDirty=false;closeM()}
+// A1-07 (v13.61) — plasa de siguranta pentru overlay-ul de generare.
+// 10 din 27 de generatoare nu aveau try/finally, deci o eroare la mijloc lasa ecranul blocat
+// definitiv. Acum overlay-ul se ascunde singur daca generarea nu s-a incheiat in timp util,
+// iar userul poate oricum sa iasa cu Escape sau click pe fundal.
+var _genWatchdog=null;
+function showGen(t){
+  document.getElementById('gen-txt').textContent=t||(CFG.lang==='en'?'Generating...':'Se genereaza...');
+  document.getElementById('genov').classList.add('sh');
+  if(_genWatchdog)clearTimeout(_genWatchdog);
+  _genWatchdog=setTimeout(function(){
+    var ov=document.getElementById('genov');
+    if(ov&&ov.classList.contains('sh')){
+      hideGen();
+      if(typeof showToast==='function')showToast(CFG.lang==='en'
+        ?'Generation took too long or failed. Nothing was saved — try again.'
+        :'Generarea a durat prea mult sau a esuat. Nu s-a salvat nimic — incearca din nou.');
+    }
+  },90000);
+}
+function hideGen(){
+  if(_genWatchdog){clearTimeout(_genWatchdog);_genWatchdog=null}
+  document.getElementById('genov').classList.remove('sh');
+}
+// Iesire manuala: Escape sau click pe fundalul overlay-ului.
+document.addEventListener('keydown',function(e){
+  if(e.key==='Escape'){var ov=document.getElementById('genov');if(ov&&ov.classList.contains('sh'))hideGen()}
+});
+async function delRec(store,id){if(!confirm(T('confirma_stergere')))return;await dl(store,id);render()}
+
+// ═══════════════════════════════════════════════════════════════
+// ROUTER
+// ═══════════════════════════════════════════════════════════════
+async function renderPage(p){const el=document.getElementById('pc');dch();switch(p){
+  case'dashboard':return rDash(el);case'iaam':return rIAAM(el);case'focare':return rFocare(el);case'icd':return rICD(el);case'aes':return rAES(el);case'autocontrol':return rAuto(el);
+  case'deseuri':return rDes(el);case'statistici':return rStatistici(el);case'biocide':return rBio(el);case'pps':return rPPS(el);case'consum_atb':return rConsumATB(el);
+  case'antibiograma':return rAntibiograma(el);case'xdr':return rXDR(el);case'documente':return rDoc(el);case'termene':A.page='calendar';return rCalendar(el);case'calendar':return rCalendar(el);
+  case'audituri':return rAudit(el);case'obiective':return rObiective(el);case'instruire':return rInstr(el);
+  case'rapoarte':return rRap(el);case'multian':return rMultiAn(el);case'config':return rCfg(el);case'ajutor':return rAjutor(el);
+  case'manual':return rManual(el);case'changelog':return rChangelog(el);case'about':return rAbout(el);case'terms':return rTerms(el);case'securitate':return rSecuritate(el);
+  default:el.innerHTML=(CFG.lang==='en'?'<p>Page not found.</p>':'<p>Pagina nu exista.</p>')}}
+
+
+// ═══════════════════════════════════════════════════════════════
+// 5A.1 — DARK MODE
+// ═══════════════════════════════════════════════════════════════
+function toggleSidebar(){
+  const sb=document.getElementById('app-sb'),ov=document.getElementById('sb-overlay');
+  sb.classList.toggle('sb-open');ov.classList.toggle('sb-show');
+}
+function closeSidebar(){
+  const sb=document.getElementById('app-sb'),ov=document.getElementById('sb-overlay');
+  sb.classList.remove('sb-open');ov.classList.remove('sb-show');
+}
+// ── Sidebar collapse (hamburger) ──
+var _sbCollapsed=localStorage.getItem(LSP+'sb_collapsed')==='true';
+function toggleSbCollapse(){
+  _sbCollapsed=!_sbCollapsed;
+  localStorage.setItem(LSP+'sb_collapsed',_sbCollapsed);
+  applySbCollapse();
+}
+function applySbCollapse(){
+  var sb=document.getElementById('app-sb');
+  var mn=document.getElementById('app-mn');
+  if(!sb)return;
+  if(_sbCollapsed){sb.classList.add('sb-mini');if(mn)mn.classList.add('mn-expanded')}
+  else{sb.classList.remove('sb-mini');if(mn)mn.classList.remove('mn-expanded')}
+  // Re-render page after CSS transition completes to fix chart dimensions
+  setTimeout(function(){render()},350);
+}
+function toggleDark(){
+  A.darkMode=!A.darkMode;CFG.dark_mode=A.darkMode;localStorage.setItem(LSP+'dark_mode',A.darkMode?'true':'false');saveCfg();applyDark()}
+async function toggleLang(){
+  CFG.lang=CFG.lang==='ro'?'en':'ro';updateMO();await saveCfg();updateLangUI();render()}
+// 1.0 G5 (punctul 2a Fable, 01.12.2026) - titlurile celor trei butoane din bara de sus, in limba interfetei; scrise si la pornire (init.js), nu doar
+// la schimbarea limbii: textul static din index.html e in engleza de la G5-f, deci in romana, dupa o repornire, ramaneau englezesti.
+function tbTitles(){
+  const isEN=CFG.lang==='en';
+  const bkp=document.getElementById('btn-bkp');if(bkp)bkp.title=isEN?'Save backup':'Salvare back-up';
+  const sv=document.getElementById('btn-save');if(sv)sv.title=isEN?'Save data now':'Salveaza datele acum';
+  const dk=document.getElementById('btn-dark');if(dk)dk.title=isEN?'Day/Night mode':'Mod zi/noapte';}
+function updateLangUI(){
+  const btn=document.getElementById('btn-lang');if(btn)btn.textContent=CFG.lang==='ro'?'RO':'EN';
+  if(typeof demoBandRefresh==='function')demoBandRefresh();   // 1.0 G0-d: banda demo in limba curenta
+  tbTitles();
+  updateSidebar();updateSyncIndicator();
+  document.getElementById('pt').textContent=getPageTitle(A.page);
+  if(typeof _a11yPass==='function')_a11yPass(document);}
+function getPageTitle(p){
+  const map={aes:'pt_aes',icd:'pt_icd',focare:'pt_focare',statistici:'pt_statistici',dashboard:'pt_dashboard',iaam:'pt_iaam',autocontrol:'pt_autocontrol',deseuri:'pt_deseuri',
+    biocide:'pt_biocide',pps:'pt_pps',consum_atb:'pt_consum_atb',antibiograma:'pt_antibiograma',xdr:'pt_xdr',documente:'pt_documente',termene:'pt_termene',calendar:'pt_calendar',
+    audituri:'pt_audituri',obiective:'pt_obiective',instruire:'pt_instruire',rapoarte:'pt_rapoarte',multian:'pt_multian',
+    config:'pt_config',ajutor:'pt_ajutor',manual:'pt_manual',changelog:'pt_changelog',about:'pt_despre',terms:'pt_terms',securitate:'pt_securitate'};
+  if(p==='autocontrol')return CFG.lang==='en'?'Quality Control':'Autocontrol';   // 0.38 (P6, A8, D2): familia e in subtitlu
+  return T(map[p]||'pt_dashboard')}
+function applyDark(){
+  var before=(typeof palSnapshot==='function'&&document.body)?palSnapshot():null;
+  document.body.classList.toggle('dark',A.darkMode);
+  var dki=document.getElementById('btn-dark-i');if(dki)dki.innerHTML=ico(A.darkMode?'sun':'moon','solo');
+  // 0.32 (40) - culorile implicite ale graficelor din tema, apoi TOATE graficele deschise (Chart.instances: dashboard, consum,
+  // multian, autocontrol, PPS) se recoloreaza pe loc, rol cu rol (palRecolor); inainte doar cele din A.charts, si doar axele.
+  if(typeof palChartDefaults==='function')palChartDefaults();
+  if(before&&typeof Chart!=='undefined'&&Chart.instances){var after=palSnapshot();
+    Object.values(Chart.instances).forEach(function(ch){if(!ch)return;
+      try{palRecolor(ch.data,before,after);palRecolor(ch.config&&ch.config.options,before,after);ch.update('none')}catch(e){console.warn('recolor',e)}})}
+}
+
+// ═══════════════════════════════════════════════════════════════
+// 5A.2 — NOTIFICATIONS
+// ═══════════════════════════════════════════════════════════════
+async function buildNotifications(){
+  // v13.97 (G-51) - sabloanele de raportari fara instante pe anul curent le primesc aici (o data pe an si
+  // pe sesiune): la pornire, la schimbarea anului din bara si la fiecare deschidere a dashboard-ului.
+  try{if(typeof _calEnsureInstancesForYear==='function')await _calEnsureInstancesForYear()}catch(e){}
+  // Skip rebuild if user dismissed recently (within 4 hours)
+  var dismissed=A._notifDismissedAt||+localStorage.getItem(LSP+'notif_dismissed')||0;
+  if(dismissed&&(Date.now()-dismissed)<4*3600000){updateNotifBadge();return}
+  const n=[];const now=new Date();const ms30=30*86400000;const ms7=7*86400000;
+  // v13.94 (G-38) - comparatiile se fac intre zile calendaristice (miezuri de noapte locale):
+  // un document care expira AZI e „expira in 0 zile", nu „expirat" din ora 02:00.
+  const _t0=todayStart();
+  const isEN=CFG.lang==='en';
+  // Documents expiring
+  const docs=await ga('documents');
+  docs.forEach(d=>{if(!d.date_expiry)return;const exp=parseDate(d.date_expiry);if(!exp)return;const diff=exp-_t0;const dz=Math.round(diff/86400000);
+    if(diff<0)n.push({icon:icoDot('alarm'),text:(isEN?'Expired document: ':'Document expirat: ')+d.name,link:'documente',urgent:true});
+    else if(diff<=ms7)n.push({icon:icoDot('warn'),text:(isEN?'Document expires in '+dz+' days: ':'Document expira in '+dz+' zile: ')+d.name,link:'documente',urgent:true});
+    else if(diff<=ms30)n.push({icon:icoDot('warn'),text:(isEN?'Document expires in '+dz+' days: ':'Document expira in '+dz+' zile: ')+d.name,link:'documente'})});
+  // Deadlines — auto-generate next recurring if current is overdue
+  const terms=await ga('deadlines');
+  await autoAdvanceRecurring(terms);
+  terms.forEach(t=>{if(!t.due_date||t.status==='trimis'||t.status==='finalizat'||t._isTemplate)return;const dl=parseDate(t.due_date);if(!dl)return;const diff=dl-_t0;const dz=Math.round(diff/86400000);
+    if(diff<0)n.push({icon:icoDot('alarm'),text:(isEN?'Deadline overdue: ':'Termen depasit: ')+t.name,link:'termene',urgent:true,_dlId:t.id,_parent:t._parentName||'',_due:t.due_date});
+    else if(diff<=ms7)n.push({icon:icoDot('warn'),text:(isEN?'Deadline in '+dz+' days: ':'Termen in '+dz+' zile: ')+t.name,link:'termene',urgent:true,_dlId:t.id});
+    else if(diff<=ms30)n.push({icon:icoDot('warn'),text:(isEN?'Deadline in '+dz+' days: ':'Termen in '+dz+' zile: ')+t.name,link:'termene',_dlId:t.id})});
+  // SPC focar alerts
+  if(A._spcData&&A._dashChartData){const spc=A._spcData,ibm=A._dashChartData.ibm;
+    ibm.forEach((v,i)=>{if(v>spc.ucl){const msg=T('spc_focar_alert').replace('{m}',MO[i]).replace('{v}',v).replace('{u}',spc.ucl);
+      n.push({icon:icoDot('alarm'),text:msg,link:'dashboard',urgent:true})}});}
+  // Biocide avize expirate
+  if(typeof getBioExpiredAvize==='function'){
+    var bioExp=getBioExpiredAvize();
+    bioExp.forEach(function(b){
+      if(b.status==='expired')n.push({icon:ico('triangle-alert','solo'),text:(isEN?'Expired biocide permit: ':'Aviz biocid expirat: ')+b.product+' ('+b.aviz+')',link:'biocide',urgent:true});
+      else n.push({icon:icoDot('warn'),text:(isEN?'Biocide permit expiring: ':'Aviz biocid expira: ')+b.product+' ('+b.aviz+') — '+b.date,link:'biocide'});
+    });
+  }
+  // Attachment folder disconnected
+  if(!_attDirHandle&&CFG.att_dir_name){
+    n.push({icon:ico('paperclip','solo'),text:(isEN?'Attachment folder disconnected: ':'Folder atasamente deconectat: ')+CFG.att_dir_name+(isEN?'. Go to Config to reconnect.':'. Mergi la Configurare pentru reconectare.'),link:'config',cfgTab:'date'});
+  }
+  // Backup
+  if(CFG.last_backup){const lb=new Date(CFG.last_backup);const diff=now-lb;
+    if(diff>=(CFG.backup_interval_days||7)*86400000)n.push({icon:ico('save','solo'),text:(isEN?'No backup for '+Math.ceil(diff/86400000)+' days. Go to Config → Date & Backup':'Nu ai facut backup de '+Math.ceil(diff/86400000)+' zile. Mergi la Configurare \u2192 Date \u0219i backup'),link:'config',cfgTab:'date'})}
+  else n.push({icon:ico('save','solo'),text:(isEN?'No backup created yet':'Nu ai facut niciun backup'),link:'config'});
+  // Preserve sync notifications from auto-poll
+  if(A.notifications&&A.notifications.length){
+    A.notifications.forEach(function(ni){if(ni.link==='sync_details')n.unshift(ni)});
+  }
+  // 1.0 G5-d: termenele depasite ale aceluiasi sablon, un singur rand (dashAlarmRows); clopotelul numara randurile listei
+  A.notifications=(typeof dashAlarmRows==='function')?dashAlarmRows(n,isEN):n;updateNotifBadge()}
+async function autoAdvanceRecurring(terms){
+  const now=new Date();
+  for(const t of terms){
+    // v13.46 FIX - inainte doar 'trimis' bloca auto-avansarea; un termen 'finalizat' si depasit
+    // genera totusi instanta urmatoare (duplicate). Acum ambele statusuri "done" opresc generarea.
+    if(!t.due_date||t.status==='trimis'||t.status==='finalizat')continue;
+    if(t.frequency==='singulara'||!t.frequency)continue;
+    // v13.94 (G-02) - sabloanele din Calendar isi genereaza instantele prin _genInstancesForTemplate
+    // (cu dedup pe _parentName); intrau si ele aici, cu „Termen limita" in trecut, si primeau cate
+    // un termen-fantoma la fiecare randare a dashboard-ului. Instantele generate au _parentName.
+    if(t._isTemplate||t._parentName)continue;
+    const today0=new Date();today0.setHours(0,0,0,0);
+    const dl=parseDate(t.due_date);if(!dl||dl>=today0)continue;
+    // This recurring deadline is overdue — check if next instance exists
+    const dd=new Date(t.due_date);
+    const stepMonths=t.frequency==='lunar'?1:t.frequency==='trimestrial'?3:t.frequency==='anual'?12:0;
+    if(!stepMonths)continue;
+    dd.setMonth(dd.getMonth()+stepMonths);
+    const nextDue=dateISO(dd);
+    const baseName=String(t.name||'').replace(/ — .+$/,'');
+    const newName=baseName+' — '+MO[dd.getMonth()]+' '+dd.getFullYear();
+    // v13.94 (G-02) - garda compara numele VECHI (`t.name`) cu termenul nou, care primeste sufixul
+    // lunii, deci nu se potrivea niciodata: fiecare randare crea inca o copie (reprodus: 41 → 43 →
+    // 45 termene dupa doua deschideri ale dashboard-ului). Acum se cauta pe data + numele de baza.
+    const exists=terms.find(x=>x.due_date===nextDue&&(x.name===newName||x.name===t.name||String(x.name||'').replace(/ — .+$/,'')===baseName));
+    if(!exists){
+      await pt('deadlines',{name:newName,recipient:t.recipient,frequency:t.frequency,due_date:nextDue,status:'neinceput',url:t.url||'',observations:''});
+    }
+  }
+}
+function updateNotifBadge(){
+  const badge=document.getElementById('notif-badge');const cnt=A.notifications.length;
+  badge.textContent=cnt;badge.style.display=cnt>0?'flex':'none'}
+function toggleNotif(){
+  const dd=document.getElementById('notif-dd');dd.classList.toggle('sh');
+  if(!dd.classList.contains('sh'))return;
+  const n=A.notifications;
+  const isEN=CFG.lang==='en';
+  let h='<div class="notif-dd-h"><span>'+(isEN?'Notifications':'Notificari')+' ('+n.length+')</span>'+(n.length?'<button onclick="clearNotif()">'+(isEN?'Mark all read':'Marcheaza citite')+'</button>':'')+'</div>';
+  // 1.0 G5 (3a, verificarea Fable): textul notificarii trece prin esc() la afisare. Contine nume scrise de utilizator (termene, documente, produse
+  // biocide, avize, folderul de atasamente, sablonul din randurile grupate), care ajung si prin fisierul de sincronizare; pana aici clopotelul le
+  // scria ca HTML („Probe <b id="xss1">bold</b>” iesea ingrosat si #xss1 exista in pagina). Niciun text de notificare nu contine HTML voit.
+  if(!n.length){h+='<div class="notif-empty">'+(isEN?'No notifications':'Nicio notificare')+'</div>'}
+  else{n.forEach(function(ni,idx){
+    if(ni.link==='sync_details'){
+      var ago=ni._time?_timeAgo(ni._time):'';
+      h+='<div class="notif-item" onclick="showSyncDetails('+idx+');toggleNotif()"><span class="ni-icon">'+icoText(ni.icon)+'</span> '+esc(ni.text)+(ago?' <span class="ntd-fs11-ctxtL">('+ago+')</span>':'')+'<span class="ni-link">'+(isEN?'Details':'Detalii')+' &#8594;</span></div>';
+    } else {
+      var notifNav=ni._dlId!=null?'_calNavToEvent('+_jsArg(ni.link)+','+_jsArg(ni._dlId)+')':'nav('+_jsArg(ni.link)+')';
+      h+='<div class="notif-item" onclick="'+notifNav+';toggleNotif()"><span class="ni-icon">'+icoText(ni.icon)+'</span> '+esc(ni.text)+'<span class="ni-link">'+(isEN?'Open':'Deschide')+' &#8594;</span></div>';
+    }
+  })}
+  dd.innerHTML=h}
+function clearNotif(){A.notifications=[];A._notifDismissedAt=Date.now();localStorage.setItem(LSP+'notif_dismissed',A._notifDismissedAt);updateNotifBadge();document.getElementById('notif-dd').classList.remove('sh')}
+
+// ═══════════════════════════════════════════════════════════════
+// 5A.3 — PRINT DASHBOARD
+// ═══════════════════════════════════════════════════════════════
+// ═══════════════════════════════════════════════════════════════
+// 5A.4 — SPARKLINES (SVG inline)
+// ═══════════════════════════════════════════════════════════════
+function sparkSVG(data,w,h,color){
+  if(!data||!data.length)return '';
+  // v0.7 - null = luna fara date (inca n-a venit): punctul lipseste, linia se opreste acolo
+  const vals=data.filter(v=>v!=null);if(!vals.length)return '';
+  const max=Math.max(...vals,1);const min=Math.min(...vals,0);const range=max-min||1;
+  const pts=data.map((v,i)=>{if(v==null)return null;const x=(i/(data.length-1))*w;const y=h-((v-min)/range)*h;return x+','+y}).filter(p=>p).join(' ');
+  return '<svg class="sparkline" width="'+w+'" height="'+h+'" viewBox="0 0 '+w+' '+h+'"><polyline fill="none" stroke="'+(color||pal('neutral'))+'" stroke-width="1.5" points="'+pts+'"/></svg>'}
+
+// ═══════════════════════════════════════════════════════════════
+// 5A.5 — DASHBOARD WIDGET CONFIG
+// ═══════════════════════════════════════════════════════════════
+function toggleWidget(key){
+  const w=CFG.dash_widgets||{};
+  w[key]=w[key]===false?true:false;CFG.dash_widgets=w;saveCfg();
+  // 0.34 (50) - toate sectiunile cu cheia (indicatorii-cheie din „Situatia” au cheia cardurilor principale, „kpi”)
+  document.querySelectorAll('[data-dw="'+key+'"]').forEach(function(sec){sec.classList.toggle('hidden',w[key]===false)});
+  if(typeof dashPanelRefresh==='function')dashPanelRefresh();
+  // v13.14 - sync toggle UI + badge count
+  const tog=document.querySelector('.dash-cfg-toggle[data-dwkey="'+key+'"]');
+  if(tog){tog.classList.toggle('on',w[key]!==false);tog.setAttribute('aria-checked',w[key]!==false)}
+  const allTogs=document.querySelectorAll('.dash-cfg-toggle');
+  if(allTogs.length){var on=0;allTogs.forEach(t=>{if(t.classList.contains('on'))on++});var badge=document.getElementById('dash-cfg-count');if(badge)badge.textContent=on+'/'+allTogs.length}
+  if((key==='charts'||key==='desChart')&&w[key]!==false)setTimeout(()=>initDashCharts(),50);
+  if(key==='miniCal'&&w[key]!==false){const mc=document.getElementById('dash-mini-cal');if(mc&&!mc.innerHTML)renderDashCalendar().then(html=>{mc.innerHTML=html})}
+}
+function widgetVisible(key){return(CFG.dash_widgets||{})[key]!==false}
+var _dashCfgOpen=false;
+function toggleDashCfg(){
+  _dashCfgOpen=!_dashCfgOpen;
+  const panel=document.getElementById('dash-cfg-panel'),btn=document.getElementById('dash-cfg-btn');
+  if(panel)panel.classList.toggle('open',_dashCfgOpen);
+  if(btn)btn.classList.toggle('open',_dashCfgOpen);
+}
+// v13.14 - schimba pragul (30/60/90 zile) pentru cardurile PROXIME din dashboard fara re-render full
+function setDashPeriod(p){
+  if(!window._dashPeriodCounts||!window._dashPeriodCounts[p])return;
+  CFG.dash_period=p;saveCfg();
+  // Update tab active state
+  document.querySelectorAll('.dash-period-tabs [role=tab]').forEach(b=>{var on=b.textContent.trim().startsWith(p+' ');b.classList.toggle('act',on);b.setAttribute('aria-selected',on);b.tabIndex=on?0:-1});
+  // Update card values + label day count
+  const c=window._dashPeriodCounts[p];const map={dls:c.dls,docs:c.docs,evts:c.evts,trains:c.trains,audits:c.audits};
+  document.querySelectorAll('.dash-up-card').forEach(card=>{
+    var k=card.getAttribute('data-dwk');if(k&&map[k]!==undefined){var v=card.querySelector('.dup-val');if(v)v.textContent=map[k];
+      // 0.32 (36) - starea cardului urmeaza cifra noii perioade (data-kst = starea cand e > 0)
+      // 0.34 (51) - randurile panoului: punctul de stare urmeaza cifra (nimic la 0)
+      if(card.dataset.kst&&card.classList.contains('dp-row')){var on=map[k]>0;card.classList.toggle('dp-'+card.dataset.kst,on);var dot=card.querySelector('.dp-dot');if(dot)dot.innerHTML=on?icoDot(card.dataset.kst==='al'?'alarm':'warn'):''}
+      else if(card.dataset.kst)card.className='kc'+kcState(card.dataset.kst,map[k])+' dash-up-card'}
+    var d=card.querySelector('.dup-d');if(d)d.textContent=p;
+  });
+}
+
+
+// ═══ v13.59 — GRUPURI COLAPSABILE IN SIDEBAR ═══
+// Starea traieste in localStorage, nu in CFG: e o preferinta de afisare a fiecarui calculator,
+// nu o setare a spitalului care sa se sincronizeze intre utilizatori.
+var _SB_GRP_KEY=LSP+'sb_groups';
+function _sbGroupState(){
+  try{var s=JSON.parse(localStorage.getItem(_SB_GRP_KEY)||'{}');return (s&&typeof s==='object')?s:{}}
+  catch(e){return {}}
+}
+function _sbSaveGroupState(s){try{localStorage.setItem(_SB_GRP_KEY,JSON.stringify(s))}catch(e){}}
+
+function _sbApplyGroup(key,open){
+  var hdr=document.querySelector('.ns.nsg[data-grp="'+key+'"]');
+  if(hdr){hdr.classList.toggle('open',!!open);hdr.setAttribute('aria-expanded',open?'true':'false')}
+  document.querySelectorAll('.ni[data-grp="'+key+'"]').forEach(function(n){
+    n.classList.toggle('ni-hidden',!open);
+  });
+}
+function toggleSbGroup(key){
+  var st=_sbGroupState();
+  var isOpen=(st[key]!==false);    // lipsa din obiect = deschis
+  st[key]=!isOpen;
+  _sbSaveGroupState(st);
+  _sbApplyGroup(key,st[key]);
+}
+// Daca userul navigheaza (din dashboard, dintr-o alerta, dintr-un buton) catre o pagina
+// dintr-un grup pliat, grupul se deschide singur — altfel elementul activ ar fi invizibil.
+function _sbRevealGroup(page){
+  var it=document.querySelector('.ni[data-p="'+page+'"][data-grp]');
+  if(!it)return;
+  var key=it.dataset.grp;
+  var st=_sbGroupState();
+  if(st[key]===false){st[key]=true;_sbSaveGroupState(st);_sbApplyGroup(key,true)}
+}
+function _sbGroupsInit(){
+  var st=_sbGroupState();
+  document.querySelectorAll('.ns.nsg').forEach(function(hdr){
+    var key=hdr.dataset.grp;
+    // Indicatorii se re-injecteaza daca lipsesc (idempotent), dar ascultatorii se leaga o
+    // SINGURA data — altfel o re-injectare ar dubla handlerul si un click ar plia si desfasura
+    // instantaneu la loc.
+    if(!hdr.querySelector('.ns-chev')){
+      var n=document.querySelectorAll('.ni[data-grp="'+key+'"]').length;
+      var chev=document.createElement('span');
+      // v13.62 - chevron SVG in locul triunghiului: se randeaza curat la 13px si
+      // e consecvent cu iconitele SVG ale intrarilor de meniu. Culoarea vine din CSS,
+      // nu mai e moştenita din antetul estompat, unde era practic invizibil.
+      chev.className='ns-chev';
+      chev.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>';
+      hdr.insertBefore(chev,hdr.firstChild);
+      var cnt=document.createElement('span');
+      cnt.className='ns-count';cnt.textContent=n;
+      hdr.appendChild(cnt);
+      hdr.setAttribute('role','button');
+      hdr.setAttribute('tabindex','0');
+      hdr.setAttribute('title',CFG.lang==='en'?'Click to collapse / expand this group':'Click pentru a plia / desfasura grupul');
+    }
+    if(!hdr.dataset.sbBound){
+      hdr.dataset.sbBound='1';
+      hdr.addEventListener('click',function(){toggleSbGroup(key)});
+      hdr.addEventListener('keydown',function(e){
+        if(e.key==='Enter'||e.key===' '){e.preventDefault();toggleSbGroup(key)}
+      });
+    }
+    _sbApplyGroup(key,st[key]!==false);
+  });
+  _sbRevealGroup(A.page);
+}
+
+// ═══════════════════════════════════════════════════════════════
+// v0.8 - TABELE: imbunatatiri aplicate dupa fiecare randare, fara sa atinga modulele
+// ═══════════════════════════════════════════════════════════════
+// Un singur loc pentru toate tabelele .dt (35 in aplicatie), ca sa nu se editeze fiecare modul:
+//  - coloana in care TOATE celulele sunt numere (cu %, ‰, kg, lei, EUR) sau „—” primeste clasa .num:
+//    aliniere la dreapta si cifre de aceeasi latime, deci coloanele se compara dintr-o privire;
+//    datele calendaristice (13.05.2026) NU sunt numere aici;
+//  - tabelele lungi (>= 40 de randuri) isi pastreaza antetul la derulare (.dt-stick / .dt-box);
+//  - un tabel care continua spre dreapta are marginea estompata (.x-more) pana e derulat la capat;
+//  - un antet taiat cu „…” primeste numele intreg la trecerea mouse-ului.
+// Nu schimba continutul si nici handler-ele: doar clase, atribute title si un ascultator de derulare.
+var _DTX_NUM=/^[-+−]?\d[\d.,\s]*(\s?(%|‰|kg|g|mg|ml|UI|lei|EUR|€))?$/,_DTX_DATE=/^\d{1,2}[./]\d{1,2}[./]\d{2,4}$/;
+// 0.33 - butoanele de pe rand cu un emoji ramas (plasa pentru codul vechi): emoji-ul se cauta dupa codul Unicode in EMOJI_ICO
+// (icons.js), deci aici nu sta niciun emoji; desenul e cel Lucide, ca peste tot.
+var _DTX_TITLE={'pencil':'btn_edit','trash-2':'btn_delete'};
+// Antet fix in tabelele lungi. Cand tabelul incape in latime, containerul lui cu derulare laterala devine vizibil
+// (.dtx-novf) si antetul se lipeste sub bara de sus a paginii; derularea ramane a paginii, fara o a doua bara.
+// Doar cand tabelul e mai lat decat pagina primeste o cutie proprie de derulare (.dt-box), cu antetul lipit in ea.
+function _dtxStick(t,nRows){
+  if(nRows<40)return;
+  var w=t.parentElement;if(!w)return;
+  var cs=getComputedStyle(w),scr=w.classList.contains('dtx-novf')||w.classList.contains('dt-box')||cs.overflowX==='auto'||cs.overflowX==='scroll';
+  if(scr){var fits=t.offsetWidth<=w.clientWidth+1;w.classList.toggle('dtx-novf',fits);w.classList.toggle('dt-box',!fits)}
+  var win=!scr||w.classList.contains('dtx-novf');
+  t.classList.toggle('dt-stick',win);
+  if(win){var pn=t.closest('.pn');if(pn)pn.classList.add('dtx-clip')}
+}
+function _dtxMore(box){var m=box.scrollLeft+box.clientWidth<box.scrollWidth-2;box.classList.toggle('x-more',m)}
+function _dtEnhance(root){
+  root=root||document;
+  var tb=document.querySelector('.tb');if(tb)document.documentElement.style.setProperty('--tbh',tb.offsetHeight+'px');
+  root.querySelectorAll('table.dt').forEach(function(t){
+    var body=t.tBodies[0];if(!body)return;
+    var rows=[].slice.call(body.rows),sig=rows.length+':'+(body.textContent||'').length;
+    _dtxStick(t,rows.length);   // la fiecare trecere: latimea ferestrei poate sa se fi schimbat
+    if(t.getAttribute('data-dtx')===sig)return;t.setAttribute('data-dtx',sig);
+    // 1. coloane numerice (pe coloane reale, cu colspan: randul TOTAL se aliniaza cu restul)
+    var vc=function(r){var a=[],c=0;[].forEach.call(r.cells,function(td){a[c]=td.colSpan===1?td:null;c+=td.colSpan||1});a.length=c;return a};
+    var grid=rows.map(vc),n=0;grid.forEach(function(g){if(g.length>n)n=g.length});
+    var hr=t.tHead&&t.tHead.rows.length===1?vc(t.tHead.rows[0]):null;
+    for(var i=0;i<n;i++){
+      var num=0,bad=0;
+      grid.forEach(function(g){var c=g[i];if(!c||bad)return;if(c.classList.contains('act')||c.querySelector('button,input,select,textarea')){bad=1;return}
+        var s=(c.textContent||'').trim();if(!s||s==='—'||s==='-')return;
+        if(_DTX_DATE.test(s)||!_DTX_NUM.test(s))bad=1;else num++});
+      if(bad||num<1)continue;
+      grid.forEach(function(g){if(g[i])g[i].classList.add('num')});
+      if(hr&&hr.length===n&&hr[i])hr[i].classList.add('num');
+    }
+    // 3. antete taiate
+    if(t.tHead)[].forEach.call(t.tHead.querySelectorAll('th'),function(th){if(!th.title&&th.scrollWidth>th.clientWidth+1)th.title=(th.textContent||'').trim()});
+  });
+  // 5. butoanele de pe rand: iconite desenate unitar in locul emoji-urilor (pe Windows emoji-urile ies colorate si
+  //    diferite), cu numele din title si pentru cititoarele de ecran; stergerea e separata si devine rosie la hover
+  root.querySelectorAll('table td.act button:not([data-ico])').forEach(function(b){
+    var k=(b.textContent||'').replace(/\uFE0F/g,'').trim(),cp=k&&k.length<=2?k.codePointAt(0):0,sv=!k&&b.querySelector('svg.ico'),ic=sv?sv.getAttribute('data-i'):cp&&EMOJI_ICO[cp];
+    b.setAttribute('data-ico',ic||'-');if(!ic)return;
+    if(!b.title&&_DTX_TITLE[ic])b.title=T(_DTX_TITLE[ic]);
+    if(b.title&&!b.getAttribute('aria-label'))b.setAttribute('aria-label',b.title);
+    if(!sv)b.innerHTML=ico(ic,'solo');
+    if(ic==='trash-2')b.classList.add('act-del');
+  });
+  // 4. marginea din dreapta, pentru orice container derulabil cu tabel
+  root.querySelectorAll('table').forEach(function(t){
+    var box=t.parentElement;if(!box)return;
+    var cs=getComputedStyle(box);if(cs.overflowX!=='auto'&&cs.overflowX!=='scroll')return;
+    if(!box._dtxOn){box._dtxOn=1;box.addEventListener('scroll',function(){_dtxMore(box)},{passive:true})}
+    _dtxMore(box);
+  });
+}
+// v0.10 - grila de carduri KPI echilibrata: cu auto-fit, 6 carduri pe o latime de 5 lasau unul singur pe randul al
+// doilea; acum randurile au acelasi numar de carduri (3+3, 4+4). Doar cand cardurile nu incap pe un rand.
+function _kgBalance(root){
+  (root||document).querySelectorAll('.kg').forEach(function(g){
+    g.style.gridTemplateColumns='';
+    var n=[].filter.call(g.children,function(c){return c.offsetParent!==null}).length;if(n<2)return;
+    var tr=getComputedStyle(g).gridTemplateColumns.split(' ').filter(function(x){return parseFloat(x)>0}).length;
+    if(!tr||n<=tr)return;
+    var rows=Math.ceil(n/tr),cols=Math.ceil(n/rows);
+    if(cols<tr)g.style.gridTemplateColumns='repeat('+cols+',minmax(0,1fr))';
+  });
+}
+var _dtxPending=0;
+function _dtxSchedule(){if(_dtxPending)return;_dtxPending=1;requestAnimationFrame(function(){_dtxPending=0;try{_dtEnhance(document.getElementById('app-mn'));var m=document.getElementById('mdc');if(m)_dtEnhance(m);_kgBalance(document.getElementById('app-mn'));if(typeof _a11yPass==='function'){_a11yPass(document.getElementById('app-mn'));if(m)_a11yPass(m)}}catch(e){console.warn('dtx',e)}})}
+(function(){
+  function start(){
+    if(!window.MutationObserver)return;
+    var o=new MutationObserver(_dtxSchedule);
+    ['app-mn','mdc'].forEach(function(id){var el=document.getElementById(id);if(el)o.observe(el,{childList:true,subtree:true})});
+    window.addEventListener('resize',_dtxSchedule);
+  }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
+})();
+
+// v0.9 - TASTATURA SI CITITOARE DE ECRAN
+// Meniul din stanga si pastilele din bara de sus sunt <a>/<span> fara href, deci Tab sarea peste ele: primesc
+// tabindex si rol, iar Enter/Spatiu le apasa. Butoanele doar cu iconita primesc numele din title si pentru
+// cititoarele de ecran (aria-label). Ruleaza la pornire, dupa schimbarea limbii si dupa fiecare randare.
+function _a11yPass(root){
+  root=root||document;
+  root.querySelectorAll('.sb [onclick]:not(button):not(a[href]):not(input):not(select):not([tabindex]),.tb [onclick]:not(button):not(a[href]):not(input):not(select):not([tabindex])').forEach(function(el){
+    el.setAttribute('tabindex','0');if(!el.getAttribute('role'))el.setAttribute('role',el.tagName==='A'?'link':'button');
+  });
+  root.querySelectorAll('button[title]').forEach(function(b){
+    var t=(b.textContent||'').replace(/[\s️]/g,'');
+    if(!/[A-Za-z0-9Ā-ɏ]{3}/.test(t))b.setAttribute('aria-label',b.title);
+  });
+}
+document.addEventListener('keydown',function(e){
+  if(e.key!=='Enter'&&e.key!==' ')return;
+  var el=e.target;if(!el||!el.getAttribute)return;
+  var r=el.getAttribute('role');
+  if((r==='link'||r==='button')&&el.tagName!=='BUTTON'&&!(el.tagName==='A'&&el.hasAttribute('href'))){e.preventDefault();el.click()}
+});
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){_a11yPass(document)});else _a11yPass(document);

@@ -1,0 +1,764 @@
+{
+ "date": "2026-04-16T12:00:00Z",
+ "packages": [
+  {
+   "id": "@nodable/entities@1.1.0",
+   "name": "@nodable/entities",
+   "version": "1.1.0",
+   "licence": "MIT",
+   "files": [
+    {
+     "file": "licenses/mdb-reader-bundle/@nodable+entities@1.1.0-README-License.txt",
+     "inPkg": "README.md (sectiunea License)",
+     "sha": "daf005969aac8cb4283b3777361f0244f4cce898b9a983a60b7f0d9e96f559bf"
+    }
+   ]
+  },
+  {
+   "id": "available-typed-arrays@1.0.7",
+   "name": "available-typed-arrays",
+   "version": "1.0.7",
+   "licence": "MIT",
+   "files": [
+    {
+     "file": "licenses/mdb-reader-bundle/available-typed-arrays@1.0.7-LICENSE.txt",
+     "inPkg": "LICENSE",
+     "sha": "6d0917530cf3b3dca12c1ab7798e4d38ad0a6798ecc1bd27849a3048ba91d265"
+    }
+   ]
+  },
+  {
+   "id": "base64-js@1.5.1",
+   "name": "base64-js",
+   "version": "1.5.1",
+   "licence": "MIT",
+   "files": [
+    {
+     "file": "licenses/mdb-reader-bundle/base64-js@1.5.1-LICENSE.txt",
+     "inPkg": "LICENSE",
+     "sha": "5b37224c080cdcc97c871ada971c224e9926370fe74f11b539aa1cf9f3b1aca1"
+    }
+   ]
+  },
+  {
+   "id": "browserify-aes@1.2.0",
+   "name": "browserify-aes",
+   "version": "1.2.0",
+   "licence": "MIT",
+   "files": [
+    {
+     "file": "licenses/mdb-reader-bundle/browserify-aes@1.2.0-LICENSE.txt",
+     "inPkg": "LICENSE",
+     "sha": "82ba430b068b75a41438568e1e4ed1f96e02699c9b51735154af03e9b59d6b0d"
+    }
+   ]
+  },
+  {
+   "id": "buffer-xor@1.0.3",
+   "name": "buffer-xor",
+   "version": "1.0.3",
+   "licence": "MIT",
+   "files": [
+    {
+     "file": "licenses/mdb-reader-bundle/buffer-xor@1.0.3-LICENSE.txt",
+     "inPkg": "LICENSE",
+     "sha": "51ad9defd71911dbe413daf277bcb2e1077743f5ee5ae48d0a3b90a5b7486f55"
+    }
+   ]
+  },
+  {
+   "id": "buffer@6.0.3",
+   "name": "buffer",
+   "version": "6.0.3",
+   "licence": "MIT",
+   "files": [
+    {
+     "file": "licenses/mdb-reader-bundle/buffer@6.0.3-LICENSE.txt",
+     "inPkg": "LICENSE",
+     "sha": "06bafa45fdad2579ba0e43b0c9b2c6290287c99c4203c300254a462b38a307f6"
+    }
+   ]
+  },
+  {
+   "id": "call-bind-apply-helpers@1.0.2",
+   "name": "call-bind-apply-helpers",
+   "version": "1.0.2",
+   "licence": "MIT",
+   "files": [
+    {
+     "file": "licenses/mdb-reader-bundle/call-bind-apply-helpers@1.0.2-LICENSE.txt",
+     "inPkg": "LICENSE",
+     "sha": "5e325595b4ea8cfec3802f545b1def5d7b73e4a5b8e9ba63e32a320f67732292"
+    }
+   ]
+  },
+  {
+   "id": "call-bind@1.0.9",
+   "name": "call-bind",
+   "version": "1.0.9",
+   "licence": "MIT",
+   "files": [
+    {
+     "file": "licenses/mdb-reader-bundle/call-bind@1.0.9-LICENSE.txt",
+     "inPkg": "LICENSE",
+     "sha": "39c5ec504cf6bd5cd782a7c695828e09189df79f5d94840e4f08feb97b9fd416"
+    }
+   ]
+  },
+  {
+   "id": "call-bound@1.0.4",
+   "name": "call-bound",
+   "version": "1.0.4",
+   "licence": "MIT",
+   "files": [
+    {
+     "file": "licenses/mdb-reader-bundle/call-bound@1.0.4-LICENSE.txt",
+     "inPkg": "LICENSE",
+     "sha": "5e325595b4ea8cfec3802f545b1def5d7b73e4a5b8e9ba63e32a320f67732292"
+    }
+   ]
+  },
+  {
+   "id": "cipher-base@1.0.7",
+   "name": "cipher-base",
+   "version": "1.0.7",
+   "licence": "MIT",
+   "files": [
+    {
+     "file": "licenses/mdb-reader-bundle/cipher-base@1.0.7-LICENSE.txt",
+     "inPkg": "LICENSE",
+     "sha": "cf93ad78cfd5f3523248675aeb2a46e003367596883d4fa26a0c38d553ab0f61"
+    }
+   ]
+  },
+  {
+   "id": "core-util-is@1.0.3",
+   "name": "core-util-is",
+   "version": "1.0.3",
+   "licence": "MIT",
+   "files": [
+    {
+     "file": "licenses/mdb-reader-bundle/core-util-is@1.0.3-LICENSE.txt",
+     "inPkg": "LICENSE",
+     "sha": "33b734d60042d0fe0c92dd1fc1e874193a1c899ec3e276a2eb935d2d0bf5b710"
+    }
+   ]
+  },
+  {
+   "id": "create-hash@1.2.0",
+   "name": "create-hash",
+   "version": "1.2.0",
+   "licence": "MIT",
+   "files": [
+    {
+     "file": "licenses/mdb-reader-bundle/create-hash@1.2.0-LICENSE.txt",
+     "inPkg": "LICENSE",
+     "sha": "cf93ad78cfd5f3523248675aeb2a46e003367596883d4fa26a0c38d553ab0f61"
+    }
+   ]
+  },
+  {
+   "id": "define-data-property@1.1.4",
+   "name": "define-data-property",
+   "version": "1.1.4",
+   "licence": "MIT",
+   "files": [
+    {
+     "file": "licenses/mdb-reader-bundle/define-data-property@1.1.4-LICENSE.txt",
+     "inPkg": "LICENSE",
+     "sha": "b41d08bc3624d8c436fc80237d73ebb361985a67f4504bbcd703e5ca2b27254c"
+    }
+   ]
+  },
+  {
+   "id": "dunder-proto@1.0.1",
+   "name": "dunder-proto",
+   "version": "1.0.1",
+   "licence": "MIT",
+   "files": [
+    {
+     "file": "licenses/mdb-reader-bundle/dunder-proto@1.0.1-LICENSE.txt",
+     "inPkg": "LICENSE",
+     "sha": "2b770a704c15de238c3f622b01b0044ddd60b49ee30608ea6991ebf19db7a7a1"
+    }
+   ]
+  },
+  {
+   "id": "es-define-property@1.0.1",
+   "name": "es-define-property",
+   "version": "1.0.1",
+   "licence": "MIT",
+   "files": [
+    {
+     "file": "licenses/mdb-reader-bundle/es-define-property@1.0.1-LICENSE.txt",
+     "inPkg": "LICENSE",
+     "sha": "5e325595b4ea8cfec3802f545b1def5d7b73e4a5b8e9ba63e32a320f67732292"
+    }
+   ]
+  },
+  {
+   "id": "es-errors@1.3.0",
+   "name": "es-errors",
+   "version": "1.3.0",
+   "licence": "MIT",
+   "files": [
+    {
+     "file": "licenses/mdb-reader-bundle/es-errors@1.3.0-LICENSE.txt",
+     "inPkg": "LICENSE",
+     "sha": "5e325595b4ea8cfec3802f545b1def5d7b73e4a5b8e9ba63e32a320f67732292"
+    }
+   ]
+  },
+  {
+   "id": "es-object-atoms@1.1.1",
+   "name": "es-object-atoms",
+   "version": "1.1.1",
+   "licence": "MIT",
+   "files": [
+    {
+     "file": "licenses/mdb-reader-bundle/es-object-atoms@1.1.1-LICENSE.txt",
+     "inPkg": "LICENSE",
+     "sha": "5e325595b4ea8cfec3802f545b1def5d7b73e4a5b8e9ba63e32a320f67732292"
+    }
+   ]
+  },
+  {
+   "id": "events@3.3.0",
+   "name": "events",
+   "version": "3.3.0",
+   "licence": "MIT",
+   "files": [
+    {
+     "file": "licenses/mdb-reader-bundle/events@3.3.0-LICENSE.txt",
+     "inPkg": "LICENSE",
+     "sha": "631987b7616a325a5b97566c232418481ddf7dbb5ecadefb991e791876cc2599"
+    }
+   ]
+  },
+  {
+   "id": "evp_bytestokey@1.0.3",
+   "name": "evp_bytestokey",
+   "version": "1.0.3",
+   "licence": "MIT",
+   "files": [
+    {
+     "file": "licenses/mdb-reader-bundle/evp_bytestokey@1.0.3-LICENSE.txt",
+     "inPkg": "LICENSE",
+     "sha": "cf93ad78cfd5f3523248675aeb2a46e003367596883d4fa26a0c38d553ab0f61"
+    }
+   ]
+  },
+  {
+   "id": "fast-xml-parser@5.6.0",
+   "name": "fast-xml-parser",
+   "version": "5.6.0",
+   "licence": "MIT",
+   "files": [
+    {
+     "file": "licenses/mdb-reader-bundle/fast-xml-parser@5.6.0-LICENSE.txt",
+     "inPkg": "LICENSE",
+     "sha": "7883225d5e84a6bbb9b170c3d891b4bf6d6259cee869c86bd86381a927071745"
+    }
+   ]
+  },
+  {
+   "id": "for-each@0.3.5",
+   "name": "for-each",
+   "version": "0.3.5",
+   "licence": "MIT",
+   "files": [
+    {
+     "file": "licenses/mdb-reader-bundle/for-each@0.3.5-LICENSE.txt",
+     "inPkg": "LICENSE",
+     "sha": "d07913d776eef217a95d7ee3ee83577fc3c365b9c870f5a3411f785b81090614"
+    }
+   ]
+  },
+  {
+   "id": "function-bind@1.1.2",
+   "name": "function-bind",
+   "version": "1.1.2",
+   "licence": "MIT",
+   "files": [
+    {
+     "file": "licenses/mdb-reader-bundle/function-bind@1.1.2-LICENSE.txt",
+     "inPkg": "LICENSE",
+     "sha": "773e131a7684726005a7e4688a80b4620033bc08499bc1404dd1a1eb3bca725e"
+    }
+   ]
+  },
+  {
+   "id": "get-intrinsic@1.3.0",
+   "name": "get-intrinsic",
+   "version": "1.3.0",
+   "licence": "MIT",
+   "files": [
+    {
+     "file": "licenses/mdb-reader-bundle/get-intrinsic@1.3.0-LICENSE.txt",
+     "inPkg": "LICENSE",
+     "sha": "39c5ec504cf6bd5cd782a7c695828e09189df79f5d94840e4f08feb97b9fd416"
+    }
+   ]
+  },
+  {
+   "id": "get-proto@1.0.1",
+   "name": "get-proto",
+   "version": "1.0.1",
+   "licence": "MIT",
+   "files": [
+    {
+     "file": "licenses/mdb-reader-bundle/get-proto@1.0.1-LICENSE.txt",
+     "inPkg": "LICENSE",
+     "sha": "be46ce1e3b0479af9ce82d22b465a6d7d2ff084fca0aaf3d54172da2b5eb5781"
+    }
+   ]
+  },
+  {
+   "id": "gopd@1.2.0",
+   "name": "gopd",
+   "version": "1.2.0",
+   "licence": "MIT",
+   "files": [
+    {
+     "file": "licenses/mdb-reader-bundle/gopd@1.2.0-LICENSE.txt",
+     "inPkg": "LICENSE",
+     "sha": "d90bf0a089da4cf43d644ed240a0b3825dcdb705e64e38371d56995a4cc9e4c5"
+    }
+   ]
+  },
+  {
+   "id": "has-property-descriptors@1.0.2",
+   "name": "has-property-descriptors",
+   "version": "1.0.2",
+   "licence": "MIT",
+   "files": [
+    {
+     "file": "licenses/mdb-reader-bundle/has-property-descriptors@1.0.2-LICENSE.txt",
+     "inPkg": "LICENSE",
+     "sha": "0f0ca96f50793990031ebc488a38f7292ff70bce8ab6a8e5eeda674abc32ccdf"
+    }
+   ]
+  },
+  {
+   "id": "has-symbols@1.1.0",
+   "name": "has-symbols",
+   "version": "1.1.0",
+   "licence": "MIT",
+   "files": [
+    {
+     "file": "licenses/mdb-reader-bundle/has-symbols@1.1.0-LICENSE.txt",
+     "inPkg": "LICENSE",
+     "sha": "206c1adcf206dc0031b11232f5b054ec5f1662407ab1ca415247921cab2068ab"
+    }
+   ]
+  },
+  {
+   "id": "has-tostringtag@1.0.2",
+   "name": "has-tostringtag",
+   "version": "1.0.2",
+   "licence": "MIT",
+   "files": [
+    {
+     "file": "licenses/mdb-reader-bundle/has-tostringtag@1.0.2-LICENSE.txt",
+     "inPkg": "LICENSE",
+     "sha": "e2560e002e13281578c75c850061d9255c33d16d732939e8c2db64c2506642fa"
+    }
+   ]
+  },
+  {
+   "id": "hash-base@3.1.2",
+   "name": "hash-base",
+   "version": "3.1.2",
+   "licence": "MIT",
+   "files": [
+    {
+     "file": "licenses/mdb-reader-bundle/hash-base@3.1.2-LICENSE.txt",
+     "inPkg": "LICENSE",
+     "sha": "898f204abbbbde58c6230a31842c59aeb8040fbcffa924db28e6d0b1d7631a3a"
+    }
+   ]
+  },
+  {
+   "id": "hasown@2.0.2",
+   "name": "hasown",
+   "version": "2.0.2",
+   "licence": "MIT",
+   "files": [
+    {
+     "file": "licenses/mdb-reader-bundle/hasown@2.0.2-LICENSE.txt",
+     "inPkg": "LICENSE",
+     "sha": "bf9b0d665be2a689851eea667ca9f42066ea1d903b38349c51e6a44b2577680a"
+    }
+   ]
+  },
+  {
+   "id": "ieee754@1.2.1",
+   "name": "ieee754",
+   "version": "1.2.1",
+   "licence": "BSD-3-Clause",
+   "files": [
+    {
+     "file": "licenses/mdb-reader-bundle/ieee754@1.2.1-LICENSE.txt",
+     "inPkg": "LICENSE",
+     "sha": "18d45466ba3253deae04667e267a91ea8de8548f18c1125264d1c9db28194cc1"
+    }
+   ]
+  },
+  {
+   "id": "inherits@2.0.4",
+   "name": "inherits",
+   "version": "2.0.4",
+   "licence": "ISC",
+   "files": [
+    {
+     "file": "licenses/mdb-reader-bundle/inherits@2.0.4-LICENSE.txt",
+     "inPkg": "LICENSE",
+     "sha": "5ffe28e7ade7d8f10d85d5337a73fd793dac5c462fb9a28fbf8c5046c7fbca3b"
+    }
+   ]
+  },
+  {
+   "id": "is-callable@1.2.7",
+   "name": "is-callable",
+   "version": "1.2.7",
+   "licence": "MIT",
+   "files": [
+    {
+     "file": "licenses/mdb-reader-bundle/is-callable@1.2.7-LICENSE.txt",
+     "inPkg": "LICENSE",
+     "sha": "c61652db3d2808f667b48af0a358f0d85fd07ad4a0d0b1a50882dec3b764c522"
+    }
+   ]
+  },
+  {
+   "id": "is-typed-array@1.1.15",
+   "name": "is-typed-array",
+   "version": "1.1.15",
+   "licence": "MIT",
+   "files": [
+    {
+     "file": "licenses/mdb-reader-bundle/is-typed-array@1.1.15-LICENSE.txt",
+     "inPkg": "LICENSE",
+     "sha": "c61652db3d2808f667b48af0a358f0d85fd07ad4a0d0b1a50882dec3b764c522"
+    }
+   ]
+  },
+  {
+   "id": "isarray@1.0.0",
+   "name": "isarray",
+   "version": "1.0.0",
+   "licence": "MIT",
+   "files": [
+    {
+     "file": "licenses/mdb-reader-bundle/isarray@1.0.0-README-License.txt",
+     "inPkg": "README.md (sectiunea License)",
+     "sha": "66aa9feab8bb39aceebd69f2a357015d57ceab486d3c7a19ff8d3d4110a6d101"
+    }
+   ]
+  },
+  {
+   "id": "isarray@2.0.5",
+   "name": "isarray",
+   "version": "2.0.5",
+   "licence": "MIT",
+   "files": [
+    {
+     "file": "licenses/mdb-reader-bundle/isarray@2.0.5-LICENSE.txt",
+     "inPkg": "LICENSE",
+     "sha": "68f12f6e2c33688699249c01d8f9623c534da20aa71989c57b061b7bc1676d14"
+    }
+   ]
+  },
+  {
+   "id": "math-intrinsics@1.1.0",
+   "name": "math-intrinsics",
+   "version": "1.1.0",
+   "licence": "MIT",
+   "files": [
+    {
+     "file": "licenses/mdb-reader-bundle/math-intrinsics@1.1.0-LICENSE.txt",
+     "inPkg": "LICENSE",
+     "sha": "2b770a704c15de238c3f622b01b0044ddd60b49ee30608ea6991ebf19db7a7a1"
+    }
+   ]
+  },
+  {
+   "id": "md5.js@1.3.5",
+   "name": "md5.js",
+   "version": "1.3.5",
+   "licence": "MIT",
+   "files": [
+    {
+     "file": "licenses/mdb-reader-bundle/md5.js@1.3.5-LICENSE.txt",
+     "inPkg": "LICENSE",
+     "sha": "898f204abbbbde58c6230a31842c59aeb8040fbcffa924db28e6d0b1d7631a3a"
+    }
+   ]
+  },
+  {
+   "id": "mdb-reader@3.2.0",
+   "name": "mdb-reader",
+   "version": "3.2.0",
+   "licence": "MIT",
+   "files": [
+    {
+     "file": "licenses/mdb-reader-bundle/mdb-reader@3.2.0-LICENSE.txt",
+     "inPkg": "LICENSE",
+     "sha": "11e21621804d6e6dfc5255071ffe422110e7fc2bfe80ec774060ac2463cf1bd2"
+    }
+   ]
+  },
+  {
+   "id": "pako@2.1.0",
+   "name": "pako",
+   "version": "2.1.0",
+   "licence": "(MIT AND Zlib)",
+   "files": [
+    {
+     "file": "licenses/mdb-reader-bundle/pako@2.1.0-LICENSE.txt",
+     "inPkg": "LICENSE",
+     "sha": "a04665b3b2de56c66730c1f720f528175739e4104f79073614aa611da1e85539"
+    },
+    {
+     "file": "licenses/mdb-reader-bundle/pako@2.1.0-NOTICE-zlib.txt",
+     "inPkg": "lib/zlib/deflate.js (antetul zlib, liniile 3-21)",
+     "sha": "bacde3235362088d7c7b928059dd24b362e9fc242603961512ba1dee47261e31"
+    }
+   ]
+  },
+  {
+   "id": "path-expression-matcher@1.5.0",
+   "name": "path-expression-matcher",
+   "version": "1.5.0",
+   "licence": "MIT",
+   "files": [
+    {
+     "file": "licenses/mdb-reader-bundle/path-expression-matcher@1.5.0-LICENSE.txt",
+     "inPkg": "LICENSE",
+     "sha": "75486ea0af9309140ca6e2c401d7e67bea8f4892344e5707f6394dc5e83dfc44"
+    }
+   ]
+  },
+  {
+   "id": "possible-typed-array-names@1.1.0",
+   "name": "possible-typed-array-names",
+   "version": "1.1.0",
+   "licence": "MIT",
+   "files": [
+    {
+     "file": "licenses/mdb-reader-bundle/possible-typed-array-names@1.1.0-LICENSE.txt",
+     "inPkg": "LICENSE",
+     "sha": "5e325595b4ea8cfec3802f545b1def5d7b73e4a5b8e9ba63e32a320f67732292"
+    }
+   ]
+  },
+  {
+   "id": "process-nextick-args@2.0.1",
+   "name": "process-nextick-args",
+   "version": "2.0.1",
+   "licence": "MIT",
+   "files": [
+    {
+     "file": "licenses/mdb-reader-bundle/process-nextick-args@2.0.1-LICENSE.txt",
+     "inPkg": "license.md",
+     "sha": "ecdccbcf39024f624ded480c01c0b25458e1eca8f26ecf040933865ce56d9a4f"
+    }
+   ]
+  },
+  {
+   "id": "process@0.11.10",
+   "name": "process",
+   "version": "0.11.10",
+   "licence": "MIT",
+   "files": [
+    {
+     "file": "licenses/mdb-reader-bundle/process@0.11.10-LICENSE.txt",
+     "inPkg": "LICENSE",
+     "sha": "59a400d04c5078579acc27ddd6452c1bdf763f9506e01364700935fbb1a7c91b"
+    }
+   ]
+  },
+  {
+   "id": "readable-stream@2.3.8",
+   "name": "readable-stream",
+   "version": "2.3.8",
+   "licence": "MIT",
+   "files": [
+    {
+     "file": "licenses/mdb-reader-bundle/readable-stream@2.3.8-LICENSE.txt",
+     "inPkg": "LICENSE",
+     "sha": "ec62dc96da0099b87f4511736c87309335527fb7031639493e06c95728dc8c54"
+    }
+   ]
+  },
+  {
+   "id": "readable-stream@3.6.2",
+   "name": "readable-stream",
+   "version": "3.6.2",
+   "licence": "MIT",
+   "files": [
+    {
+     "file": "licenses/mdb-reader-bundle/readable-stream@3.6.2-LICENSE.txt",
+     "inPkg": "LICENSE",
+     "sha": "ec62dc96da0099b87f4511736c87309335527fb7031639493e06c95728dc8c54"
+    }
+   ]
+  },
+  {
+   "id": "ripemd160@2.0.3",
+   "name": "ripemd160",
+   "version": "2.0.3",
+   "licence": "MIT",
+   "files": [
+    {
+     "file": "licenses/mdb-reader-bundle/ripemd160@2.0.3-LICENSE.txt",
+     "inPkg": "LICENSE",
+     "sha": "4847d2fd9ed54cc006dd79f5a14fa5dd35eb8274dca511418166e195e277c05b"
+    }
+   ]
+  },
+  {
+   "id": "safe-buffer@5.1.2",
+   "name": "safe-buffer",
+   "version": "5.1.2",
+   "licence": "MIT",
+   "files": [
+    {
+     "file": "licenses/mdb-reader-bundle/safe-buffer@5.1.2-LICENSE.txt",
+     "inPkg": "LICENSE",
+     "sha": "c7cc929b57080f4b9d0c6cf57669f0463fc5b39906344dfc8d3bc43426b30eac"
+    }
+   ]
+  },
+  {
+   "id": "safe-buffer@5.2.1",
+   "name": "safe-buffer",
+   "version": "5.2.1",
+   "licence": "MIT",
+   "files": [
+    {
+     "file": "licenses/mdb-reader-bundle/safe-buffer@5.2.1-LICENSE.txt",
+     "inPkg": "LICENSE",
+     "sha": "c7cc929b57080f4b9d0c6cf57669f0463fc5b39906344dfc8d3bc43426b30eac"
+    }
+   ]
+  },
+  {
+   "id": "set-function-length@1.2.2",
+   "name": "set-function-length",
+   "version": "1.2.2",
+   "licence": "MIT",
+   "files": [
+    {
+     "file": "licenses/mdb-reader-bundle/set-function-length@1.2.2-LICENSE.txt",
+     "inPkg": "LICENSE",
+     "sha": "bf9b0d665be2a689851eea667ca9f42066ea1d903b38349c51e6a44b2577680a"
+    }
+   ]
+  },
+  {
+   "id": "sha.js@2.4.12",
+   "name": "sha.js",
+   "version": "2.4.12",
+   "licence": "(MIT AND BSD-3-Clause)",
+   "files": [
+    {
+     "file": "licenses/mdb-reader-bundle/sha.js@2.4.12-LICENSE.txt",
+     "inPkg": "LICENSE",
+     "sha": "58dcf38be1438f739412b87eb70d64bf00e9976d529bb119f700d8b3167924f0"
+    }
+   ]
+  },
+  {
+   "id": "stream-browserify@3.0.0",
+   "name": "stream-browserify",
+   "version": "3.0.0",
+   "licence": "MIT",
+   "files": [
+    {
+     "file": "licenses/mdb-reader-bundle/stream-browserify@3.0.0-LICENSE.txt",
+     "inPkg": "LICENSE",
+     "sha": "96e5193183476a03da6667d217ce14110191d26ee105338086e94339edf40d5a"
+    }
+   ]
+  },
+  {
+   "id": "string_decoder@1.1.1",
+   "name": "string_decoder",
+   "version": "1.1.1",
+   "licence": "MIT",
+   "files": [
+    {
+     "file": "licenses/mdb-reader-bundle/string_decoder@1.1.1-LICENSE.txt",
+     "inPkg": "LICENSE",
+     "sha": "11f2aafb37d06b3ee5bdaf06e9811141d0da05263c316f3d627f45c20d43261b"
+    }
+   ]
+  },
+  {
+   "id": "strnum@2.2.3",
+   "name": "strnum",
+   "version": "2.2.3",
+   "licence": "MIT",
+   "files": [
+    {
+     "file": "licenses/mdb-reader-bundle/strnum@2.2.3-LICENSE.txt",
+     "inPkg": "LICENSE",
+     "sha": "2aa16be0f4fad003a352a955a43314e9d1d8deef7034060a82ac9c49f32b81e2"
+    }
+   ]
+  },
+  {
+   "id": "to-buffer@1.2.2",
+   "name": "to-buffer",
+   "version": "1.2.2",
+   "licence": "MIT",
+   "files": [
+    {
+     "file": "licenses/mdb-reader-bundle/to-buffer@1.2.2-LICENSE.txt",
+     "inPkg": "LICENSE",
+     "sha": "6a134e51aa31496c15a741592fc5d782b2dbf8d8b6b8524e15c8520ae0cd6374"
+    }
+   ]
+  },
+  {
+   "id": "typed-array-buffer@1.0.3",
+   "name": "typed-array-buffer",
+   "version": "1.0.3",
+   "licence": "MIT",
+   "files": [
+    {
+     "file": "licenses/mdb-reader-bundle/typed-array-buffer@1.0.3-LICENSE.txt",
+     "inPkg": "LICENSE",
+     "sha": "b41d08bc3624d8c436fc80237d73ebb361985a67f4504bbcd703e5ca2b27254c"
+    }
+   ]
+  },
+  {
+   "id": "util-deprecate@1.0.2",
+   "name": "util-deprecate",
+   "version": "1.0.2",
+   "licence": "MIT",
+   "files": [
+    {
+     "file": "licenses/mdb-reader-bundle/util-deprecate@1.0.2-LICENSE.txt",
+     "inPkg": "LICENSE",
+     "sha": "0154425673db15cdfa80ecba2c9b1f1a867f7197a006764712849bfc3a93cbb7"
+    }
+   ]
+  },
+  {
+   "id": "which-typed-array@1.1.20",
+   "name": "which-typed-array",
+   "version": "1.1.20",
+   "licence": "MIT",
+   "files": [
+    {
+     "file": "licenses/mdb-reader-bundle/which-typed-array@1.1.20-LICENSE.txt",
+     "inPkg": "LICENSE",
+     "sha": "c61652db3d2808f667b48af0a358f0d85fd07ad4a0d0b1a50882dec3b764c522"
+    }
+   ]
+  }
+ ]
+}

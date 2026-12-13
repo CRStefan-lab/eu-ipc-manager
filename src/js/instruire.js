@@ -1,0 +1,342 @@
+// SPDX-License-Identifier: EUPL-1.2
+// SPDX-FileCopyrightText: 2025-2026 Dr. Chitu Robert Stefan
+// ═════════════════════════════════════════════════════════════
+// CPIAAM — Instruire Personal
+// ═════════════════════════════════════════════════════════════
+
+// ═══════════════════════════════════════════════════════════════
+var _instrFilters={sec:'',dateFrom:'',dateTo:'',search:''};
+// 0.36 - filtrele de data asteapta anul intreg (ca la Autocontrol, ATP, UV); la iesirea din camp, anul scurt se corecteaza
+// 1.0 G5-h (K6, Fable 0.36): dupa ultima cifra a anului, render() reconstruia filtrele si focusul se pierdea (si la Tab spre celalalt camp de data).
+// Acum redesenarea pune focusul inapoi pe campul de data care il avea (gasit dupa campul filtrului din onchange; campurile nu au id, iar
+// eticheta lor e sir romanesc neatins).
+async function _instrRenderKeepDate(){
+  var a=document.activeElement,f=null;
+  if(a&&a.tagName==='INPUT'&&a.type==='date'){var m=/_instrDateInput\(this,'(dateFrom|dateTo)'\)/.exec(a.getAttribute('onchange')||'');if(m)f=m[1]}
+  await render();
+  if(f){var n=document.querySelector('input[type=date][onchange*="\''+f+'\'"]');if(n)n.focus()}
+}
+function _instrDateInput(input,field){
+  var v=input.value||'';if(_dateIncomplete(v))return;
+  if(_instrFilters[field]===v)return;
+  _instrFilters[field]=v;_instrRenderKeepDate();
+}
+function _instrDateBlur(input,field){
+  // un camp scos din pagina (redesenare, schimbarea paginii) primeste si el blur in Chrome: nu scrie filtrul vechi peste cel nou
+  if(!input.isConnected)return;
+  _autoFixYear(input);
+  var v=input.value||'';if(_instrFilters[field]===v)return;
+  // la blur focusul e deja pe elementul urmator; _instrRenderKeepDate il pune inapoi daca e celalalt camp de data
+  _instrFilters[field]=v;setTimeout(function(){if(input.isConnected)_instrRenderKeepDate()},0);
+}
+var _instrParticipants=[];
+
+function _trainerName(t){return typeof t==='string'?t:(t&&t.name)||''}
+function _getTrainers(r){
+  // Returns display string for trainers — supports new array format + old string fallback
+  // v0.12 - si o lista de texte (fisiere importate / scrise de alte unelte), nu doar {name,title}
+  if(Array.isArray(r.trainers)&&r.trainers.length)return r.trainers.map(_trainerName).filter(Boolean).join(', ')||r.trainer||'—';
+  return r.trainer||'—';
+}
+
+// v0.5 - acoperirea instruirii (decizia userului, 30.09.2026): persoane DISTINCTE care au SEMNAT PV-ul in an,
+// impartite la personalul care trebuie instruit in acel an. Numarul il introduce CPIAAM pe pagina Instruire
+// (fara personalul fara atributii de ingrijire, ex. TESA) si sta in inregistrarea anuala de activitate a
+// spitalului (hospital_activity, campul staff_to_train), ca om-zilele: e un total primit de la alt serviciu,
+// diferit de la an la an. Inainte, dashboard-ul si obiectivul 17 imparteau la CFG.personnel (echipa CPIAAM,
+// cativa oameni): 1960 % pe dashboard, mereu 100 % la obiectiv. Fara numar introdus: pct null ("—"), nu 0.
+function _instrNameKey(n){return String(n||'').trim().replace(/\s+/g,' ').toLowerCase()}
+async function trainingCoverage(year){
+  var ha=await getHospitalActivity(year);
+  var target=(ha&&+ha.staff_to_train>0)?Math.round(+ha.staff_to_train):null;
+  var names=new Set();
+  (await ga('trainings')).filter(function(t){return trainingYear(t)===year}).forEach(function(t){   // 0.43 (T3): anul datei
+    (Array.isArray(t.participants)?t.participants:[]).forEach(function(p){var k=p&&p.signed?_instrNameKey(p.name):'';if(k)names.add(k)});
+  });
+  var trained=names.size;
+  return {trained:trained,target:target,
+    pct:target?Math.round(Math.min(trained,target)/target*1000)/10:null,
+    over:(target&&trained>target)?trained-target:0};
+}
+function _instrCovHTML(c){
+  var isEN=CFG.lang==='en';
+  if(!c.target)return isEN?'<span class="in-mut">Enter the number to calculate the share of staff trained ('+c.trained+' signed the training record).</span>'
+    :'<span class="in-mut">Introdu numarul ca sa se calculeze procentul de personal instruit (au semnat PV-ul: '+c.trained+').</span>';
+  return (isEN?'Signed the training record: <strong>'+c.trained+'</strong> of '+c.target+' — <strong>'+indFmt(c.pct,' %')+'</strong>'
+    :'Au semnat PV-ul: <strong>'+c.trained+'</strong> din '+c.target+' — <strong>'+indFmt(c.pct,' %')+'</strong>')+
+    (c.over?(isEN?' <span class="in-mut">('+c.over+' more than the number entered, counted at 100 %)</span>'
+      :' <span class="in-mut">('+c.over+' peste numarul introdus, socotit 100 %)</span>'):'');
+}
+async function _instrSetStaffTotal(inp){
+  // valoarea se citeste INAINTE de primul await (regula v0.4, savePPSMeta)
+  var y=A.year,raw=String(inp.value).trim();
+  var val=raw===''?null:Math.round(+raw);
+  if(val!==null&&!(val>0)){alert(_M('Numarul de persoane trebuie sa fie mai mare decat 0.'));render();return}   // render: campul revine la valoarea salvata
+  try{
+    var cur=await getHospitalActivity(y);
+    if(!(await _editCheckConflict('hospital_activity',cur.id,{onReload:render})))return;
+    var ha=await getHospitalActivity(y);   // dupa garda, care poate aduce modificarile colegei
+    ha.staff_to_train=val;
+    await pt('hospital_activity',ha);
+    _editRemember('hospital_activity',ha);
+    toastSaved();
+    var el=document.getElementById('instr-cov');
+    if(el&&A.year===y)el.innerHTML=_instrCovHTML(await trainingCoverage(y));
+  }catch(e){errAlert(e,'Nu am putut salva numarul de persoane.','Could not save the number of staff.')}
+}
+
+// 1.0+ J6d (sistemul J) - pagina Instruire pe clase in-* (styles.css, „J6d”), aceleasi valori; cardul plin „Total instruiri” (aprobat de user
+// la 04.12.2026). Dialogul instruirii (editTraining, participantii, testul) ramane pentru trecerea prin dialoguri.
+async function rInstr(el){
+  var isEN=CFG.lang==='en';
+  const allData=(await ga('trainings')).filter(r=>trainingYear(r)===A.year);   // 0.43 (T3): anul datei
+  const f=_instrFilters;
+  const data=allData.filter(r=>{
+    if(f.sec&&r.section!==f.sec)return false;
+    if(f.dateFrom&&r.date<f.dateFrom)return false;
+    if(f.dateTo&&r.date>f.dateTo)return false;
+    if(f.search){const q=f.search.toLowerCase();
+      const fields=[r.topic||'',rSec(r.section),_getTrainers(r),r.date||''];
+      if(!fields.some(x=>x.toLowerCase().includes(q)))return false}
+    return true;
+  }).sort((a,b)=>(b.date||'').localeCompare(a.date||''));
+
+  const total=allData.length;
+  const totalPart=allData.reduce((s,r)=>s+(Array.isArray(r.participants)?r.participants.length:(+r.participants||0)),0);
+
+  // v13.56 - noul ordin cere minim 2 sesiuni de instruire pe an si evaluarea cunostintelor.
+  const MIN_SESIUNI=2;
+  let tTestati=0,tPromovati=0,tSuma=0;
+  allData.forEach(function(r){
+    if(!Array.isArray(r.participants))return;
+    var st=_instrTestStats(r.participants,r.test_pass);
+    tTestati+=st.testati;tPromovati+=st.promovati;
+    if(st.medie!==null)tSuma+=st.medie*st.testati;
+  });
+  const pctPromo=tTestati?Math.round(tPromovati/tTestati*1000)/10:null;
+  // 0.32 (36) - anul in curs nu e un an intreg: sub minim cardul e neutru; „in regula” cand minimul e atins, avertisment doar la an incheiat
+
+  let h='<div class="kg">'+
+    (isEN?'<div class="kc'+kcState('n')+' k-main">'+kcIco('hash')+'<div class="kl">Total Trainings</div><div class="kv">':'<div class="kc'+kcState('n')+' k-main">'+kcIco('hash')+'<div class="kl">Total Instruiri</div><div class="kv">')+total+'</div></div>'+
+    (isEN?'<div class="kc'+kcState('n')+'">'+kcIco('users')+'<div class="kl">Total Participants</div><div class="kv">':'<div class="kc'+kcState('n')+'">'+kcIco('users')+'<div class="kl">Total Participanti</div><div class="kv">')+totalPart+'</div></div>'+
+    '<div class="kc'+kcState(total>=MIN_SESIUNI?'ok':(A.year<new Date().getFullYear()?'av':'n'),total)+'">'+kcIco('hash')+'<div class="kl">'+(isEN?'Sessions ':'Sesiuni ')+A.year+'</div><div class="kv">'+total+'</div>'+
+      // 0.34 (53, D2): cifra ramane (0 e o numaratoare reala); bifa cand minimul e atins in orice an, avertismentul doar la an incheiat sub minim,
+      // altfel (anul in curs, sub minim) fara insigna — ca regula de culoare de la 0.32 (sub minim cardul e neutru)
+      (total>=MIN_SESIUNI||A.year<new Date().getFullYear()?'<div class="ks">'+(isEN?(total>=MIN_SESIUNI?ico('circle-check')+'minimum '+MIN_SESIUNI+'/year':ico('triangle-alert')+'minimum '+MIN_SESIUNI+'/year'):(total>=MIN_SESIUNI?ico('circle-check')+'minim '+MIN_SESIUNI+'/an':ico('triangle-alert')+'minim '+MIN_SESIUNI+'/an'))+'</div>':'')+'</div>'+
+    '<div class="kc'+kcState(pctPromo>=90?'ok':pctPromo>=70?'av':'al',pctPromo,tTestati)+'">'+kcIco('percent')+'<div class="kl">'+(isEN?'Passed the test':'Promovati la test')+'</div><div class="kv">'+(pctPromo===null?'—':pctPromo+'%')+'</div>'+
+      '<div class="ks">'+(isEN?(tTestati?tPromovati+'/'+tTestati+' tested':'no test recorded'):(tTestati?tPromovati+'/'+tTestati+' testati':'fara test inregistrat'))+'</div></div>'+
+  '</div>';
+
+  // v0.5 - personalul care trebuie instruit in anul din bara de sus (numitorul acoperirii)
+  const cov=await trainingCoverage(A.year);
+  const haY=await getHospitalActivity(A.year);if(haY&&haY.id)_editRemember('hospital_activity',haY);
+  h+='<div class="in-bar10">'+
+    '<label class="in-lbl" for="instr-staff">'+(isEN?'Staff who must be trained in ':'Personal care trebuie instruit in ')+A.year+'</label>'+
+    '<input type="number" id="instr-staff" min="1" step="1" value="'+(cov.target||'')+'" onchange="_instrSetStaffTotal(this)" class="in-staff">'+
+    '<span class="in-sm" id="instr-cov">'+_instrCovHTML(cov)+'</span>'+
+    '<span class="in-sub">'+(isEN?'(without staff who have no care duties, e.g. administrative staff)':'(fara personalul fara atributii de ingrijire, ex. TESA)')+'</span>'+
+  '</div>';
+
+  // Filter bar
+  h+='<div class="ac-filters in-bar14">'+
+    (isEN?'<input type="text" placeholder="Search..." value="':'<input type="text" placeholder="Cauta..." value="')+esc(f.search)+'" id="instr-search" oninput="_instrFilters.search=this.value;_renderKeepFocus()" class="in-srch">'+
+    '<select class="in-sel" onchange="_instrFilters.sec=this.value;render()">'+
+      (isEN?'<option value="">All wards</option>':'<option value="">Toate sectiile</option>')+secOptsGrouped(f.sec)+'</select>'+
+    '<span class="in-sub">'+(isEN?'From':'De la')+'</span>'+   /* v0.10 - eticheta vizibila, nu doar title */
+    '<input type="date" value="'+esc(f.dateFrom)+(isEN?'" onchange="_instrDateInput(this,\'dateFrom\')" onblur="_instrDateBlur(this,\'dateFrom\')" title="From" class="in-fld">':'" onchange="_instrDateInput(this,\'dateFrom\')" onblur="_instrDateBlur(this,\'dateFrom\')" title="De la" class="in-fld">')+
+    '<span class="in-sub">'+(isEN?'To':'Pana la')+'</span>'+
+    '<input type="date" value="'+esc(f.dateTo)+(isEN?'" onchange="_instrDateInput(this,\'dateTo\')" onblur="_instrDateBlur(this,\'dateTo\')" title="To" class="in-fld">':'" onchange="_instrDateInput(this,\'dateTo\')" onblur="_instrDateBlur(this,\'dateTo\')" title="Pana la" class="in-fld">')+
+    '<button class="btn bo bsm" onclick="_instrFilters={sec:\'\',dateFrom:\'\',dateTo:\'\',search:\'\'};render()">Reset</button>'+
+  '</div>';
+
+  h+='<div class="in-acts">'+
+    (isEN?'<button class="btn bp" onclick="editTraining()">+ New Training</button></div>':'<button class="btn bp" onclick="editTraining()">+ Instruire Noua</button></div>');
+
+  h+='<div class="pn"><div class="pb in-scroll">';
+  if(data.length===0){
+    h+=(isEN?'<div class="es"><p>No training '+(f.sec||f.search?'found with the selected filters':'for '+A.year)+'.</p>':'<div class="es"><p>Nicio instruire '+(f.sec||f.search?'gasita cu filtrele selectate':'pentru '+A.year)+'.</p>')+
+      (isEN?'<button class="btn bp" onclick="editTraining()">Add the first training</button></div>':'<button class="btn bp" onclick="editTraining()">Adauga prima instruire</button></div>');
+    if(!(f.sec||f.search)){var _ei=h.lastIndexOf('<div class="es">');h=h.slice(0,_ei)+esAct(h.slice(_ei),null,'instruire')}   // 0.34 (54) - capitolul din manual
+  } else {
+    h+=(isEN?'<table class="dt"><thead><tr><th>#</th><th>Date</th><th>Topic</th><th>Ward</th><th>Trainer(s)</th><th>Participants</th><th>Duration</th><th>Actions</th></tr></thead><tbody>':'<table class="dt"><thead><tr><th>#</th><th>Data</th><th>Tema</th><th>Sectie</th><th>Formator(i)</th><th>Participanti</th><th>Durata</th><th>Actiuni</th></tr></thead><tbody>')+
+    data.map((r,i)=>'<tr><td>'+(i+1)+'</td><td>'+fmtDate(r.date)+'</td>'+
+      '<td>'+(r.topic||'—')+'</td><td>'+rSec(r.section)+'</td>'+
+      '<td>'+esc(_getTrainers(r))+'</td><td>'+(Array.isArray(r.participants)?r.participants.length:(+r.participants||0))+'</td>'+
+      '<td>'+(r.duration_hours||'—')+' h</td>'+
+      '<td class="act"><button onclick="editTraining('+_jsArg(r.id)+(isEN?')" title="Edit">&#9998;</button>':')" title="Editeaza">&#9998;</button>')+
+        '<button onclick="genTrainingWord('+_jsArg(r.id)+(isEN?')" title="Training record (Word)">'+ico('file-text','solo')+'</button>':')" title="PV Word">'+ico('file-text','solo')+'</button>')+
+        '<button onclick="delRec(\'trainings\','+_jsArg(r.id)+(isEN?')" title="Delete">'+ico('trash-2','solo')+'</button></td></tr>':')" title="Sterge">'+ico('trash-2','solo')+'</button></td></tr>')).join('')+
+    '</tbody></table>';
+  }
+  h+='</div></div>';
+  el.innerHTML=h;
+}
+
+async function editTraining(id){
+  var isEN=CFG.lang==='en';
+  let r=id?(await ga('trainings')).find(x=>x.id===id):null;if(r)_editRemember('trainings',r);   // v13.98
+  if(!r)r={year:A.year,date:todayISO(),topic:'',section:'',
+    trainers:[],trainer:'',participants:[],duration_hours:1,observations:''};
+  _instrParticipants=Array.isArray(r.participants)&&r.participants.length?JSON.parse(JSON.stringify(r.participants)):[];
+
+  // Build trainers multi-select options from CFG.personnel
+  var existingTrainers=Array.isArray(r.trainers)?r.trainers:[];
+  var existingNames=existingTrainers.map(_trainerName);
+  var trainerOpts='';
+  (CFG.personnel||[]).forEach(function(p,i){
+    if(!p.name)return;
+    // v0.10 - bife, cate una pe persoana: lista cu Ctrl+click pierdea alegerile la un clic simplu
+    var sel=existingNames.indexOf(p.name)>=0?' checked':'';
+    trainerOpts+='<label class="instd-dflex-aicenter-g6-p2_0-fs12-b400-c"><input type="checkbox" value="'+i+'"'+sel+'> '+esc(p.name)+(p.title?' — '+esc(p.title):'')+'</label>';
+  });
+  // Fallback: if old record has trainer string but no trainers array, show it
+  var fallbackNote='';
+  if(!existingTrainers.length&&r.trainer){
+    fallbackNote=(isEN?'<div class="instd-fs11-ctxtL-mt4">Previous trainer: ':'<div class="instd-fs11-ctxtL-mt4">Formator anterior: ')+esc(r.trainer)+'</div>';
+  }
+
+  openM(id?(isEN?'Edit Training':'Editare Instruire'):(isEN?'New Training':'Instruire Noua'),
+    (isEN?'<div class="fr"><div class="fg"><label>Date</label><input type="date" id="f-tdate" value="':'<div class="fr"><div class="fg"><label>Data</label><input type="date" id="f-tdate" value="')+(r.date||'')+'"></div>'+
+    (isEN?'<div class="fg"><label>Duration (hours)</label><input type="number" id="f-tdur" value="':'<div class="fg"><label>Durata (ore)</label><input type="number" id="f-tdur" value="')+(r.duration_hours||1)+'" min="0.5" step="0.5"></div></div>'+
+    (isEN?'<div class="fg"><label>Topic / Subject</label><input id="f-ttopic" value="':'<div class="fg"><label>Tema / Subiect</label><input id="f-ttopic" value="')+esc(r.topic||'')+'"></div>'+
+    (isEN?'<div class="fr"><div class="fg"><label>Ward</label><select id="f-tsec"><option value="">— All / General —</option>':'<div class="fr"><div class="fg"><label>Sectie</label><select id="f-tsec"><option value="">— Toate / General —</option>')+secOptsGrouped(r.section)+'</select></div>'+
+    (isEN?'<div class="fg"><label>Trainer(s)</label>':'<div class="fg"><label>Formator(i)</label>')+
+    '<div id="f-trainers" class="instd-xh110-overauto-p4_8-bd1_solid_varb">'+(trainerOpts||'<span class="instd-fs11-ctxtL">'+(isEN?'No staff in Settings → Staff.':'Niciun membru al echipei in Configurare → Personal.')+'</span>')+'</div>'+fallbackNote+
+    '</div></div>'+
+    // v13.56 - testarea cunostintelor (ceruta de noul ordin). Optionala: o instruire fara test
+    // lasa campurile goale si nu intra in statistica de promovabilitate.
+    (isEN?'<div class="fr instd-mt10"><div class="fg"><label>Maximum test score <span class="instd-b400-ctxtL-fs11">(optional)</span></label>':'<div class="fr instd-mt10"><div class="fg"><label>Punctaj maxim test <span class="instd-b400-ctxtL-fs11">(optional)</span></label>')+
+      '<input type="number" id="f-tmax" min="1" step="1" value="'+(r.test_max||'')+(isEN?'" placeholder="e.g. 10" oninput="_instrRefreshTest()"></div>':'" placeholder="ex: 10" oninput="_instrRefreshTest()"></div>')+
+    (isEN?'<div class="fg"><label>Pass mark</label>':'<div class="fg"><label>Prag de promovare</label>')+
+      '<input type="number" id="f-tpass" min="0" step="0.5" value="'+(r.test_pass||'')+(isEN?'" placeholder="e.g. 6" oninput="_instrRefreshTest()"></div>':'" placeholder="ex: 6" oninput="_instrRefreshTest()"></div>')+
+    (isEN?'<div class="fg"><label>Result</label><div id="f-tres" class="instd-p7_10-bgbg-r6-fs12-mh34"></div></div></div>':'<div class="fg"><label>Rezultat</label><div id="f-tres" class="instd-p7_10-bgbg-r6-fs12-mh34"></div></div></div>')+
+    (isEN?'<div class="instd-m12_0"><h4 class="instd-cneutral-fs13-mb8">Participants</h4>':'<div class="instd-m12_0"><h4 class="instd-cneutral-fs13-mb8">Participanti</h4>')+
+    '<div id="train-part-container">'+renderTrainParticipants()+'</div>'+
+    (isEN?'<button class="btn bo bsm instd-mt6" onclick="addTrainParticipant()">+ Add participant</button></div>':'<button class="btn bo bsm instd-mt6" onclick="addTrainParticipant()">+ Adauga participant</button></div>')+
+    (isEN?'<div class="fg"><label>Notes</label><textarea id="f-tobs" rows="2">':'<div class="fg"><label>Observatii</label><textarea id="f-tobs" rows="2">')+(r.observations||'')+'</textarea></div>',
+  (isEN?'<button class="btn bo" onclick="safeCloseM()">Cancel</button><button class="btn bp" onclick="saveTraining(':'<button class="btn bo" onclick="safeCloseM()">Anuleaza</button><button class="btn bp" onclick="saveTraining(')+_jsArg(id||null)+(isEN?')">Save</button>':')">Salveaza</button>'));
+  setTimeout(()=>{addDatePreview('f-tdate');attachDirtyTracking();_instrRefreshTest()},50);
+}
+
+function renderTrainParticipants(){
+  var isEN=CFG.lang==='en';
+  if(_instrParticipants.length===0)return (isEN?'<div class="instd-ctxtL-fs12-p6">No participant added.</div>':'<div class="instd-ctxtL-fs12-p6">Niciun participant adaugat.</div>');
+  let h=(isEN?'<table class="dt instd-fs12"><thead><tr><th>Name</th><th>Position</th><th class="instd-w80">Score</th><th>Signature</th><th class="instd-w40"></th></tr></thead><tbody>':'<table class="dt instd-fs12"><thead><tr><th>Nume</th><th>Functie</th><th class="instd-w80">Punctaj</th><th>Semnatura</th><th class="instd-w40"></th></tr></thead><tbody>');
+  _instrParticipants.forEach((p,i)=>{
+    h+='<tr><td><input value="'+esc(p.name||'')+'" onchange="_instrParticipants['+i+'].name=this.value" class="instd-w100p-p3-bd1_solid_varbrd-r4-fs12"></td>'+
+    '<td><input value="'+esc(p.title||'')+'" onchange="_instrParticipants['+i+'].title=this.value" class="instd-w100p-p3-bd1_solid_varbrd-r4-fs12"></td>'+
+    '<td><input type="number" step="0.5" min="0" value="'+(p.score||p.score===0?p.score:'')+'" oninput="_instrSetScore('+i+',this.value)" class="instd-w100p-p3-bd1_solid_varbrd-r4-fs12" placeholder="—"></td>'+
+    '<td class="instd-tacenter"><input type="checkbox" '+(p.signed?'checked':'')+' onchange="_instrParticipants['+i+'].signed=this.checked"></td>'+
+    '<td><button onclick="removeTrainParticipant('+i+')" class="btn bo bsm" aria-label="'+(CFG.lang==='en'?'Remove':'Elimina')+'">'+ico('x','solo')+'</button></td></tr>';
+  });
+  return h+'</tbody></table>';
+}
+function addTrainParticipant(){_instrParticipants.push({name:'',title:'',signed:false,score:null});document.getElementById('train-part-container').innerHTML=renderTrainParticipants();_instrRefreshTest()}
+function removeTrainParticipant(i){_instrParticipants.splice(i,1);document.getElementById('train-part-container').innerHTML=renderTrainParticipants();_instrRefreshTest()}
+
+async function saveTraining(id){
+  const v=s=>document.getElementById(s)?document.getElementById(s).value:'';
+  const topic=v('f-ttopic').trim();if(!topic){alert(_M('Completeaza tema instruirii.'));return}
+  const participants=_instrParticipants.filter(p=>p.name);
+  // Collect trainers from multi-select
+  var trainers=[];
+  document.querySelectorAll('#f-trainers input[type=checkbox]:checked').forEach(function(cb){var p=CFG.personnel[+cb.value];if(p)trainers.push({name:p.name,title:p.title||''})});
+  const rec={year:yearOfDate(v('f-tdate'),A.year),date:v('f-tdate'),topic,section:v('f-tsec'),
+    trainers:trainers,trainer:trainers.map(function(t){return t.name}).join(', '),
+    participants,duration_hours:parseFloat(v('f-tdur'))||1,observations:v('f-tobs').trim(),
+    test_max:(v('f-tmax')===''?null:+v('f-tmax')),test_pass:(v('f-tpass')===''?null:+v('f-tpass'))};
+  if(id)rec.id=id;if(id&&!(await _editCheckConflict('trainings',id)))return;await pt('trainings',rec);
+  logActivity(CFG.lang==='en'?(id?'Edited':'Added')+' training — '+topic:(id?'Editata':'Adaugata')+' instruire — '+topic);toastSaved();
+  closeM();render();
+}
+
+async function genTrainingWord(id){
+  var isEN=CFG.lang==='en';
+  const r=(await ga('trainings')).find(x=>x.id===id);if(!r)return;
+  showGen(isEN?'Generating the training record...':'Se genereaza PV Instruire...');
+  try{
+    const {Document,Packer,Paragraph,TextRun,Table,TableRow,TableCell,WidthType,AlignmentType,ShadingType,BorderStyle,VerticalAlign}=docx;
+    const parts=Array.isArray(r.participants)?r.participants:[];
+    // v13.56 - daca instruirea a avut test, coloana goala de observatii devine Punctaj/Rezultat
+    const hasTest=parts.some(function(p){return p.score!==null&&p.score!==undefined&&p.score!==''});
+    const st=_instrTestStats(parts,r.test_pass);
+    const pW=hasTest?[500,3200,2600,1700,1500,1500]:[500,3500,3000,2000,2000];
+    const rows=[wTblHead(isEN?(hasTest
+      ?['No.','Full name','Position','Signature','Score','Result']
+      :['No.','Full name','Position','Signature','Notes']):(hasTest
+      ?['Nr.','Nume si prenume','Functia','Semnatura','Punctaj','Rezultat']
+      :['Nr.','Nume si prenume','Functia','Semnatura','Observatii']),pW)];
+    parts.forEach((p,i)=>{
+      if(hasTest){
+        var sc=(p.score===null||p.score===undefined||p.score==='')?null:parseFloat(p.score);
+        var verdict=(sc===null||r.test_pass===null||r.test_pass===undefined||r.test_pass==='')
+          ?'' : (sc>=+r.test_pass?(isEN?'Passed':'Promovat'):(isEN?'Failed':'Nepromovat'));
+        rows.push(wTblRow([String(i+1),p.name||'',p.title||'',p.signed?(isEN?'Yes':'Da'):'',
+          (sc===null?'—':String(sc)+(r.test_max?(' / '+r.test_max):'')),verdict],pW,i%2===1));
+      }else{
+        rows.push(wTblRow([String(i+1),p.name||'',p.title||'',p.signed?(isEN?'Yes':'Da'):'',''],pW,i%2===1));
+      }
+    });
+
+    // Trainers display for Word
+    var trainerStr=_getTrainers(r);
+
+    const children=[
+      ...wCover(isEN?'STAFF TRAINING\nRECORD':'PROCES-VERBAL\nINSTRUIRE PERSONAL',CFG.hospital_name+' — '+fmtDate(r.date),WC.navy,trainingYear(r)),
+      wH1(isEN?'TRAINING DETAILS':'DETALII INSTRUIRE'),
+      wP((isEN?'Date: ':'Data: ')+fmtDate(r.date)),
+      wP((isEN?'Topic: ':'Tema: ')+(r.topic||'—'),{bold:true}),
+      wP(r.section?secLabel(r.section):(CFG.lang==='en'?'Ward: general (all staff)':'Sectia: generala (tot personalul)')),   // v13.97 - fara „Sectia —"
+      wP((isEN?'Trainer(s): ':'Formator(i): ')+trainerStr),
+      wP(isEN?'Duration: '+(r.duration_hours||'—')+' hours':'Durata: '+(r.duration_hours||'—')+' ore'),
+      wH1(isEN?'LIST OF PARTICIPANTS':'LISTA PARTICIPANTI'),
+      new Table({rows,width:{size:11000,type:WidthType.DXA}}),
+      wSp(100),
+      wP((isEN?'Total participants: ':'Total participanti: ')+parts.length,{bold:true}),
+      wP((isEN?'Signed: ':'Au semnat: ')+parts.filter(p=>p.signed).length,{bold:true}),
+      ...(hasTest?[wH2(isEN?'KNOWLEDGE ASSESSMENT':'EVALUAREA CUNOSTINTELOR'),
+        wP(isEN?'Maximum score: '+(r.test_max||'—')+'   |   Pass mark: '+(r.test_pass===null||r.test_pass===undefined||r.test_pass===''?'—':r.test_pass):'Punctaj maxim: '+(r.test_max||'—')+'   |   Prag de promovare: '+(r.test_pass===null||r.test_pass===undefined||r.test_pass===''?'—':r.test_pass)),
+        wP(isEN?'Participants tested: '+st.testati+'   |   Average score: '+(st.medie===null?'—':st.medie):'Participanti testati: '+st.testati+'   |   Media punctajelor: '+(st.medie===null?'—':st.medie)),
+        wP(isEN?'Passed: '+(st.pct===null?'— (pass mark not set)':st.promovati+' of '+st.testati+' ('+st.pct+'%)'):'Promovati: '+(st.pct===null?'— (prag nedefinit)':st.promovati+' din '+st.testati+' ('+st.pct+'%)'),{bold:true})
+      ]:[]),
+      ...(r.observations?[wH2(isEN?'NOTES':'OBSERVATII'),wP(r.observations)]:[]),
+      ...wSigBlock()
+    ];
+    const doc=makeDoc(children,(isEN?'Training record — ':'PV Instruire — ')+rSec(r.section),(isEN?'Training_':'Instruire_')+r.date);
+    await saveDocx(doc,(isEN?'Training_Record_':'PV_Instruire_')+r.date+'_'+(r.topic||'').replace(/[^a-zA-Z0-9]/g,'_').slice(0,30)+'.docx');
+  }catch(e){console.error(e);errAlert(e,'Nu am putut genera documentul Word.','Could not generate the Word document.')}
+  finally{hideGen()}
+}
+
+
+// ═══ v13.56 — Testarea cunostintelor la instruire (cerinta noului ordin) ═══
+// Promovat = scor >= prag. Participantii fara scor NU sunt considerati picati: raman
+// "netestati" si ies din numitor — la fel ca regula N/A din audituri.
+function _instrSetScore(i,val){
+  if(!_instrParticipants[i])return;
+  _instrParticipants[i].score=(val===''?null:parseFloat(val));
+  _instrRefreshTest();
+}
+function _instrTestStats(participants,pass){
+  var testati=0,promovati=0,suma=0;
+  (participants||[]).forEach(function(p){
+    if(p.score===null||p.score===undefined||p.score==='')return;
+    var s=parseFloat(p.score); if(isNaN(s))return;
+    testati++; suma+=s;
+    if(pass!==null&&pass!==undefined&&pass!==''&&s>=+pass)promovati++;
+  });
+  return {testati:testati,promovati:promovati,
+    medie:testati?Math.round(suma/testati*100)/100:null,
+    pct:(testati&&pass!==null&&pass!==undefined&&pass!=='')?Math.round(promovati/testati*1000)/10:null};
+}
+function _instrRefreshTest(){
+  var isEN=CFG.lang==='en';
+  var box=document.getElementById('f-tres'); if(!box)return;
+  var pe=document.getElementById('f-tpass');
+  var st=_instrTestStats(_instrParticipants,pe?pe.value:'');
+  if(!st.testati){box.innerHTML=(isEN?'<span class="instd-ctxtL">No score entered.</span>':'<span class="instd-ctxtL">Niciun punctaj introdus.</span>');return}
+  var col=st.pct===null?'var(--txtL)':(st.pct>=90?'var(--c-ok)':(st.pct>=70?'var(--c-warn-ink)':'var(--c-alarm)'));
+  box.innerHTML=(isEN?'Tested: <b>':'Testati: <b>')+st.testati+(isEN?'</b> &middot; average <b>':'</b> &middot; media <b>')+st.medie+'</b>'+
+    (st.pct===null?(isEN?' <span class="instd-ctxtL">(no pass mark)</span>':' <span class="instd-ctxtL">(fara prag)</span>')
+      :(isEN?' &middot; passed <b style="color:':' &middot; promovati <b style="color:')+col+'">'+st.promovati+' ('+st.pct+'%)</b>');
+}

@@ -1,0 +1,160 @@
+{
+ "about": "Pragurile `style=` (atribut in sirurile HTML) si `.style.cssText` pe fisier, numarate de dlg_static.js --styles (trecerea prin dialoguri, D0, 07.12.2026; conditia 7 a lui Fable, nota f77fdfa). Fiecare fisier trebuie sa fie EGAL cu pragul: o crestere pica, o scadere pica pana cand pragul e coborat in acelasi commit. Pragurile doar scad. `keep` = ce ramane pe element si de ce; `group` = grupul trecerii (D1-D5) sau exceptia.",
+ "files": {
+  "js/ai.js": {
+   "limit": 0,
+   "group": "D5",
+   "keep": "D5a (08.12.2026): previzualizarea AI (aiPreview) pe #mov .aid-*; nimic ramas"
+  },
+  "js/ajutor.js": {
+   "limit": 5,
+   "group": "D5",
+   "keep": "J10 (10.12.2026, la inchiderea trecerii): raman display:none pe mesajele „nicio intrebare” (faq-none) si „nicio abreviere” (gl-none), pe rezultatul diagnosticului (diag-result) si pe nota tehnica a unei versiuni (ch-tech-*), toate aratate din cod; plus o nota din CHANGELOG care pomeneste style= (text, nu stil). Paginile Ajutor / Versiuni / Despre / Termeni sunt pe clase de la J8c; motivele aparitiilor in dlg_registry.js (COVERAGE_REASONS)"
+  },
+  "js/antibiograma.js": {
+   "limit": 1,
+   "group": "D3",
+   "keep": "D3 (07.12.2026): importul de laborator pe clase #mov .labd-*; ramane display pe lab-prof-save (butonul „Salveaza maparea ca profil”, comutat din cod dupa forma previzualizarii)"
+  },
+  "js/atp.js": {
+   "limit": 11,
+   "group": "D4",
+   "keep": "D4 (08.12.2026): dialogurile ATP / proteine pe #mov .atpd-*; raman: display pe f-atp-rlu-box / f-atp-prot-box / f-atp-surf-box / f-atp-ptype-box (ramura ascunsa a tipului, comutata din cod de _atpTypeToggle), culoarea calculata a casetei de rezultat (_atpPreviewBox); pagina ATP / proteine (renderAtpSkel, _atpProtChip, grafice: latimi si culori calculate)"
+  },
+  "js/audituri.js": {
+   "limit": 13,
+   "group": "D4",
+   "keep": "J10 (10.12.2026, la inchiderea trecerii): dialogurile Auditurilor (alegerea tipului, raportul IGM) nu mai au style=; raman pe pagina Audituri (in pagina, nu dialog) doar partile calculate: punctul si culoarea categoriei (_audCatDot, coloana „Tip”, antetul auditului agregat cu palOnData), bara de scor (latime si culoare din conformitate), culorile momentelor OMS in formularul IGM (antet si celule), display pe sectiunile IGM pliate (comutat din cod), latimea tabelului agregat si celulele lui (fundal, stil si culoarea mediei, calculate), culoarea indicatorilor auditului FO. Motivele in dlg_registry.js (COVERAGE_REASONS)"
+  },
+  "js/autocontrol.js": {
+   "limit": 15,
+   "group": "D4",
+   "keep": "J10 (10.12.2026, la inchiderea trecerii): dialogul probei foloseste piesele comune (.fg, .fr); raman: in el display pe caseta neconformitatii si pe campul germenului personalizat (comutate din cod); pe pagina Autocontrol marja casetei de deasupra (calculata), latimea minima a matricilor (dupa numarul coloanelor), bara de conformitate a cardurilor (latime si culoare din procent), in planificare culoarea grupului, celula si insigna (calculate), sageata ascunsa a randului gol (visibility) si display pe detaliile si pe marcajul „Planificat” al unui punct (comutate din cod). Motivele in dlg_registry.js (COVERAGE_REASONS)"
+  },
+  "js/biocide.js": {
+   "limit": 17,
+   "group": "D2",
+   "keep": "D2 (07.12.2026): dialogurile din #mov pe clase #mov .biod-*; raman pe element: display pe f-prod-custom / f-prod-custom-lnk (comutat din cod: link-ul „introdu manual” si _bioApplySnapshot); culorile tipurilor de document (t.brd / t.bg / t.color) si chenarul bifei de protocol (calculate); trei butoane cu class= comun si style= pe ramura de limba (_bioProtocolSectionHtml, _bioUsageProfilesSectionHtml, editBioAvize: o clasa in class= ar ajunge pe ambele ramuri); pagina Biocide (rBio); bioAttIcons, fara apelant; suprafata documentelor (showBioAttPopup) e pe clase #bio-att-popup .bapd-* din D2b (left / top raman puse din cod)"
+  },
+  "js/biocide_ghid.js": {
+   "limit": 70,
+   "group": "D2 + exceptie",
+   "keep": "D2 (07.12.2026): fereastra ghidului (genGhidBiocideOpenWizard) pe clase #mov .bgwd-*; raman: ghidul tiparibil genGhidBiocideHTML (exceptie, document cu scara lui, E4 in colors.js) si doua stiluri calculate din fereastra (randul sablonului, culoarea grupului)"
+  },
+  "js/calendar.js": {
+   "limit": 18,
+   "group": "D4",
+   "keep": "D4 (08.12.2026): termenele si evenimentele pe #mov .cald-*, popup-ul zilei pe #cal-pop .calp-*; raman: pastilele lunilor din termen (fundal / culoare calculate si scrise din cod la bifare), display pe cal-pop (aratat de calDayClick); paginile Calendar si Termene si lista „Upcoming” de pe dashboard (rTerm, rCalendar, renderDashCalendar)"
+  },
+  "js/config_page.js": {
+   "limit": 13,
+   "group": "D5",
+   "keep": "D5a (08.12.2026): dialogul perioadelor de paturi (renderBPModal) pe #mov .bpd-*; D5b: chevronii panourilor (#app-mn .pn-chev.cfg-chev) si antetele de grup din Introducere date (#app-mn .cfg-grphdr) in locul cssText. Raman: renderBPModal, doua butoane „+ Adauga perioada” cu class= comun si style= pe ramura de limba; aplicabilitatea probelor (fundalul antetului de grup, calculat, si display pe randurile grupurilor pliate, comutat din cod); scurtaturile de sus (fundal si culoare de baza langa handlerele onmouseover / onmouseout care le schimba); display pe formularul categoriei IPC si pe resetul complet (comutate din cod); culoarea categoriei IPC (pastila si bifa), estomparea codului de deseuri inactiv si stilul categoriei de deseuri (calculate); culoarea titlului de grup (g.color) si chenarul lui din stanga (hdr.style.borderLeft, nenumarat)"
+  },
+  "js/consum_atb.js": {
+   "limit": 4,
+   "group": "D3",
+   "keep": "D3 (07.12.2026): inregistrarea si importul de consum pe clase #mov .cnsd-*; raman: display pe f-form-fg (campul Forma, comutat din cod dupa substanta), pe ddd-imp-mapping si ddd-imp-stats (aratate din cod dupa citirea fisierului); chev.style.cssText din _dddSetupCollapse (sageata panourilor de pe pagina Consum, nu dialog)"
+  },
+  "js/dashboard.js": {
+   "limit": 0,
+   "group": "D5",
+   "keep": "D5b (08.12.2026): legenda graficului IAAM (#app-mn .dshl-*; display ramane comutat din cod de chartOrEmpty, fara style=) si panoul „Primii pasi” (.dshl-mb14); nimic ramas"
+  },
+  "js/deseuri.js": {
+   "limit": 3,
+   "group": "D4",
+   "keep": "D4 (08.12.2026): recipientul (wRecipEdit) pe #mov .wrd-*; ramane o culoare calculata in dialog si pagina Deseuri (_wRecipForecastHtml, _wRecipCatalogHtml: culoarea categoriei, data)"
+  },
+  "js/documente.js": {
+   "limit": 1,
+   "group": "D4",
+   "keep": "D4 (08.12.2026): raportul sectiei pe #mov .docd-*; ramane sageata panourilor de pe pagina Documente (_regSetupCollapse, cssText)"
+  },
+  "js/focare.js": {
+   "limit": 1,
+   "group": "D4",
+   "keep": "D4 (08.12.2026): focarul pe #mov .focd-*; ramane inaltimea barelor din curba epidemica (focCurveHTML, calculata; pagina Focare)"
+  },
+  "js/helpers.js": {
+   "limit": 0,
+   "group": "D5",
+   "keep": "D5a (08.12.2026): toast-ul (showToast) pe body>div.hlp-toast si data citita sub camp (addDatePreview) pe body small.hlp-dprev; nimic ramas"
+  },
+  "js/iaam.js": {
+   "limit": 19,
+   "group": "D1",
+   "keep": "D1 (07.12.2026): fisa (renderIaamSection si ajutoarele) pe clase #mov .iaamd-*, antibiograma germenului (openAbgModal) pe #abg-ov .abgd-* si regula #abg-ov; raman pe element: display pe f-germ-dd, comutat din cod (showGermeniDD / hideGermeniDD); stilurile cu parti calculate sau conditionale din fisa (f-age-mo-wrap, f-atb-block, f-contacts-block, f-bio-po-name-wrap, f-deces-wrap, f-cauza-deces-wrap: display / opacity / pointer-events scrise si din cod); pagina IAAM (lista, cronologia: pozitii si latimi calculate, bannerul de filtru), masurata cu page_geo.js"
+  },
+  "js/icd.js": {
+   "limit": 1,
+   "group": "D4",
+   "keep": "D4 (08.12.2026): cazul ICD si probele de scaun pe #mov .icdd-*; ramane display pe f-icd-secwrap (sectia, comutata din cod dupa sursa)"
+  },
+  "js/init.js": {
+   "limit": 0,
+   "group": "D5",
+   "keep": "D5a (08.12.2026): bannerele de la pornire pe reguli de id (#update-banner, #update-success, #empty-db-warning, #upgrade-notice.inb-older / .inb-upgrade, #aikey-notice) si clasele lor (iub, ius, ied, iun, iak); nimic ramas"
+  },
+  "js/instruire.js": {
+   "limit": 2,
+   "group": "D4",
+   "keep": "D4 (08.12.2026): instruirea pe #mov .instd-*; raman culoarea calculata a promovarii (_instrRefreshTest) si un stil calculat din pagina Instruire"
+  },
+  "js/manual.js": {
+   "limit": 22,
+   "group": "exceptie",
+   "keep": "copia exacta din CPIAAM (manual.js nu se editeaza; regula R5, 0.23): emoji-urile si stilurile lui raman"
+  },
+  "js/multian.js": {
+   "limit": 2,
+   "group": "D5",
+   "keep": "J10 (10.12.2026, la inchiderea trecerii): raman pe pagina Analiza multianuala butonul unui an (chenar, fundal si culoarea textului dupa alegere, calculate) si sageata tendintei (culoarea ok / alarma, calculata); pagina e pe clase de la J7g"
+  },
+  "js/obiective.js": {
+   "limit": 7,
+   "group": "D4",
+   "keep": "D4 (08.12.2026): obiectivul nou pe #mov .objd-*; ramane pagina Obiective (culorile categoriilor si ale starii, latimea barei de progres: calculate)"
+  },
+  "js/pps.js": {
+   "limit": 1,
+   "group": "D3",
+   "keep": "D3 (07.12.2026): importul HelicsWin si detaliile PPS pe clase #mov .ppsd-*; ramane cutia unui marker din detaliile ECDC, cu chenarul calculat (avertisment cand markerul are pozitive)"
+  },
+  "js/rapoarte.js": {
+   "limit": 1,
+   "group": "D4",
+   "keep": "D4 (08.12.2026): semnatarii si cazurile incomplete pe #mov .rapd-*; ramane panza graficului pentru Word (wChartImage, in afara ecranului)"
+  },
+  "js/sync.js": {
+   "limit": 4,
+   "group": "D5",
+   "keep": "D5a (08.12.2026): dialogul fisierului (_showFileActionDialog) era deja pe #mov .syn-* (J8e); raman border-color pe cele trei carduri (scris din cod de onmouseover / onmouseout, deci regula de baza sta langa handler) si el.style.cssText='' din updateSyncIndicator (curata un stil vechi)"
+  },
+  "js/ui.js": {
+   "limit": 0,
+   "group": "D5",
+   "keep": "D5a (08.12.2026): avertismentul „date nesalvate” pe #unsaved-warning si .uwd-*, notificarile pe #notif-dd .ntd-*; D5b: subsolul barei laterale (updateSidebar) pe #app-sb .sbf-*; nimic ramas"
+  },
+  "js/uvcheck.js": {
+   "limit": 1,
+   "group": "D4",
+   "keep": "J10 (10.12.2026, la inchiderea trecerii): ramane bara de conformitate a cardului UV (latimea si culoarea din procent, calculate); dialogurile UV nu mai au style="
+  },
+  "js/wizard.js": {
+   "limit": 4,
+   "group": "D5",
+   "keep": "D5a (08.12.2026): nimic mutat; raman chenarul si fundalul celor trei carduri de locatie (calculate dupa alegere) si opacity pe pw-terms-btn (class= comun cu alt buton, iar opacitatea o schimba bifa termenilor)"
+  },
+  "js/xdr.js": {
+   "limit": 2,
+   "group": "D4",
+   "keep": "D4 (08.12.2026): alerta XDR pe #mov .xdrd-*; raman pagina XDR (rXDR, legenda _xdrLegend: culori calculate)"
+  },
+  "index.html": {
+   "limit": 8,
+   "group": "D5",
+   "keep": "D5a (08.12.2026): meniul de sincronizare pe #sync-menu .syncm-*; D5b: antetul barei laterale (#app-sb .chr-sbhd), cele doua invelisuri din bara de sus (#app-mn .chr-rel), #user-pill si #btn-save / #btn-bkp pe reguli de id. Raman: ecranul de incarcare (#app-loading, doua stiluri; se vede inainte sa porneasca aplicatia), display:none pe postwiz-ov, app-sb, app-mn, notif-badge, btn-pwa-install, demo-band (aratate din cod)"
+  }
+ }
+}

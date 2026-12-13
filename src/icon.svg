@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- J9b (08.12.2026): patratul plin = background_color din manifest (#12354E, bleumarinul sistemului J), fara colturi transparente, ca
+       iconita sa poata fi „maskable”; scutul si crucea scalate in zona sigura (cercul de raza 0,4 x 512 din centru); fara text. -->
+  <rect width="512" height="512" fill="#12354E"/>
+  <g transform="translate(256 256) scale(0.85) translate(-256 -264)">
+    <!-- Scut -->
+    <path d="M256 48 L440 128 L440 272 C440 384 344 460 256 480 C168 460 72 384 72 272 L72 128 Z" fill="#A5C8D1"/>
+    <!-- Crucea -->
+    <rect x="228" y="150" width="56" height="200" rx="10" fill="#12354E"/>
+    <rect x="156" y="222" width="200" height="56" rx="10" fill="#12354E"/>
+  </g>
+</svg>

@@ -1,0 +1,13 @@
+# Terminatii de linie: LF in repo si in arborele de lucru (06.10.2026, dupa R1). Fisierele RO din Drive raman CRLF:
+# diff-urile si ghidurile de portare spre RO se fac cu -w sau dupa normalizare.
+* text=auto eol=lf
+# Patch-urile din ghidurile de portare se aplica pe fisiere RO (CRLF): raman byte cu byte, altfel nu se mai aplica.
+*.patch -text
+# 0.30 - bibliotecile din src/lib se pastreaza byte cu byte (sumele din LIBRARIES.md)
+src/lib/** -text
+dev-tools/ro_suite/test_*.js -text
+# 0.42 (R0) - fisierele de referinta externe (ReferencePPS.mdb, exporturile ECDC AMC) raman byte cu byte (md5 in ref/README.md)
+dev-tools/eu-tools/ref/** -text
+# 0.44 (P1) - textele licentelor raman byte cu byte (md5 in mesajul commitului)
+LICENSE -text
+LICENSES/** -text

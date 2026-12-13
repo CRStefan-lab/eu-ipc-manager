@@ -1,0 +1,15 @@
+{
+  "name": "ipc-manager-eu-tools",
+  "private": true,
+  "description": "Regression and inventory tools for the EU edition (not shipped with the app)",
+  "devDependencies": {
+    "acorn": "^8.12.0",
+    "acorn-walk": "^8.3.0",
+    "jszip": "^3.10.1",
+    "chart.js": "4.4.1",
+    "chartjs-plugin-annotation": "3.0.1",
+    "file-saver": "2.0.5",
+    "docx": "8.5.0",
+    "xlsx": "0.18.5"
+  }
+}

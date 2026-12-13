@@ -1,0 +1,8 @@
+node_modules/
+dist/
+dist-*/
+.claude/settings.local.json
+# generat de build.js la fiecare rulare
+dev-tools/CHANGELOG_TECHNICAL_NOTES.md
+dev-tools/eu-tools/.shots/
+__pycache__/

@@ -1,0 +1,30 @@
+{
+  "name": "CPIAAM Management",
+  "short_name": "CPIAAM",
+  "description": "Aplicatie pentru Comitetul de Prevenire a Infectiilor Asociate Asistentei Medicale",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "theme_color": "#12354E",
+  "background_color": "#12354E",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

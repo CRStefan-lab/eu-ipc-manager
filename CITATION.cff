@@ -1,0 +1,23 @@
+cff-version: 1.2.0
+message: "If you use IPC Manager, please cite it as below."
+title: "IPC Manager"
+type: software
+authors:
+  - family-names: "Chitu"
+    given-names: "Robert Stefan"
+version: "1.1"
+date-released: "2026-12-10"
+repository-code: "https://github.com/crstefan-lab/eu-ipc-manager"
+url: "https://crstefan-lab.github.io/eu-ipc-manager/"
+license: EUPL-1.2
+abstract: >-
+  A browser application for the infection prevention and control team of a
+  hospital: surveillance of healthcare-associated infections, outbreaks,
+  antimicrobial resistance and consumption, point prevalence survey, audits,
+  training and the related reports, with ECDC defaults and country profiles.
+keywords:
+  - infection prevention and control
+  - healthcare-associated infections
+  - antimicrobial resistance
+  - ECDC
+  - point prevalence survey
