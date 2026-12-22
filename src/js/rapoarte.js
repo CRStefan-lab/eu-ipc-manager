@@ -22,6 +22,7 @@ async function rRap(el){var isEN=CFG.lang==='en';
       '<label class="rap-dflex-aicenter-g6-fs12-m0_0_8"><input type="checkbox" id="rap-trim-pv">'+(isEN?'as meeting minutes (agenda, participants, signatures)':'ca proces-verbal de sedinta (ordine de zi, participanti, semnaturi)')+'</label>'+
       (isEN?'<div class="bg seg"><button class="btn bo" onclick="genWord(genTrimestrial,\'Report Q1\',[1])">Q1</button><button class="btn bo" onclick="genWord(genTrimestrial,\'Report Q2\',[2])">Q2</button><button class="btn bo" onclick="genWord(genTrimestrial,\'Report Q3\',[3])">Q3</button><button class="btn bo" onclick="genWord(genTrimestrial,\'Report Q4\',[4])">Q4</button></div></div>':'<div class="bg seg"><button class="btn bo" onclick="genWord(genTrimestrial,\'Raport T1\',[1])">T1</button><button class="btn bo" onclick="genWord(genTrimestrial,\'Raport T2\',[2])">T2</button><button class="btn bo" onclick="genWord(genTrimestrial,\'Raport T3\',[3])">T3</button><button class="btn bo" onclick="genWord(genTrimestrial,\'Raport T4\',[4])">T4</button></div></div>')+
     (isEN?'<div class="rc"><h3>IPC Committee Meeting Minutes</h3><p><strong>Official record of the committee</strong> (different from the Report): agenda, attendance table with signatures, short summaries referring to the Report as an annex, <strong>decision table with Responsible person and Deadline</strong>, signatures. According to '+cpv('regulations.mainOrder')+' — HAI Prevention Committee.</p>':'<div class="rc"><h3>PV Sedinta'+_teamTag()+'</h3><p><strong>Act oficial al comitetului</strong> (diferit de Raport): ordine de zi, tabel participanti cu semnaturi, rezumate scurte cu trimitere la Raport ca anexa, <strong>tabel decizii cu Responsabil si Termen</strong>, semnaturi. '+(_roTermOn('regulations.mainOrder','OMS 1101/2016')?'Conform Ord. 1101/2016':'In conformitate cu '+esc(cpv('regulations.mainOrder')))+' — Comitetul de Prevenire IAAM.</p>')+
+      '<label class="rap-dflex-aicenter-g6-fs12-m0_0_8"><input type="checkbox" id="rap-pv-full">'+(isEN?'with the full content of the Annual Report (sections 1–9 and charts)':'cu continutul integral al Raportului Anual (sectiunile 1–9 si graficele)')+'</label>'+
       (isEN?'<button class="btn bp" onclick="genWord(genPVCPIAAM,\'Annual IPC Committee Minutes\')">Annual Minutes</button></div>':'<button class="btn bp" onclick="genWord(genPVCPIAAM,\'PV Anual'+_teamTag()+'\')">PV Anual</button></div>')+
     (isEN?'<div class="rc"><h3>HAI Analysis</h3><p>Detailed analysis: wards, organisms, origin, MDR.</p>':'<div class="rc"><h3>Analiza IAAM</h3><p>Analiza detaliata: sectii, germeni, origine, MDR.</p>')+
       (isEN?'<div class="bg"><button class="btn bp" onclick="genWord(genAnalizaIAAMWord,\'HAI Analysis\')">Word</button>':'<div class="bg"><button class="btn bp" onclick="genWord(genAnalizaIAAMWord,\'Analiza IAAM\')">Word</button>')+aiBtn(isEN?'genWord(genAnalizaIAAMWordAI,\'HAI Analysis (AI)\')':'genWord(genAnalizaIAAMWordAI,\'Analiza IAAM (AI)\')')+'<button class="btn bs rap-ml6" onclick="genRegistruIAAMExcel()">'+T('rap_registru_iaam_excel')+'</button></div></div>'+
@@ -482,7 +483,7 @@ async function genAnchetaWord(id){var isEN=CFG.lang==='en';
       kvRow(isEN?'Date of death':'Data decesului',r.date_deces?fmtDate(r.date_deces):'—'),
       kvRow(isEN?'Cause of death in relation to the HAI':'Cauza decesului in raport cu IAAM',dsh(iaamValLabel(r.cauza_deces)))
     ]:[]),
-    kvRow(isEN?'Origin of infection':'Originea infectiei',CFG.origins&&r.origin?(CFG.origins[r.origin]||r.origin):'—'),
+    kvRow(isEN?'Origin of infection':'Originea infectiei',r.origin?originLabel(r.origin,isEN):'—'),
     kvRow(isEN?'Final classification':'Clasificare finala',classifLabel(r)),
     kvRow(isEN?'Classification notes':'Observatii clasificare',dsh(r.classification_note))
   ]),wSp(80));
@@ -950,7 +951,6 @@ async function genRaportAnualWord(){var isEN=CFG.lang==='en';
   const AN=runAllAnalysis(data);const conf=au.filter(p=>p.result==='conform').length;
   const totD=de.reduce((s,r)=>s+CFG.waste_codes.reduce((a,w)=>a+(+r[w.id]||0),0),0);
   const consBio=bi.filter(b=>b.type==='iesire').reduce((s,b)=>s+(+b.value_lei||0),0);
-  const mdr=ia.filter(r=>r.mdr).length;
   // Hospital activity data
   const ha=await getHospitalActivity(y);
   const totalOmZile=await getOmZileForPeriod(y,1,12);
@@ -987,8 +987,9 @@ async function genRaportAnualWord(){var isEN=CFG.lang==='en';
   if(ia.length>0){const WK=[1800,1800,1800,1800,1826];
     const rateStr=iaamRate!==null?fnd(iaamRate,2)+'‰':'—';
     // 0.43 (T3b) - pe iaamRateCases, ca textul si tabelele noi (pana la T3 numara si cazurile infirmate: 39 fata de 38 pe demo); cele infirmate se spun
-    const _iaC=RY.iaC,_mdrC=_iaC.filter(function(r){return r.mdr}).length,_nInf=ia.length-iaamRateCases(ia).length;
-    children.push(new Table({width:{size:9026,type:WidthType.DXA},columnWidths:WK,rows:[wTblHead((isEN?['Total HAI','MDR','Non-MDR','% MDR','Rate/1000 patient-days']:['Total IAAM','MDR','Non-MDR','% MDR','Rata/1000 zile-pac.']),WK),wTblRow([String(_iaC.length),String(_mdrC),String(_iaC.length-_mdrC),fp(_mdrC,_iaC.length),rateStr],WK)]}));
+    const _iaC=RY.iaC,_msC=iaamMdrStats(_iaC),_nInf=ia.length-iaamRateCases(ia).length;
+    children.push(new Table({width:{size:9026,type:WidthType.DXA},columnWidths:WK,rows:[wTblHead((isEN?['Total HAI','Can be MDR','MDR','% MDR','Rate/1000 patient-days']:['Total IAAM','Pot fi MDR','MDR','% MDR','Rata/1000 zile-pac.']),WK),wTblRow([String(_iaC.length),String(_msC.elig),String(_msC.mdr),fp(_msC.mdr,_msC.elig),rateStr],WK)]}));
+    children.push(wP(iaamMdrNote(_msC,isEN),{size:18,italics:true}));   // 1.2
     if(_nInf>0)children.push(wP(isEN?_nInf+enPl(_nInf,' ruled-out case recorded in the year is not counted.',' ruled-out cases recorded in the year are not counted.'):_nInf+' caz(uri) infirmat(e) inregistrat(e) in an nu se numara.',{size:18,italics:true,color:WC.gray}));
     _rpIaamBySec(RY,children,isEN?'1.1. Distribution by ward, with organisms':'1.1. Distributia pe sectii, cu germenii');
     _rpIaamSpectrum(RY,children,isEN?'1.2. Aetiological spectrum':'1.2. Spectru etiologic');
@@ -1066,7 +1067,8 @@ async function genRaportAnualWord(){var isEN=CFG.lang==='en';
   const desRows=[];CFG.waste_codes.forEach((w,wi)=>{const cells=[w.code];let tot=0;MO.forEach((_,mi)=>{const v=+(byMD[mi+1]?.[w.id])||0;tot+=v;cells.push(v>0?fnr(v,1):'')});cells.push(fnr(tot,1));   /* 1.0 G0-c (N9): fnr, separatorul de mii */if(!(tot>0))return;/* 0.20 (R2 §1.10; CPIAAM 14.1) cod inactiv fara date: fara rand gol */desRows.push(wTblRow(cells,WD,wi%2===1))});
   children.push(new Table({width:{size:9026,type:WidthType.DXA},columnWidths:WD,rows:[wTblHead([isEN?'Code':'Cod',...MO,'TOTAL'],WD),...desRows]}));
   // Deseuri KPIs from hospital_activity
-  if(totalOmZile>0){children.push(wSp(40));children.push(wP(isEN?'Indicators: '+fn(Math.round(totD*1000/totalOmZile*100)/100)+' kg waste/1000 patient-days | '+(totalExt>0?fn(Math.round(totD/totalExt*100)/100)+' kg/discharged patient':''):'Indicatori: '+fn(Math.round(totD*1000/totalOmZile*100)/100)+' kg deseuri/1000 zile-pat | '+(totalExt>0?fn(Math.round(totD/totalExt*100)/100)+' kg/pacient externat':''),{size:20}))}
+  // 1.2: lunile cu cantitati si cu numitor (wasteRates)
+  const _wr=data.wasteR;if(_wr&&_wr.perDay!==null){children.push(wSp(40));children.push(wP(isEN?'Indicators: '+fn(Math.round(_wr.perDay*1000*100)/100)+' kg waste/1000 patient-days'+_wr.part+' | '+(_wr.perExt!==null?fn(Math.round(_wr.perExt*100)/100)+' kg/discharged patient':''):'Indicatori: '+fn(Math.round(_wr.perDay*1000*100)/100)+' kg deseuri/1000 zile-pat'+_wr.part+' | '+(_wr.perExt!==null?fn(Math.round(_wr.perExt*100)/100)+' kg/pacient externat':''),{size:20}))}
   var _s3=0;if(de.length>0){_rpWasteMonths(RY,children,'3.'+(++_s3)+(isEN?'. Monthly trend':'. Dinamica lunara'))}
   addRecs(children,AN.deseuri,'3.'+(++_s3)+'.'+(isEN?' Waste recommendations':' Recomandari Deseuri'));
 
@@ -1088,23 +1090,23 @@ async function genRaportAnualWord(){var isEN=CFG.lang==='en';
     const totalDDD=atb.reduce((s,r)=>s+_dddRec(r),0);
     const _j01=atb.filter(function(x){return awareInScope(atcRouteCanon(x.atc,x.atb_name,x.route))&&_awareRec(x)!=='U'});   // 1.0 D6 (b): numitorul ECDC   // 1.0 G3-d: fara cale necunoscuta
     const j01DDD=_j01.reduce((s,x)=>s+_dddRec(x),0);
-    const ddd100=totalOmZile>0?fnd(totalDDD/totalOmZile*100,2):'—';
+    const ddd100=data.dddR.rate!==null?fnd(data.dddR.rate,2):'—';   // 1.2: lunile cu consum si zile-pacient (dddR)
     const access=_j01.filter(x=>_awareRec(x)==='A').reduce((s,x)=>s+_dddRec(x),0);
     const watch=_j01.filter(x=>_awareRec(x)==='W').reduce((s,x)=>s+_dddRec(x),0);
     const reserve=_j01.filter(x=>_awareRec(x)==='R').reduce((s,x)=>s+_dddRec(x),0);
     // 1.0 G3-d: dozele cu cale necunoscuta (fosfomicina / minociclina) ies din numitorul procentelor si se spun sub tabel
-    const _unkA=atb.filter(x=>_awareRec(x)==='U').reduce((s,x)=>s+_dddRec(x),0),_totA=totalDDD-_unkA;
+    const _unkA=atb.filter(x=>_awareRec(x)==='U').reduce((s,x)=>s+_dddRec(x),0),_totA=j01DDD;   // 1.2: acelasi numitor ca tabelul de dedesubt si pagina (awareInScope); era tot consumul
     const pctAccess=_totA>0?(access/_totA*100):0;
     // KPI paragraph
-    children.push(wP((isEN?'DDD/100 patient-days: ':'DDD/100 zile-pat: ')+ddd100+' | Access: '+fnd(pctAccess,1)+'% | Watch: '+(_totA>0?fnd(watch/_totA*100,1):'0')+'% | Reserve: '+(_totA>0?fnd(reserve/_totA*100,1):'0')+'%',{size:20,bold:true}));   // 1.0: separatoarele limbii (fnd), ca restul sectiunii
+    children.push(wP((isEN?'DDD/100 patient-days: ':'DDD/100 zile-pat: ')+ddd100+data.dddR.part+' | Access: '+fnd(pctAccess,1)+'% | Watch: '+(_totA>0?fnd(watch/_totA*100,1):'0')+'% | Reserve: '+(_totA>0?fnd(reserve/_totA*100,1):'0')+'%',{size:20,bold:true}));   // 1.0: separatoarele limbii (fnd), ca restul sectiunii
     children.push(wSp(40));
     // AWaRe distribution table
     // 1.0 G3-d (b2): coloana „Status OMS” (Conform / Sub tinta fata de 60 %, fara document) a iesit; latimile reimpartite pe 9 026
-    const W5=[3500,1800,1863,1863];
+    const W5=[3500,1800,1863,1863],_nS=k=>String(new Set(_j01.filter(x=>_awareRec(x)===k).map(x=>atcRouteCanon(x.atc,x.atb_name,x.route))).size);   // 1.2: substante, nu inregistrari
     children.push(new Table({width:{size:9026,type:WidthType.DXA},columnWidths:W5,rows:[wTblHead(isEN?['AWaRe classification','No. of substances','Total DDD','% Total']:['Clasificare AWaRe','Nr. substante','DDD total','% Total'],W5),
-      wTblRow(['Access',String(_j01.filter(x=>_awareRec(x)==='A').length),fnd(access,1),j01DDD>0?fp(access,j01DDD):'—'],W5),
-      wTblRow(['Watch',String(_j01.filter(x=>_awareRec(x)==='W').length),fnd(watch,1),j01DDD>0?fp(watch,j01DDD):'—'],W5,true),
-      wTblRow(['Reserve',String(_j01.filter(x=>_awareRec(x)==='R').length),fnd(reserve,1),j01DDD>0?fp(reserve,j01DDD):'—'],W5),
+      wTblRow(['Access',_nS('A'),fnd(access,1),j01DDD>0?fp(access,j01DDD):'—'],W5),
+      wTblRow(['Watch',_nS('W'),fnd(watch,1),j01DDD>0?fp(watch,j01DDD):'—'],W5,true),
+      wTblRow(['Reserve',_nS('R'),fnd(reserve,1),j01DDD>0?fp(reserve,j01DDD):'—'],W5),
       wTblRow([{text:'TOTAL',bold:true},{text:String(atb.length),bold:true},{text:fnd(totalDDD,1),bold:true},{text:'100%',bold:true}],W5,true)]}));
     var _unkG=atb.reduce(function(s,x){return s+_dddUnkG(x)},0);   // 1.0 G3-d (b1): gramele de fosfomicina fara cale (DDD necalculabil)
     var _legN=atb.filter(atbQtyLegacyMu).length;   // 1.0 D3: colistina veche in grame
@@ -1480,7 +1482,7 @@ async function genRegistruIAAMExcel(){var isEN=CFG.lang==='en';
       detLabel(r.detection),hasGerm?(isEN?'Yes':'Da'):(isEN?'No':'Nu'),germNames,
       r.mdr?(isEN?'Yes':'Da'):(isEN?'No':'Nu'),mdrTypes,probeTypes,
       iaamCatLabel(r.iaam_category||r.infection_type),
-      CFG.origins&&r.origin?CFG.origins[r.origin]||r.origin:'',
+      r.origin?originLabel(r.origin,isEN):'',
       // v13.48 - eticheta lizibila in loc de valoarea enum bruta
       classifLabel(r)
     ],2));
@@ -1495,7 +1497,8 @@ async function genRegistruIAAMExcel(){var isEN=CFG.lang==='en';
 }
 
 // 0.38 (P8) - editia EU: tabelul de acoperire sectie × familie din pagina principala a Autocontrolului, pe anul raportului (tot anul, toate
-// structurile): data ultimului test, ✓ conform / ! neconform / — netestat. Aceleasi functii ca pagina (_acHomeFams, _acLastState).
+// structurile). 1.2 (A4): teste · NC (% conforme), ca pe pagina; ✓ toate conforme / ! cel putin un neconform / — netestat; sectiile in ordine alfabetica.
+// Aceleasi functii ca pagina (_acHomeFams, _acSecCount).
 async function _wAcCoverage(children,y,isEN){
   const secs=CFG.sections||[];if(!secs.length)return;
   const fams=await _acHomeFams(secs,{year:y,whole:true});
@@ -1504,13 +1507,13 @@ async function _wAcCoverage(children,y,isEN){
   const grps=[['spital',isEN?'Hospital':'Spital'],['spzi',isEN?'Day Hospital':'Spitalizare de Zi'],['ambul',isEN?'Outpatient':'Ambulatoriu']];
   const rows=[wTblHead([isEN?'Section':'Sectie'].concat(fams.map(function(f){return hdr[f.k]})),W)];
   grps.forEach(function(g){
-    const gl=secs.filter(function(s){return secGroupOf(s)===g[0]});if(!gl.length)return;
+    const gl=secs.filter(function(s){return secGroupOf(s)===g[0]}).sort(function(a,b){return sn(a).localeCompare(sn(b))});if(!gl.length)return;
     rows.push(wTblRow([{text:g[1],bold:true},'','','',''],W,true));
-    gl.forEach(function(s){rows.push(wTblRow([sn(s)].concat(fams.map(function(f){var b=_acLastState(f,s.id);return b?(b.bad?'! ':b.ok?'✓ ':'')+fmtDate(b.last):'—'})),W,false))});
+    gl.forEach(function(s){rows.push(wTblRow([sn(s)].concat(fams.map(function(f){var c=_acSecCount(f,s.id);return c?(c.bad?'! ':c.ok?'✓ ':'')+_acCountTxt(c)+(c.n?' ('+fnd(c.pct,1)+'%)':''):'—'})),W,false))});
   });
-  children.push(wSp(60));children.push(wH2(isEN?'1.1 Coverage by family — last test in '+y:'1.1 Acoperirea pe familii — ultimul test din '+y,WC.teal));children.push(wSp(40));
+  children.push(wSp(60));children.push(wH2(isEN?'1.1 Coverage by family — tests and non-compliant in '+y:'1.1 Acoperirea pe familii — teste si neconforme in '+y,WC.teal));children.push(wSp(40));
   children.push(new Table({width:{size:9026,type:WidthType.DXA},columnWidths:W,rows:rows}));
-  children.push(wP(isEN?'✓ last test compliant · ! last test non-compliant · — not tested in '+y:'✓ ultimul test conform · ! ultimul test neconform · — netestat in '+y,{size:18,italics:true}));
+  children.push(wP(isEN?'In the cell: tests · non-compliant (NC), with the share of compliant tests. ✓ all tests compliant · ! at least one non-compliant test · — not tested in '+y:'In celula: teste · neconforme (NC), cu procentul testelor conforme. ✓ toate testele conforme · ! cel putin un test neconform · — netestat in '+y,{size:18,italics:true}));
 }
 // ── Analiza Autocontrol (v12.59: extins cu ATP si UV Check) ──
 async function genAnalizaAutoWord(){var isEN=CFG.lang==='en';
@@ -1668,10 +1671,9 @@ async function genAnalizaDesWord(){var isEN=CFG.lang==='en';
   children.push(new Table({width:{size:9026,type:WidthType.DXA},columnWidths:WD,rows:[wTblHead([isEN?'Code':'Cod',...MO,'TOTAL'],WD),...desRows]}));
   // Benchmark kg/om-zi
   try{
-    var totD=de.reduce(function(s,r){return s+(CFG.waste_codes||[]).reduce(function(a,w){return a+(+r[w.id]||0)},0)},0);
-    var totalOmZ=await getOmZileForPeriod(y,1,12);
     // 1.0 G0-e (A20, C21): sectiunea doar cu o valoare de referinta; eticheta e indicatorul, fara „Indicator:” in coloana Indicator
-    var _wbm=totalOmZ>0?[{label:isEN?'kg waste / patient-day':'Indicator kg deseuri / om-zi',userValue:Math.round(totD/totalOmZ*100)/100,userUnit:isEN?'kg/patient-day':'kg/om-zi',bmKey:['deseuri','kg_per_patient_day']}]:[];
+    var _wbR=wasteRates(de,await getHospitalActivity(y),y);   // 1.2: lunile cu cantitati si zile-pacient
+    var _wbm=_wbR.perDay!==null?[{label:isEN?'kg waste / patient-day':'Indicator kg deseuri / om-zi',userValue:Math.round(_wbR.perDay*100)/100,userUnit:isEN?'kg/patient-day':'kg/om-zi',bmKey:['deseuri','kg_per_patient_day']}]:[];
     if(bmHasAny(_wbm)){
       children.push(wSp(60));children.push(wH2(isEN?'3. Comparison with reference values':'3. Comparatie cu Referinte',WC.amber));children.push(wSp(40));
       children.push(wBenchmarkPanel(_wbm));
@@ -1697,7 +1699,7 @@ function _tqFigures(X){
   var totDes=(X.de||[]).reduce(function(s,r){return s+(CFG.waste_codes||[]).reduce(function(a,w){return a+(+r[w.id]||0)},0)},0);
   var ddd=(X.atb||[]).reduce(function(s,r){return s+_dddRec(r)},0),omz=X.omZile||0,omzR=X.omZileR!=null?X.omZileR:omz;
   return {omz:omz>0?omz:null,cases:iaC.length,rate:omzR>0?iaC.length/omzR*1000:null,au:au.length,conf:au.length?conf/au.length*100:null,des:totDes,
-    ddd100:omz>0&&(X.atb||[]).length?ddd/omz*100:null,audits:(X.audits||[]).length,trainings:(X.trainings||[]).length,
+    ddd100:X.dddR?X.dddR.rate:(omz>0&&(X.atb||[]).length?ddd/omz*100:null),audits:(X.audits||[]).length,trainings:(X.trainings||[]).length,
     has:(X.ia||[]).length+au.length+(X.de||[]).length+(X.atb||[]).length+(X.audits||[]).length+(X.trainings||[]).length>0||omz>0};
 }
 // tabelul de comparatie pe o axa: Indicator | perioada de comparatie | perioada raportului | Delta | Tendinta
@@ -1765,9 +1767,9 @@ async function _rpData(y,m1,m2){var isEN=CFG.lang==='en';
   R.prot=atpStats(R.atpAll,'protein');R.uvP=R.uv.filter(function(r){return r.result==='pass'}).length;
   R.confAu=R.au.filter(function(r){return r.result==='conform'}).length;
   R.totDes=R.de.reduce(function(s,r){return s+CFG.waste_codes.reduce(function(a,w){return a+(+r[w.id]||0)},0)},0);
-  R.mdr=R.iaC.filter(function(r){return r.mdr}).length;
+  R.mdrS=iaamMdrStats(R.iaC);R.mdr=R.mdrS.mdr;
   R.totalDDD=R.atb.reduce(function(s,r){return s+_dddRec(r)},0);
-  R.ddd100=R.omZ>0&&R.atb.length>0?fnd(R.totalDDD/R.omZ*100,2):'—';
+  R.ddd100=R.d.dddR.rate!==null?fnd(R.d.dddR.rate,2):'—';   // 1.2: lunile cu consum si zile-pacient
   R.biY=(await ga('biocide')).filter(function(r){return r.year===y});
   R.dtStart='01.'+String(m1).padStart(2,'0')+'.'+y;R.dtEnd=new Date(y,m2,0).getDate()+'.'+String(m2).padStart(2,'0')+'.'+y;
   return R;
@@ -1839,7 +1841,7 @@ function _rpIaamSpectrum(R,c,h2){var isEN=R.isEN,iaC=R.iaC;_rpH2(c,h2);
 // originea infectiei, cu concluzia scrisa din cifre
 function _rpIaamOrigin(R,c,h2){var isEN=R.isEN,iaC=R.iaC;_rpH2(c,h2);
   var orC={};iaC.forEach(function(r){var k=r.origin||'';orC[k]=(orC[k]||0)+1});
-  var orLbl=function(k){return k?((CFG.origins&&CFG.origins[k])||k):(isEN?'(not filled in)':'(necompletat)')};
+  var orLbl=function(k){return k?originLabel(k,isEN):(isEN?'(not filled in)':'(necompletat)')};
   c.push(_rpT([5500,1763,1763],isEN?['Origin','Cases','%']:['Origine','Cazuri','%'],Object.keys(orC).sort(function(a,b){return orC[b]-orC[a]}).map(function(k,i){return wTblRow([orLbl(k),String(orC[k]),fp(orC[k],iaC.length)],[5500,1763,1763],i%2===1)}),true));
   var nCur=orC.internare_curenta||0,nImp=(orC.acelasi_spital||0)+(orC.alt_spital||0)+(orC.ltcf||0),nCom=orC.comunitara||0,nUnk=(orC.nespecificat||0)+(orC['']||0);
   var oParts=[];
@@ -1947,19 +1949,23 @@ function _rpCompare(R,c){var isEN=R.isEN;
   if(!fL.has)c.push(wP(isEN?'No data for '+R.labLY+'.':'Nu exista date pentru '+R.labLY+'.',{size:18,italics:true,color:WC.gray}));
 }
 // ── corpul raportului / PV-ului (sectiunile 0–9), pe perioada R; intoarce fraza activitatii pentru concluzii ──
+// 1.2 (comparatia cu CPIAAM 14.27) - tabelul „Sumar executiv”, scos din _rpBody ca sa-l foloseasca si PV-ul anual scurt; textul neschimbat.
+function _rpSummaryTable(R){var isEN=R.isEN,y=R.y,q=R.q,qR=R.qR,iaC=R.iaC,au=R.au,audits=R.audits,trainings=R.trainings;
+  var WS=[5000,4026];
+  return _rpT(WS,R.year?(isEN?['Indicator','Value '+y]:['Indicator','Valoare '+y]):(isEN?['Indicator','Value Q'+q]:['Indicator','Valoare T'+qR]),[
+    wTblRow([isEN?'HAI cases':'Cazuri IAAM',String(iaC.length)],WS),
+    wTblRow([isEN?'HAI rate ‰':'Rata IAAM ‰',R.iaamRate!==null?fnd(R.iaamRate,2)+'‰':'—'],WS,true),
+    wTblRow([isEN?'QC samples':'Probe autocontrol',au.length+' ('+fp(R.confAu,au.length)+(isEN?' compliance)':' conformitate)')],WS),
+    wTblRow([isEN?'Total waste':'Deseuri totale',fnr(R.totDes,1)+' kg'+(R.d.wasteR&&R.d.wasteR.perDay!==null?' ('+fnd(R.d.wasteR.perDay*1000,2)+(isEN?'/1000 patient-days':'/1000 zile-pat')+R.d.wasteR.part.replace(/^ \((.*)\)$/,', $1')+')':'')],WS,true),
+    wTblRow([isEN?'DDD/100 patient-days':'DDD/100 zile-pat',R.ddd100+R.d.dddR.part],WS),
+    wTblRow([isEN?'Audits performed':'Audituri efectuate',String(audits.length)],WS,true),
+    wTblRow([isEN?'Training sessions':'Sesiuni instruire',String(trainings.length)],WS)]);
+}
 async function _rpBody(R,body,pv){var isEN=R.isEN,y=R.y,q=R.q,qR=R.qR;
   const iaC=R.iaC,au=R.au,de=R.de,bi=R.bi,atb=R.atb,audits=R.audits,trainings=R.trainings,AN=R.AN;
   // 0. SUMAR EXECUTIV
   body.push(wH1(R.year?(isEN?'Executive Summary — '+y:'Sumar Executiv — '+y):(isEN?'Executive Summary — Q'+q+' '+y:'Sumar Executiv — T'+qR+' '+y)));body.push(wSp(40));
-  var WS=[5000,4026];
-  body.push(_rpT(WS,R.year?(isEN?['Indicator','Value '+y]:['Indicator','Valoare '+y]):(isEN?['Indicator','Value Q'+q]:['Indicator','Valoare T'+qR]),[
-    wTblRow([isEN?'HAI cases':'Cazuri IAAM',String(iaC.length)],WS),
-    wTblRow([isEN?'HAI rate ‰':'Rata IAAM ‰',R.iaamRate!==null?fnd(R.iaamRate,2)+'‰':'—'],WS,true),
-    wTblRow([isEN?'QC samples':'Probe autocontrol',au.length+' ('+fp(R.confAu,au.length)+(isEN?' compliance)':' conformitate)')],WS),
-    wTblRow([isEN?'Total waste':'Deseuri totale',fnr(R.totDes,1)+' kg'+(R.omZ>0?' ('+fnd(R.totDes*1000/R.omZ,2)+(isEN?'/1000 patient-days)':'/1000 zile-pat)'):'')],WS,true),
-    wTblRow([isEN?'DDD/100 patient-days':'DDD/100 zile-pat',R.ddd100],WS),
-    wTblRow([isEN?'Audits performed':'Audituri efectuate',String(audits.length)],WS,true),
-    wTblRow([isEN?'Training sessions':'Sesiuni instruire',String(trainings.length)],WS)]));
+  body.push(_rpSummaryTable(R));
 
   // 1. ACTIVITATEA SPITALULUI + OCUPAREA PE SECTIE
   body.push(wPB());body.push(wH1(R.year?(isEN?'1. Hospital Activity '+y:'1. Miscarea Bolnavilor '+y):(isEN?'1. Hospital Activity — Q'+q:'1. Miscarea Bolnavilor — T'+qR)));body.push(wSp(40));
@@ -1975,7 +1981,8 @@ async function _rpBody(R,body,pv){var isEN=R.isEN,y=R.y,q=R.q,qR=R.qR;
   if(iaC.length>0){
     var rateStr=R.iaamRate!==null?fnd(R.iaamRate,2)+'‰':'—';
     var WK=[1800,1800,1800,1800,1826];
-    body.push(_rpT(WK,isEN?['Total HAI','MDR','Non-MDR','% MDR','Rate/1000 patient-days']:['Total IAAM','MDR','Non-MDR','% MDR','Rata/1000 zile-pac.'],[wTblRow([String(iaC.length),String(R.mdr),String(iaC.length-R.mdr),fp(R.mdr,iaC.length),rateStr],WK)]));
+    body.push(_rpT(WK,isEN?['Total HAI','Can be MDR','MDR','% MDR','Rate/1000 patient-days']:['Total IAAM','Pot fi MDR','MDR','% MDR','Rata/1000 zile-pac.'],[wTblRow([String(iaC.length),String(R.mdrS.elig),String(R.mdr),fp(R.mdr,R.mdrS.elig),rateStr],WK)]));
+    body.push(wP(iaamMdrNote(R.mdrS,isEN),{size:18,italics:true}));   // 1.2
     if(nInf>0)body.push(wP(isEN?nInf+enPl(nInf,' ruled-out case',' ruled-out cases')+' recorded in the '+(R.year?'year':'quarter')+enPl(nInf,' is not counted.',' are not counted.'):nInf+' caz(uri) infirmat(e) inregistrat(e) in '+(R.year?'an':'trimestru')+' nu se numara.',{size:18,italics:true,color:WC.gray}));
     _rpIaamMonths(R,body,isEN?'2.1. Distribution by month':'2.1. Distributia pe luni');
     _rpIaamBySec(R,body,isEN?'2.2. Distribution by ward, with organisms':'2.2. Distributia pe sectii, cu germenii');
@@ -2035,13 +2042,13 @@ async function _rpBody(R,body,pv){var isEN=R.isEN,y=R.y,q=R.q,qR=R.qR;
   R.access=0;R.watch=0;R.reserve=0;
   if(atb.length>0){
     body.push(_rpCtx(isEN?'Antibiotic consumption in '+R.QLY+' from the Antibiotic consumption module: DDD from the ATC code and the grams, AWaRe classification of the WHO.':'Consumul de antibiotice din '+R.QLY+', din modulul Consum antibiotice: DDD din codul ATC si grame, clasificarea AWaRe a OMS.'));
-    R.access=atb.filter(function(r){return _awareRec(r)==='A'}).reduce(function(s,r){return s+_dddRec(r)},0);
-    R.watch=atb.filter(function(r){return _awareRec(r)==='W'}).reduce(function(s,r){return s+_dddRec(r)},0);
-    R.reserve=atb.filter(function(r){return _awareRec(r)==='R'}).reduce(function(s,r){return s+_dddRec(r)},0);
+    // 1.2 (verificarea de ansamblu): numitorul ECDC (awareInScope), ca pagina si Raportul Anual; era tot consumul fara dozele cu cale necunoscuta
+    var _aw=function(k){return atb.filter(function(r){return _awareRec(r)===k&&awareInScope(atcRouteCanon(r.atc,r.atb_name,r.route))}).reduce(function(s,r){return s+_dddRec(r)},0)};
+    R.access=_aw('A');R.watch=_aw('W');R.reserve=_aw('R');R.awDDD=atb.filter(function(r){return _awareRec(r)!=='U'&&awareInScope(atcRouteCanon(r.atc,r.atb_name,r.route))}).reduce(function(s,r){return s+_dddRec(r)},0);
     // 1.0 G3-d: dozele cu cale necunoscuta ies din numitor si se spun
     R.unkRoute=atb.filter(function(r){return _awareRec(r)==='U'}).reduce(function(s,r){return s+_dddRec(r)},0);
-    var pctAccess=(R.totalDDD-R.unkRoute)>0?(R.access/(R.totalDDD-R.unkRoute)*100):0;
-    body.push(wP((isEN?'DDD/100 patient-days: ':'DDD/100 zile-pat: ')+R.ddd100+' | Access: '+fnd(pctAccess,1)+'%',{size:20,bold:true}));body.push(wSp(40));
+    var pctAccess=R.awDDD>0?(R.access/R.awDDD*100):0;
+    body.push(wP((isEN?'DDD/100 patient-days: ':'DDD/100 zile-pat: ')+R.ddd100+R.d.dddR.part+' | Access: '+fnd(pctAccess,1)+'%',{size:20,bold:true}));body.push(wSp(40));
     R.unkG=atb.reduce(function(s,r){return s+_dddUnkG(r)},0);   // 1.0 G3-d (b1)
     var _legN2=atb.filter(atbQtyLegacyMu).length;   // 1.0 D3
     if(R.unkRoute>0||R.unkG>0||_legN2>0)body.push(wP(awareUnknownNote(R.unkRoute,isEN,dddUnkMap(atb),_legN2),{size:18,italics:true}));   // 1.0 D1: gramele pe cod   // 1.0 G3-d
@@ -2323,7 +2330,13 @@ async function _pvSkeleton(P,S){var isEN=CFG.lang==='en';
     return children;
 }
 
-async function genPVCPIAAM(){var isEN=CFG.lang==='en';
+async function genPVCPIAAM(opts){var isEN=CFG.lang==='en';
+  // 1.2 (comparatia cu CPIAAM 14.27) - PV-ul anual e scurt implicit, ca in CPIAAM (cardul promite „rezumate scurte cu trimitere la Raport ca anexa”):
+  // la III doar tabelul „Sumar executiv”, cu trimitere la Raportul Anual (Anexa 2), fara graficele de sinteza; masurile (IV) si concluziile
+  // numerotate (VI) raman, din aceleasi cifre. Bifa „cu continutul integral” (rap-pv-full) da documentul de la 0.43 T3, neschimbat.
+  // Bifa se citeste inainte de primul await (pagina poate fi alta dupa el).
+  var _fullEl=(typeof document!=='undefined'&&document.getElementById)?document.getElementById('rap-pv-full'):null;
+  var full=opts&&opts.full!=null?!!opts.full:!!(_fullEl&&_fullEl.checked);
   showGen(isEN?'Generating the IPC committee meeting minutes...':'Se genereaza PV Sedinta'+_teamTag()+'...');
   try{
     // 0.43 (T3) - PV-ul anual = _pvSkeleton + acelasi continut ca raportul trimestrial, pe an (_rpData(an,1,12)): sectiunile 0–9 (_rpBody), masurile
@@ -2336,14 +2349,16 @@ async function genPVCPIAAM(){var isEN=CFG.lang==='en';
     const ny=y+1;
     const body=[];
     const actConcl=await _rpBody(R,body,true);
-    const measures=_rpMeasures(R),conclusions=_rpConclusions(R,actConcl),charts=await _rpCharts(R);
+    const measures=_rpMeasures(R),conclusions=_rpConclusions(R,actConcl),charts=full?await _rpCharts(R):[];
     const children=await _pvSkeleton({y:y,reviewEn:'ANNUAL REVIEW — YEAR '+y,reviewRo:'ANALIZA ANUALA — ANUL '+y,nrYear:y+1,footerEn:'Annual minutes '+y,footerRo:'PV Anual '+y},{
     agenda:_rpAgenda(R),
     iii:async function(children){
     children.push(wH1(isEN?'III. PROCEEDINGS OF THE MEETING':'III. DESFASURAREA SEDINTEI',WC.navy));children.push(wSp(40));
     children.push(wP(isEN?(coord.name||'The IPC coordinator')+' presented the summary of the IPC team activity in '+y+', referring to the attached Annual Report (Annex 2) for the technical and analytical details.':(coord.name||'Coordonatorul '+_team('g'))+' a prezentat rezumatul activitatii '+_team('g')+' in anul '+y+', cu trimitere la Raportul Anual atasat (Anexa 2) pentru detaliile tehnice si analitice.',{size:20}));
     children.push(wSp(60));
-    children.push(...body);
+    if(full)children.push(...body);
+    else{children.push(_rpSummaryTable(R));children.push(wSp(40));
+      children.push(wP(isEN?'The analysis by section (hospital activity, HAI, quality control, waste, biocides, antibiotics, audits, training, comparison with the previous year) is in the Annual Report, Annex 2; the conclusions below are drawn from it.':'Analiza pe sectiuni (miscarea bolnavilor, IAAM, autocontrol, deseuri, biocide, antibiotice, audituri, instruire, comparatia cu anul anterior) este in Raportul Anual, Anexa 2; concluziile de mai jos sunt trase din ea.',{size:20,italics:true}));}
     },
     iv:async function(children){
     children.push(wPB());

@@ -36,7 +36,11 @@ async function docText(p, click) {
 }
 const main = p => p.evaluate(() => document.getElementById('app-mn').innerText);
 const preview = p => p.evaluate(() => (document.getElementById('f-atp-result-preview') || {}).innerText || '');
-async function goAtp(p, t = 'atp') { await p.evaluate(() => nav('autocontrol')); await p.waitForTimeout(700); await p.click('#app-mn [onclick="setAutoType(\'' + t + '\')"], #app-mn [onclick="_acFamTab(\'' + t + '\')"]'); await p.waitForTimeout(700) }   // 0.38 P6: in editia EU fila are _acFamTab
+async function goAtp(p, t = 'atp', v = 'lst') { await p.evaluate(() => nav('autocontrol')); await p.waitForTimeout(700); await p.click('#app-mn [onclick="setAutoType(\'' + t + '\')"], #app-mn [onclick="_acFamTab(\'' + t + '\')"]'); await p.waitForTimeout(700); await viewL(p, v) }
+// Probe 2026-12-13 (P2-P3): fiecare modul are vederile Situatia ('sit': povestea, matricea) si Lista ('lst': filtrele, tabelul); goAtp duce implicit in Lista
+async function viewL(p, v) { if (await p.evaluate(v => _acView !== v, v)) { await p.click(`#app-mn [onclick="_acViewTab('${v}')"]`); await p.waitForTimeout(600) } }
+// cifra n a povestii (0 procentul, 1 cate, 2 neconforme, 3 se repeta)
+const figB = (p, n) => p.evaluate(n => { const f = [...document.querySelectorAll('#app-mn .ac-st-big .ac-st-f')][n]; return f ? f.querySelector('b').innerText.trim() : null }, n);   // 0.38 P6: in editia EU fila are _acFamTab
 async function openNew(p) { await p.click('#app-mn .btn.bp[onclick^="editAtp("]'); await p.waitForSelector('#f-atp-type', { timeout: 5000 }); await p.waitForTimeout(200) }
 const recs = (p, reg) => p.evaluate(async g => (await ga('atp')).filter(r => r.reg_number === g), reg);
 
@@ -49,18 +53,18 @@ const recs = (p, reg) => p.evaluate(async g => (await ga('atp')).filter(r => r.r
     await p.evaluate(async l => { if (CFG.lang !== l) await toggleLang(); A.year = 2026 }, lang); await p.waitForTimeout(1200);
     console.log('\n── ' + lang.toUpperCase() + ' ──');
     const PT = 'prot';   // 0.38 (P3): fila testelor de proteine (0.41 P2: fila comuna ATP / Proteine a iesit)
-    await goAtp(p);
+    await goAtp(p, 'atp', 'sit');
     const tab = await p.evaluate(() => (document.querySelector('#app-mn [onclick="setAutoType(\'atp\')"], #app-mn [onclick="_acFamTab(\'atp\')"]') || {}).innerText || '');
     const before = await p.evaluate(async () => { const l = (await ga('atp')).filter(r => r.year === 2026); return { atp: l.filter(r => atpTestType(r) === 'atp').length, prot: l.filter(r => atpTestType(r) === 'protein').length } });
     let pg = await main(p);
     {
       const tab2 = await p.evaluate(() => (document.querySelector('#app-mn [onclick="setAutoType(\'prot\')"], #app-mn [onclick="_acFamTab(\'prot\')"]') || {}).innerText || '');
       ok('EU (P3): doua file, „ATP” si „Protein residue” / „Proteine”', [tab.trim(), tab2.trim()], ['ATP', E ? 'Protein residue' : 'Proteine']);
-      has('EU (P3): modulul ATP numara doar ATP (' + before.atp + ')', pg, new RegExp((E ? 'ATP TESTS \\(FULL YEAR\\)' : 'PROBE ATP \\(ANUL COMPLET\\)') + '\\s*' + before.atp + '\\b'));
-      await goAtp(p, PT); pg = await main(p);
-      has('EU (P3-P4): fila proteinelor numara doar proteinele (' + before.prot + ')', pg, new RegExp((E ? 'PROTEIN RESIDUE TESTS( \\(FULL YEAR\\))?' : 'TESTE DE PROTEINE( \\(ANUL COMPLET\\))?') + '\\s*' + before.prot + '\\b'));
+      ok('EU (P3): modulul ATP numara doar ATP (' + before.atp + ') — cifra „teste facute” a povestii (Probe P3)', await figB(p, 1), String(before.atp));
+      await goAtp(p, PT, 'sit'); pg = await main(p);
+      ok('EU (P3-P4): fila proteinelor numara doar proteinele (' + before.prot + ') — cifra „teste facute”', await figB(p, 1), String(before.prot));
     }
-    has('cardul de conformitate a proteinelor exista', pg, E ? /PROTEIN RESIDUE COMPLIANCE \(INITIAL\)/ : /CONFORMITATE PROTEINE \(INIȚIAL\)/);
+    has('povestea proteinelor: titlul spune conformitatea la citirea initiala (Probe P3, in locul cardului)', pg, E ? /Protein residue compliance \(initial reading\) in / : /Conformitatea la proteine \(citirea initiala\) in /);
 
     // ── test nou de proteine ──
     const REG = 'P-' + lang + '/2026';
@@ -85,10 +89,11 @@ const recs = (p, reg) => p.evaluate(async g => (await ga('atp')).filter(r => r.r
     await p.click('#mov .btn.bp[onclick^="saveAtp("]'); await p.waitForTimeout(800);
     let r = (await recs(p, REG))[0];
     ok('salvat: test_type protein, probe_type, culoarea, lotul, citirea kitului (EU); fara RLU si fara suprafata ATP', r && [r.test_type, !!r.probe_type, r.protein_result, r.protein_repeat, r.kit_lot, r.kit_reading, 'rlu_value' in r, 'surface_type' in r], ['protein', true, 'caution', null, 'PC-2610', ed === 'en' ? '!' : undefined, false, false]);
-    pg = await main(p);
+    pg = await main(p);   // Situatia: povestea
+    await viewL(p, 'lst');
     const row = await p.evaluate(g => { const tr = [...document.querySelectorAll('#app-mn table.dt tbody tr')].find(t => t.innerText.indexOf(g) >= 0); return tr ? tr.innerText : '' }, REG);
     has('EU (P4): randul din tabel: coloana „Kit” (lotul, citirea kitului), eticheta treptei, insigna „NC !”', row, E ? /lot PC-2610[\s\S]*reading ![\s\S]*Trace \(borderline\)[\s\S]*NC !/ : /lot PC-2610[\s\S]*citire ![\s\S]*atentie[\s\S]*NC !/);
-    has('cardul proteinelor: „din care atentie”', pg, E ? /of which trace \(borderline\): \d/ : /din care atenție: \d/);
+    has('povestea proteinelor: „din care N cu atentie”', pg, E ? /of which \d+ trace/ : /din care \d+ cu atentie/);
     // editarea: curat la retest; campurile interne raman, culoarea retestului se salveaza
     await p.click('#app-mn table.dt button[onclick="editAtp(&quot;' + r.id + '&quot;)"], #app-mn table.dt button[onclick=\'editAtp(' + JSON.stringify(r.id) + ')\']').catch(async () => { await p.evaluate(id => editAtp(id), r.id) });
     await p.waitForSelector('#f-atp-prep', { timeout: 5000 }); await p.waitForTimeout(200);
@@ -140,7 +145,7 @@ const recs = (p, reg) => p.evaluate(async g => (await ga('atp')).filter(r => r.r
       await p.evaluate(() => _acClr('all')); await p.waitForTimeout(400);
     } else ok('matricea are celule', false, true);
     // ── 0.37 (A): paginarea tabelului de probe, sus si jos, aceeasi functie ──
-    await p.evaluate(() => { A.year = 2026; Object.keys(_autoProbeFilters).forEach(k => { _autoProbeFilters[k] = '' }); setAutoQ('all'); _autoType = 'micro'; _autoTab = 'prezentare'; render() }); await p.waitForTimeout(700);
+    await p.evaluate(() => { A.year = 2026; Object.keys(_autoProbeFilters).forEach(k => { _autoProbeFilters[k] = '' }); setAutoQ('all'); _autoType = 'micro'; _autoTab = 'prezentare'; _acView = 'lst'; render() }); await p.waitForTimeout(700);
     const pgA = () => p.evaluate(() => { const b = [...document.querySelectorAll('#app-mn .ac-pag')]; const t = document.querySelector('#app-mn table.dt');
       return { n: b.length, txt: b.map(x => x.querySelector('span').innerText.trim()), topAboveTable: !!(b[0] && t && (b[0].compareDocumentPosition(t) & Node.DOCUMENT_POSITION_FOLLOWING)),
         bottomBelow: !!(b[1] && t && (t.compareDocumentPosition(b[1]) & Node.DOCUMENT_POSITION_FOLLOWING)), first: t ? t.tBodies[0].rows[0].cells[0].innerText.trim() : '' } });
@@ -158,13 +163,14 @@ const recs = (p, reg) => p.evaluate(async g => (await ga('atp')).filter(r => r.r
       return { shown, sorted: shown.slice().sort((a, b) => a.localeCompare(b)), same: before === JSON.stringify(CFG.probe_types),
         idxOk: el ? [...el.querySelectorAll('.tag')].every(t => { const i = +t.querySelector('[onclick^="renameProbe("]').getAttribute('onclick').match(/\d+/)[0]; const p = CFG.probe_types[i]; return (typeof p === 'string' ? p : p.name) === t.firstChild.textContent }) : false } });
     ok('Configurare: tipurile de proba afisate alfabetic, fiecare cu indexul real, lista salvata neatinsa', [cfgOrd.shown.length > 5, JSON.stringify(cfgOrd.shown) === JSON.stringify(cfgOrd.sorted), cfgOrd.idxOk, cfgOrd.same], [true, true, true, true]);
-    // ── dashboard, panoul „Perioada aceasta”: randul testelor de proteine (0.37, commit 2) ──
+    // ── dashboard, „Situatia”, cardul „Autocontrol pe metode”: randul testelor de proteine (0.37, commit 2; dashboard 14.12.2026: randul din panoul
+    // „Perioada aceasta” a iesit, ramane cel din card, cu procentul de conformitate si numarul testelor) ──
     const st = await p.evaluate(async () => { const l = (await ga('atp')).filter(r => r.year === 2026 && atpTestType(r) === 'protein'); return { n: l.length, nc: l.filter(r => atpVerdict(r) === 'neconform').length, conf: l.filter(r => atpVerdict(r) === 'conform').length } });
-    await p.evaluate(() => { A.year = 2026; nav('dashboard') }); await p.waitForTimeout(1200);
-    const drow = await p.evaluate(() => { const L = _acFamName('prot', CFG.lang === 'en') + ' ('; const r = [...document.querySelectorAll('.dp-row')].find(x => x.innerText.replace(/\s+/g, ' ').indexOf(L) >= 0); return r ? { L: L, t: r.innerText.replace(/\s+/g, ' '), dw: r.getAttribute('data-dw'), av: r.classList.contains('dp-av') } : null });
+    await p.evaluate(() => { A.year = 2026; CFG.dash_view = 'situatia'; nav('dashboard') }); await p.waitForTimeout(1200);
+    const drow = await p.evaluate(() => { const L = _acFamName('prot', CFG.lang === 'en'); const r = document.querySelector('.acm-row[onclick=\'_acGoFam("prot")\']'); return r ? { L: L, t: r.innerText.replace(/\s+/g, ' '), dw: r.closest('[data-dw]').getAttribute('data-dw'), av: r.classList.contains('dp-av') } : null });
     // 0.39 T9b - eticheta randului vine din _acFamName('prot') (T6), nu scrisa aici: aceeasi sursa ca pagina
-    ok('dashboard: randul testelor de proteine („<_acFamName(prot)> (2026)”) cu numarul testelor, cheia atpKpi, chihlimbar la neconformitati',
-      drow && [drow.t.indexOf(drow.L + '2026) ' + st.n + ' ' + st.nc + (E ? ' non-compliant' : ' neconforme')) >= 0, drow.dw, drow.av], [true, 'atpKpi', st.nc > 0]);
+    ok('dashboard („Situatia”): randul testelor de proteine din „Autocontrol pe metode” („<_acFamName(prot)>”, numarul testelor), cheia acMethods, chihlimbar la neconformitati',
+      drow && [drow.t.indexOf(drow.L) === 0 && new RegExp(' ' + st.n + ' ').test(drow.t + ' '), drow.dw, drow.av], [true, 'acMethods', st.nc > 0]);
     // ── Word: Analiza Autocontrol, ATP-ul numara doar ATP; proteinele au rand si sectiune proprii ──
     const nAtp = await p.evaluate(async () => (await ga('atp')).filter(r => r.year === 2026 && atpTestType(r) === 'atp').length);
     await p.evaluate(() => nav('rapoarte')); await p.waitForTimeout(900);
@@ -200,12 +206,12 @@ const recs = (p, reg) => p.evaluate(async g => (await ga('atp')).filter(r => r.r
     const box = await p.$('#cfg-prot-nc');
     ok('Configurare: bifa „A trace (borderline) result is non-compliant” exista doar in editia EU, bifata implicit', box ? [true, await box.isChecked()] : [false], ed === 'en' ? [true, true] : [false]);
     if (box) {
-      const snap = async () => { await goAtp(p, ed === 'en' ? 'prot' : 'atp'); const pgx = await main(p);   // 0.38 (P3): proteinele au fila lor in editia EU
+      const snap = async () => { await goAtp(p, ed === 'en' ? 'prot' : 'atp', 'sit'); const kp = await figB(p, 0);   // 0.38 (P3): proteinele au fila lor in editia EU; Probe P3: procentul povestii
+        await viewL(p, 'lst');
         const caut = await p.evaluate(() => [...document.querySelectorAll('#app-mn table.dt tbody tr')].filter(t => /Trace \(borderline\)/.test(t.innerText)).map(t => (t.innerText.match(/\b(NC|C) !/) || [''])[0]));
-        const kp = (pgx.match(/PROTEIN RESIDUE COMPLIANCE \(INITIAL\)\s*([\d.,]+%|—)/) || [])[1];
         const st = await p.evaluate(async () => { const l = (await ga('atp')).filter(r => r.year === 2026 && atpTestType(r) === 'protein'); return { conf: l.filter(r => atpVerdict(r) === 'conform').length, nc: l.filter(r => atpVerdict(r) === 'neconform').length, caut: l.filter(r => atpIsCaution(r)).length } });
-        await p.evaluate(() => nav('dashboard')); await p.waitForTimeout(1000);
-        const drow = await p.evaluate(() => { const r = [...document.querySelectorAll('.dp-row')].find(x => /Protein residue tests/.test(x.innerText)); return r ? r.innerText.replace(/\s+/g, ' ') : '' });
+        await p.evaluate(() => { CFG.dash_view = 'situatia'; nav('dashboard') }); await p.waitForTimeout(1000);
+        const drow = await p.evaluate(() => { const r = document.querySelector('.acm-row[onclick=\'_acGoFam("prot")\']'); return r ? r.innerText.replace(/\s+/g, ' ') : '' });
         await p.evaluate(() => nav('rapoarte')); await p.waitForTimeout(900);
         const d = await docText(p, '#app-mn button.btn.bp[onclick^="genWord(genAnalizaAutoWord,"]');
         return { caut, kp, st, drow, word: (d.text.match(/of which trace \(borderline\) \d+ \(counted as [^;]+;/) || [''])[0] } };
@@ -218,7 +224,8 @@ const recs = (p, reg) => p.evaluate(async g => (await ga('atp')).filter(r => r.r
       ok('implicit: atentie = neconform (insigna „NC !”, nota Word „counted as non-compliant”)', [s1.caut.length > 0 && s1.caut.every(x => x === 'NC !'), /counted as non-compliant/.test(s1.word)], [true, true]);
       ok('debifat: atentie = conform cu avertisment (insigna „C !”, nota Word „counted as compliant with a warning”), istoricul recalculat',
         [s2.caut.length === s1.caut.length && s2.caut.every(x => x === 'C !'), /counted as compliant with a warning/.test(s2.word), s2.st.conf === s1.st.conf + s1.st.caut, s2.st.nc === s1.st.nc - s1.st.caut], [true, true, true, true]);
-      ok('cardul de conformitate si randul din „Perioada aceasta” se schimba cu setarea', [s1.kp !== s2.kp, s1.st.nc ? new RegExp(' ' + s1.st.nc + ' non-compliant').test(s1.drow) : !/non-compliant/.test(s1.drow), s2.st.nc ? new RegExp(' ' + s2.st.nc + ' non-compliant').test(s2.drow) : !/non-compliant/.test(s2.drow)], [true, true, true]);
+      // dashboard 14.12.2026: randul din „Perioada aceasta” a iesit; procentul din „Autocontrol pe metode” urmeaza setarea (acFamCount -> atpVerdict)
+      ok('procentul povestii si randul din „Autocontrol pe metode” se schimba cu setarea', [s1.kp !== s2.kp, s1.drow !== '' && s1.drow !== s2.drow], [true, true]);
       await p.evaluate(async () => { _cfgTab = 'dateintro'; nav('config') }); await p.waitForTimeout(900);
       await p.evaluate(() => document.getElementById('cfg-prot-nc').click()); await p.waitForTimeout(600);
       ok('bifat la loc: CFG.prot_attention_nc = true', await p.evaluate(() => CFG.prot_attention_nc), true);

@@ -330,13 +330,14 @@ async function genRaportAnualWordAI(){
     showGen(_aiEN?'2/3 Calling AI for analysis (may take 10-30s)...':'2/3 Apelez AI pentru analiza (10-30s)...');
     let aiText='';try{aiText=await callAIForReport('annual',data)}catch(e){if(e&&e.aiCancel){if(typeof hideGen==='function')hideGen();return}console.error('AI error:',e);showToast(T('ai_error_fallback'));aiText=''}
     showGen(_aiEN?'3/3 Generating Word document...':'3/3 Generez documentul Word...');
-    const{ia,au,de,bi}=data;const AN=runAllAnalysis(data);const conf=au.filter(p=>p.result==='conform').length;
+    const{au,de,bi}=data,ia=iaamRateCases(data.ia);const AN=runAllAnalysis(data);const conf=au.filter(p=>p.result==='conform').length;
     const totD=de.reduce((s,r)=>s+CFG.waste_codes.reduce((a,w)=>a+(+r[w.id]||0),0),0);
     const consBio=bi.filter(b=>b.type==='iesire').reduce((s,b)=>s+(+b.value_lei||0),0);
-    const mdr=ia.filter(r=>r.mdr).length;
+    const _mS=iaamMdrStats(ia);
     const children=[...wCover(_aiEN?'Activity Report + AI Analysis':'Raport de Activitate + Analiza AI',CFG.cpiaam_name+' — '+y)];
     children.push(wH1(_aiEN?'1. Healthcare-Associated Infections':'1. Infectii Asociate Asistentei Medicale'));children.push(wSp(40));addNarrative(children,AN.iaam);children.push(wSp(60));
-    if(ia.length>0){const WK=[2256,2256,2256,2256];children.push(new Table({width:{size:9026,type:WidthType.DXA},columnWidths:WK,rows:[wTblHead(_aiEN?['Total HAI','MDR','Non-MDR','% MDR']:['Total IAAM','MDR','Non-MDR','% MDR'],WK),wTblRow([String(ia.length),String(mdr),String(ia.length-mdr),fp(mdr,ia.length)],WK)]}));
+    if(ia.length>0){const WK=[2256,2256,2256,2256];children.push(new Table({width:{size:9026,type:WidthType.DXA},columnWidths:WK,rows:[wTblHead(_aiEN?['Total HAI','Can be MDR','MDR','% MDR']:['Total IAAM','Pot fi MDR','MDR','% MDR'],WK),wTblRow([String(ia.length),String(_mS.elig),String(_mS.mdr),fp(_mS.mdr,_mS.elig)],WK)]}));
+      children.push(wP(iaamMdrNote(_mS,_aiEN),{size:18,italics:true}));   // 1.2
       children.push(wSp(100));children.push(wH2(_aiEN?'1.1. Distribution by ward':'1.1. Distributie pe sectii'));children.push(wSp(40));
       const sc={};ia.forEach(r=>{const sn=rSec(r.section);sc[sn]=(sc[sn]||0)+1});const WS=[4500,2263,2263];
       children.push(new Table({width:{size:9026,type:WidthType.DXA},columnWidths:WS,rows:[wTblHead(_aiEN?['Ward','No. of cases','%']:['Sectie','Nr. cazuri','%'],WS),...Object.entries(sc).sort((a,b)=>b[1]-a[1]).map(([s,n],i)=>wTblRow([s,String(n),fp(n,ia.length)],WS,i%2===1)),wTblRow([{text:'TOTAL',bold:true},{text:String(ia.length),bold:true},{text:'100%',bold:true}],WS)]}));

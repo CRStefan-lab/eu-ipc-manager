@@ -179,8 +179,9 @@ t('1.0 G2-b (K4): undefined si textul nenumeric dau si ele „—”; null si �
 {
   const SRC = f => require('fs').readFileSync(require('path').join(__dirname, '..', 'src', 'js', f), 'utf8');
   // 1.0+ J2a: 8 -> 7 — avizul de biocid nu mai cheama parseDate direct, ci bioAvizState (biocide.js), care trece tot prin parseDate (_dlDaysLeft)
-  t('1.0 G2-b (K2): dashboard.js nu mai are copia locala _parseDate; documentele si termenele se citesc cu parseDate (7 locuri; avizul prin bioAvizState)',
-    J([/function _parseDate\(/.test(SRC('dashboard.js')), (SRC('dashboard.js').match(/[^_]parseDate\(/g) || []).length]), J([false, 7]));
+  // dashboard 14.12.2026 (PLAN_DASH): 7 -> 3 — numararile pe fereastra 30/60/90 (_isInDays, _docsExpSoonFor, documentele expirate din panou) au iesit
+  t('1.0 G2-b (K2): dashboard.js nu mai are copia locala _parseDate; documentele si termenele se citesc cu parseDate (3 locuri; avizul prin bioAvizState)',
+    J([/function _parseDate\(/.test(SRC('dashboard.js')), (SRC('dashboard.js').match(/[^_]parseDate\(/g) || []).length]), J([false, 3]));
   t('1.0 G2-b (K2): o data de expirare imposibila (30.02.2026) nu se mai muta pe 2 martie: parseDate -> null, documentul nu e nici valabil, nici expirat',
     en.$('parseDate("30.02.2026")'), 'null');
   t('1.0 G2-b (K3): importul CSV al probelor salveaza doar data citita (parseDateISO), altfel gol, si numara proba in mesaj (singular / plural)',
@@ -277,6 +278,53 @@ t('emptyDeletedRecords: ce ramane din ele = tombstone (marca de timp pastrata)',
 t('emptyDeletedRecords: inregistrarile active, cele deja goale, configurarea si ce nu e lista raman neatinse', J([ED.d.iaam[1], ED.d.iaam[2], ED.d.config, ED.d.pps, ED.d.audits]),
   J([{ id: 'b', patient_initials: 'CD' }, { id: 'c', _deleted: true, _modifiedAt: 't2' }, [{ id: 1, _deleted: true, hospital_name: 'H' }], 'nu e lista', [null, 7]]));
 t('emptyDeletedRecords: idempotenta (a doua rulare 0); intrare invalida -> 0', ED.s2 + ' ' + en.$('emptyDeletedRecords(null).n+" "+emptyDeletedRecords("x").n'), '0 0 0');
+
+// ═════════════ G0 (13.12.2026): identitatea fisierului de sincronizare (sync.js) ═════════════
+sec('G0: syncFileOwner / syncFileStamp / syncFileWriter / syncRefuseText (sync.js)');
+{
+  const own = v => en.$('syncFileOwner(' + J(v) + ')');
+  t('syncFileStamp: id, numele, versiunea aplicatiei si formatul 1', en.$('JSON.stringify(syncFileStamp())'),
+    J({ id: 'ipc-manager', name: 'IPC Manager', version: en.$('APP_VERSION'), format: 1 }));
+  t('syncFileOwner: campul acestei aplicatii (format 1, fara format) -> self; format mai mare -> newer',
+    [own({ app: { id: 'ipc-manager', format: 1 } }), own({ app: { id: 'ipc-manager' }, version: '14.27' }), own({ app: { id: 'ipc-manager', format: 2 } }), own({ app: { id: 'ipc-manager', format: '3' } })].join(' '),
+    'self self newer newer');
+  t('syncFileOwner: campul altei aplicatii -> other (oricare ar fi versiunea)', [own({ app: { id: 'cpiaam-management' }, version: '1.1' }), own({ app: { id: 'alta', name: 'Alta' } })].join(' '), 'other other');
+  t('syncFileOwner: fara camp, dupa versiune: 10.x–14.x = CPIAAM (other), 0.x–9.x = aceasta aplicatie; numarul si „14” fara punct la fel',
+    [own({ version: '14.27' }), own({ version: 14.27 }), own({ version: '10.0' }), own({ version: '14' }), own({ version: '13.99' }), own({ version: '9.9' }), own({ version: '1.1' }), own({ version: '0.17', _demo: true })].join(' '),
+    'other other other other other self self self');
+  t('syncFileOwner: fara camp si fara versiune citibila -> unknown (citit ca pana acum)',
+    [own({}), own({ version: '' }), own({ version: 'v1.1' }), own({ version: null }), own(null), own([]), own('x')].join(' '), 'unknown unknown unknown unknown unknown unknown unknown');
+  t('syncFileOwner: un camp `app` care nu e obiect sau fara id se ignora (decide versiunea)',
+    [own({ app: 'IPC Manager', version: '1.1' }), own({ app: 'IPC Manager', version: '14.1' }), own({ app: { id: '' }, version: '14.2' }), own({ app: [1], version: '1.0' })].join(' '),
+    'self other other self');
+  t('syncFileWriter: CPIAAM fara camp = numele din MIG_FROM + versiunea; campul spune numele si versiunea lui; necunoscut = gol',
+    J([en.$('syncFileWriter({version:"14.27"})'), en.$('syncFileWriter({version:"1.1"})'), en.$('syncFileWriter({app:{id:"alta",name:"Alta",version:"2.0"},version:"2.0"})'),
+      en.$('syncFileWriter({app:{id:"ipc-manager",name:"IPC Manager",version:"1.2",format:1},version:"1.2"})'), en.$('syncFileWriter({})')]),
+    J(['CPIAAM Management 14.27', 'IPC Manager 1.1', 'Alta 2.0', 'IPC Manager 1.2', '']));
+  const rt = (c, d, own, dropped) => c.$('syncRefuseText(' + J(d) + ',"sync.json",' + J(own) + ',CFG.lang==="en",' + dropped + ')');
+  t('syncRefuseText (RO): fisierul, cine l-a scris, nimic citit / scris, legatura scoasa, calea prin backup (sectiunea 10)',
+    rt(ro, { version: '14.27' }, 'other', true),
+    'Fisierul „sync.json” a fost scris de CPIAAM Management 14.27, nu de IPC Manager. Cele doua aplicatii nu folosesc acelasi fisier de sincronizare: nu s-a citit nimic din el si nu s-a scris nimic in el, iar acest calculator nu mai e legat la el. Datele din CPIAAM Management se aduc prin backup (Securitate si date, sectiunea 10).');
+  t('syncRefuseText (EN): la alegerea unui fisier (nelegat) fara fraza despre legatura; alta aplicatie decat CPIAAM: fara sectiunea 10',
+    J([rt(en, { version: '14.27' }, 'other', false), rt(en, { app: { id: 'alta', name: 'Alta', version: '2.0' } }, 'other', false)]),
+    J(['The file „sync.json” was written by CPIAAM Management 14.27, not by IPC Manager. The two applications do not use the same synchronisation file: nothing was read from it and nothing was written to it. Data from CPIAAM Management is brought over with a backup (Security and data, section 10).',
+      'The file „sync.json” was written by Alta 2.0, not by IPC Manager. The two applications do not use the same synchronisation file: nothing was read from it and nothing was written to it. Use a synchronisation file of IPC Manager.']));
+  t('syncRefuseText: formatul mai nou cere actualizarea; legat = reconectare prin indicator',
+    J([/format mai nou/.test(rt(ro, { app: { id: 'ipc-manager', name: 'IPC Manager', version: '2.0', format: 2 } }, 'newer', true)),
+      /click pe indicatorul de sincronizare/.test(rt(ro, { app: { id: 'ipc-manager', name: 'IPC Manager', version: '2.0', format: 2 } }, 'newer', true)),
+      /Update the application/.test(rt(en, { app: { id: 'ipc-manager', name: 'IPC Manager', version: '2.0', format: 2 } }, 'newer', false))]), J([true, true, true]));
+  const SRCG = f => require('fs').readFileSync(require('path').join(__dirname, '..', 'src', 'js', f), 'utf8');
+  const SY = SRCG('sync.js'), BK = SRCG('backup.js'), WZ = SRCG('wizard.js');
+  t('fiecare fisier scris de aplicatie poarta eticheta: sincronizarea (dupa _writeId), backup-ul manual, backup-ul de la schimbarea fisierului',
+    J([/JSON\.stringify\(\{_writeId:id,app:syncFileStamp\(\),/.test(SY), /\{app:syncFileStamp\(\),version:APP_VERSION,exported:/.test(BK), (SY.match(/app:syncFileStamp\(\)/g) || []).length]),
+    J([true, true, 2]));
+  t('garda unica la inceputul lui _importFromHandle, inainte de orice mapare', (() => {
+    const i = SY.indexOf('async function _importFromHandle('), b = SY.slice(i, i + 3000);
+    return J([b.indexOf('await _syncRefuseCheck(d,fh)') > 0, b.indexOf('await _syncRefuseCheck(d,fh)') < b.indexOf('migrateAtcCodes(d)')]);
+  })(), J([true, true]));
+  t('alegerile utilizatorului verifica fisierul inainte de legare (deschidere, reconectare), iar wizard-ul nu leaga fisierul altei aplicatii',
+    J([(SY.match(/await _syncPickRefused\(fh\)\)return;/g) || []).length, /if\(!_im\.demo&&!_wForeign\)\{_fileHandle=fh;/.test(WZ)]), J([2, true]));
+}
 
 // ═════════════ Q2: raport_micro.js si xdr.js (doar teste; un defect gasit se declara, nu se repara) ═════════════
 sec('raport_micro.js: functiile pe o tulpina');
@@ -574,7 +622,7 @@ t('sincronizarea: prot_kit_scale e in CFG_SYNC_KEYS (valoarea intreaga, cel mai 
     t('T-1: paturile medii si DMS cu separatorul limbii (ro 110,5 / 6,0; en 110.5 / 6.0)',
       after(R, 'Paturi medii functionale') + ' ' + after(R, 'DMS (zile)') + ' / ' + after(E, 'Average operational beds') + ' ' + after(E, 'ALOS (days)'), '110,5 6,0 / 110.5 6.0');
     // 1.0 G0-c (N9): totalul de deseuri cu o zecimala, ca in Deseuri si in Raportul Anual (pana la 1.0 rotunjit la kg: „151 kg”)
-    t('T-1: deseurile pe 1000 de zile-pacient cu doua zecimale fixe (150,5 kg / 9 000 zile-pacient = 16,72)', after(R, 'Deseuri totale'), '150,5 kg (16,72/1000 zile-pat)');
+    t('T-1: deseurile pe 1000 de zile-pacient cu doua zecimale fixe, pe lunile cu cantitati, spuse (150,5 kg / 6 000 zile-pacient = 25,08; 1.2, pana acum pe tot trimestrul)', after(R, 'Deseuri totale'), '150,5 kg (25,08/1000 zile-pat, apr–mai)');
     t('T-1b: DDD/100 fara inregistrari de consum = „—” in sumar (ro, en), nu 0,00', after(R, 'DDD/100 zile-pat') + ' ' + after(E, 'DDD/100 patient-days'), '— —');
     const cmpR = R.lastIndexOf('DDD/100 zile-pat');
     t('T-1b: si in comparatia cu trimestrul anterior („—” in ambele coloane)', R.slice(cmpR + 1, cmpR + 3).join(' | '), '— | —');
@@ -665,7 +713,7 @@ t('sincronizarea: prot_kit_scale e in CFG_SYNC_KEYS (valoarea intreaga, cel mai 
       const i = Q.indexOf(h), j = Q.findIndex((l, k) => k > i && /^\d+\. [A-Z]/.test(l)); return Q.slice(i, j).some(l => /^Concluzie: /.test(l)); })), J([true, true, true, true, true, true, true, true]));
     t('1.1 ocuparea pe sectie: zona cu risc peste 85 %, „(2 din 3 luni)” cand lipsesc luni, fara spitalizarea de zi', nx(Q, 'Observatii', 9),
       'A | 10,0 | 560 | 91,8 % (2 din 3 luni) | zona cu risc (peste 85 %) | B | 20,0 | 1.500 | 82,4 %');
-    t('2: 3 cazuri (cel infirmat iese si se spune), MDR 1', nx(Q, 'Rata/1000 zile-pac.', 6), '3 | 1 | 2 | 33,3 % | 0,33‰ | 1 caz(uri) infirmat(e) inregistrat(e) in trimestru nu se numara.');
+    t('2: 3 cazuri (cel infirmat iese si se spune), MDR 1', nx(Q, 'Rata/1000 zile-pac.', 7), '3 | 3 | 1 | 33,3 % | 0,33‰ | % MDR = cazurile MDR din cele cu germeni care pot fi MDR (S. aureus, enterococi, enterobacterale, P. aeruginosa, Acinetobacter). | 1 caz(uri) infirmat(e) inregistrat(e) in trimestru nu se numara.');
     t('2.1 pe luni: luna, cazuri, MDR, sectiile, germenii; luna fara cazuri cu „—”', nx(Q, 'Germeni', 15),
       'Apr | 2 | 1 | A (2) | Escherichia coli, Staphylococcus aureus | Mai | 0 | 0 | — | — | Iun | 1 | 0 | B | Escherichia coli');
     t('2.3 spectrul cu MDR', nx(Q, 'din care MDR', 8), 'Escherichia coli | 2 | 66,7 % | 1 | Staphylococcus aureus | 1 | 33,3 % | 0');
@@ -720,12 +768,12 @@ t('sincronizarea: prot_kit_scale e in CFG_SYNC_KEYS (valoarea intreaga, cel mai 
       (() => { const i = RA2.indexOf(cf); const n = RA2.slice(i + 1).filter(l => /^\d+\. /.test(l) && !/^\d+\. [A-Z][a-z]+ [A-Z]/.test(l)).map(l => +l.split('.')[0]); return n.length >= 5 && n.slice(0, 5).every((x, k) => x === k + 1); })()]), J([true, true]));
     t('NC recurente pe an: in mai mult de un trimestru (sectia A, Maini personal: T1 si T2)', RA2.find(l => /^Neconforme in mai mult de un trimestru/.test(l)), 'Neconforme in mai mult de un trimestru al anului 2026 (aceeasi sectie, acelasi tip de proba): A — Maini personal.');
     sec('0.43 T3b: Raportul Anual — tabelul-sumar IAAM fara infirmate, „Miscarea Bolnavilor” pe patru coloane');
-    t('tabelul-sumar IAAM pe iaamRateCases (4 cazuri confirmate in 2026, nu 5), cu linia cazului infirmat sub el', nx(RA2, 'Rata/1000 zile-pac.', 6),
-      '4 | 1 | 3 | 25,0 % | 0,11‰ | 1 caz(uri) infirmat(e) inregistrat(e) in an nu se numara.');
+    t('tabelul-sumar IAAM pe iaamRateCases (4 cazuri confirmate in 2026, nu 5), cu linia cazului infirmat sub el', nx(RA2, 'Rata/1000 zile-pac.', 7),
+      '4 | 3 | 1 | 33,3 % | 0,11‰ | % MDR = cazurile MDR din cele cu germeni care pot fi MDR (S. aureus, enterococi, enterobacterale, P. aeruginosa, Acinetobacter). 1 caz cu alti germeni sau fara germen identificat nu intra in procent. | 1 caz(uri) infirmat(e) inregistrat(e) in an nu se numara.');
     t('„Miscarea Bolnavilor”: patru coloane (fara antetele goale), numerele cu separatoarele limbii', nx(RA2, 'Luna', 8, RA2.indexOf('Miscarea Bolnavilor 2026')),
       'Om-zile | Externati | Paturi medii | Ian | 3.000 | 400 | 100 | Feb');
     sec('0.43 T3 (2): PV-ul anual = _pvSkeleton + acelasi continut (functiile trimestrialului, pe an)');
-    const pa = t2Ctx('ro', F2); await pa.$('genPVCPIAAM()'); const PA = wt(pa);
+    const pa = t2Ctx('ro', F2); await pa.$('genPVCPIAAM({full:true})'); const PA = wt(pa);   // 1.2: varianta cu continutul integral (bifa rap-pv-full) = documentul 0.43 T3
     t('ordinea de zi din _rpAgenda (intai aprobarea Raportului Anual), corpul 1–9 in III, comparatia cu anul anterior, masurile in IV, concluziile numerotate in VI', J([
       PA[PA.indexOf('I. ORDINEA DE ZI') + 1].indexOf('1. Prezentarea si aprobarea Raportului Anual de Activitate') === 0, PA.includes('9. Masurile pentru 2027') || PA.includes('7. Masurile pentru 2027'),
       PA.indexOf('1. Miscarea Bolnavilor 2026') > PA.indexOf('III. DESFASURAREA SEDINTEI'), PA.includes('9. Comparatie cu anul anterior'), PA.indexOf('Responsabil') > PA.indexOf('IV. MASURI SI RECOMANDARI PENTRU 2027'),
@@ -733,6 +781,11 @@ t('sincronizarea: prot_kit_scale e in CFG_SYNC_KEYS (valoarea intreaga, cel mai 
     t('pe an: ocuparea pe lunile incheiate, IAAM pe toate lunile pana la luna curenta, biocidele „Stoc la inceputul anului”, limita bugetara si necesarul anului urmator cu linii goale', J([
       PA.some(l => /^Lunile incheiate: /.test(l)) || !!PA.find(l => /^\d+\.\d+\. Gradul de ocupare pe sectie$/.test(l)), PA.includes('Stoc la inceputul anului'), PA.some(l => /^Limita bugetara: _+ EUR +Necesar pentru 2027: _+ EUR$/.test(l))]), J([true, true, true]));
     t('_anPeriod pe an: „anul 2026”, fara trimestru (frazele de trimestru nu apar)', J([r2.$('_anPeriod(2026,1,12).ro'), r2.$('analyzeBiocide([{type:"iesire",value_lei:100}],_anPeriod(2026,1,12)).recommendations[0]')]), J(['anul 2026', 'Fundamentarea necesarului pentru anul 2027.']));
+    const ps = t2Ctx('ro', F2); await ps.$('genPVCPIAAM()'); const PS = wt(ps);
+    t('1.2: PV-ul anual implicit e scurt: in III doar Sumarul executiv si trimiterea la Anexa 2, fara sectiunile 1–9 si fara grafice; masurile si concluziile ca la varianta integrala',
+      J([PS.indexOf('Cazuri IAAM') > PS.indexOf('III. DESFASURAREA SEDINTEI'), PS.some(l => /^Analiza pe sectiuni .* este in Raportul Anual, Anexa 2; concluziile de mai jos sunt trase din ea\.$/.test(l)),
+        PS.includes('1. Miscarea Bolnavilor 2026'), PS.includes('9. Comparatie cu anul anterior'), PS.slice(PS.indexOf('IV. MASURI')).join('\n') === PA.slice(PA.indexOf('IV. MASURI')).filter(l => !/^GRAFICE SINTEZA|^\(Pentru analiza detaliata/.test(l)).join('\n'), PS.length < PA.length / 2]),
+      J([true, true, false, false, true, true]));
     sec('0.43 K: dashboard › Situatia — „Autocontrol pe metode” (acFamCount, fara total, „—” fara probe, punct doar la NC > 0)');
     const kd = t2Ctx('ro', F2); kd.$('__D.atp=[{id:"p1",year:2026,date:"2026-05-01",rlu_value:10},{id:"p2",year:2026,date:"2026-05-02",test_type:"protein",protein_result:"clean"}];__D.uvcheck=[]');
     const kau = kd.$('__D.autocontrol.filter(function(r){return r.year===2026})');
@@ -838,6 +891,9 @@ t('sincronizarea: prot_kit_scale e in CFG_SYNC_KEYS (valoarea intreaga, cel mai 
         haP: { months: Array.from({ length: lm }, (_, i) => i + 1), missing: [], none: false, label: cad.$('periodLabel(1,' + lm + ')'), end: lm },
         iaR: f('iaam', y), iaPer: lm < 12 ? cad.$('periodLabel(1,' + lm + ')') : '', iaOut: { n: 0, missing: [], y: y } }; };
     const g26 = await run('collectAllData(2026)'), g25 = await run('collectAllData(2025)');
+    // 1.2 (verificarea de ansamblu): cheile noi (perioada ratelor si etichetele) se verifica separat; restul ramane cheie cu cheie
+    const K12 = ['pAuLabel', 'dddR', 'wasteR'], x26 = K12.map(k => g26[k]), x25 = K12.map(k => g25[k]); K12.forEach(k => { delete g26[k]; delete g25[k]; });
+    t('1.2: pAuLabel pana la ultima luna cu probe; dddR pe lunile cu consum si zile-pacient; wasteR fara cantitati = null', J([x26[0], x26[1].months, x26[1].part, x26[2].perDay, x25[0], x25[1].months]), J(['ian–iun 2025', [5], ' (mai)', null, 'ian–mai 2024', [10]]));
     t('collectAllData(2026), anul in curs (noiembrie): aceleasi chei si aceleasi valori, in aceeasi ordine', J(g26), J(exp(2026, 11)));
     t('collectAllData(2025), an incheiat: la fel', J(g25), J(exp(2025, 12)));
 
@@ -896,10 +952,13 @@ t('sincronizarea: prot_kit_scale e in CFG_SYNC_KEYS (valoarea intreaga, cel mai 
     const sums = await oc.$('getHospitalActivity(2026).then(function(h){return [0,1,2,3].map(function(i){return _haSecSums(h.months[i])})})');
     t('_haSecSums: suma sectiilor continue (fara spitalizare_zi) si, separat, spitalizarea de zi; doar valorile introduse (ianuarie: 450 + 600 + 10 + 300; martie: 0 scris intra)',
       J(sums.map(x => [x.cont, x.contN, x.day, x.dayN])), J([[1360, 4, 40, 1], [1020, 3, 0, 0], [1100, 4, 0, 0], [460, 2, 0, 0]]));
-    const row = oc.$('_haSumRow(0,{omzile:1360,sections:[{section_id:"sA",omzile:1360},{section_id:"sD",omzile:40}]},false)') + ' || ' + oc.$('_haSumRow(1,{omzile:null,sections:[]},false)');
-    t('randul sumei: suma, egalitatea cu totalul scris, butonul (fara salvare), spitalizarea de zi informativ; fara date pe sectii, nimic',
-      J([/Suma sectiilor cu spitalizare continua \(detalii per sectie\): 1\.360 \(egala cu totalul scris\)/.test(row), /onclick="_haTakeSum\(0,1360\)">Preia suma sectiilor</.test(row),
-        /Spitalizare de zi: 40 om-zile \(informativ, nu intra in total\)/.test(row), / \|\| $/.test(row)]), J([true, true, true, true]));
+    // 1.2 (paginile incarcate): suma sectiilor intr-o coloana (_haSumCell) si un singur buton pentru tot anul (_haSumBar); randul de sub fiecare luna a iesit
+    const sinf = oc.$('_haSumInfo({months:[{omzile:1360,sections:[{section_id:"sA",omzile:1360},{section_id:"sD",omzile:40}]},{omzile:900,sections:[{section_id:"sA",omzile:950}]},{omzile:null,sections:[]}]})');
+    const bar = oc.$('_haSumBar(' + J(sinf) + ',false)'), cell = oc.$('_haSumCell(' + J(sinf.months[0]) + ',false)') + ' || ' + oc.$('_haSumCell(' + J(sinf.months[2]) + ',false)');
+    t('suma sectiilor: coloana cu suma (egala = gri, cu titlul), luna fara date pe sectii „—”; bara: cate luni difera, butonul unic (fara salvare), spitalizarea de zi adunata, informativ',
+      J([sinf.any, sinf.diff, sinf.day, /title="egala cu totalul scris" class="st-mut">1\.360</.test(cell), / \|\| <td class="st-mut">—<\/td>$/.test(cell),
+        /Difera de totalul scris in o luna\./.test(bar), /onclick="_haTakeSumAll\(\)">Preia suma sectiilor</.test(bar), /Spitalizare de zi: 40 om-zile \(informativ, nu intra in total\)/.test(bar),
+        oc.$('_haSumBar({any:false,dayN:0},false)')]), J([true, 1, 40, true, true, true, true, true, '']));
     sec('0.43 N: 0 scris se vede in casute, cititorii neschimbati (0 nu e numitor)');
     t('_haVal: 0 -> „0”, 12 -> „12”, 0,5 -> „0.5”; null, nedefinit, gol -> casuta goala', J([0, 12, 0.5, '0', null, undefined, ''].map(v => oc.$('_haVal(' + (v === undefined ? 'undefined' : J(v)) + ')'))),
       J(['0', '12', '0.5', '0', '', '', '']));
@@ -995,8 +1054,8 @@ t('sincronizarea: prot_kit_scale e in CFG_SYNC_KEYS (valoarea intreaga, cel mai 
       J(['Synthetic demo data — Example Municipal Demo Hospital, records up to 30.09.2026. Not real patients or staff. Deadlines after 30.09.2026 show as overdue because the demo stops there.',
         'Date demonstrative sintetice — Spital Demo, inregistrari pana la 30.09.2026. Nu sunt pacienti sau angajati reali. Termenele de dupa 30.09.2026 apar depasite pentru ca demo-ul se opreste acolo.', -1, '']));
     const wz = require('fs').readFileSync(require('path').join(__dirname, '..', 'src', 'js', 'wizard.js'), 'utf8');
-    t('N4: in wizard, fisierul cu `_demo` nu devine fisier de sincronizare (legarea doar fara marcaj); ambele cai pun marcajele',
-      J([/if\(!_im\.demo\)\{_fileHandle=fh;CFG\.sync_file_name=fh\.name;await saveCfg\(\);await saveFileHandle\(fh\)\}/.test(wz), (wz.match(/importMarks\(d\)/g) || []).length]), J([true, 2]));
+    t('N4: in wizard, fisierul cu `_demo` nu devine fisier de sincronizare (legarea doar fara marcaj si, de la G0, doar pentru un fisier al acestei aplicatii); ambele cai pun marcajele',
+      J([/if\(!_im\.demo&&!_wForeign\)\{_fileHandle=fh;CFG\.sync_file_name=fh\.name;await saveCfg\(\);await saveFileHandle\(fh\)\}/.test(wz), (wz.match(/importMarks\(d\)/g) || []).length]), J([true, 2]));
   }
 
   // ═════════════ 1.0 G2-a: datele din importurile de laborator (K1, K1b) ═════════════
@@ -1168,6 +1227,9 @@ t('sincronizarea: prot_kit_scale e in CFG_SYNC_KEYS (valoarea intreaga, cel mai 
       J(['One deadline deleted earlier stays deleted (it is not generated again).', '3 deadlines deleted earlier stay deleted (they are not generated again).',
         'Un termen sters inainte ramane sters (nu se genereaza din nou).', '3 termene sterse inainte raman sterse (nu se genereaza din nou).', '']));
     // profilul de tara: instanta unui sablon din profil (dlp_) stearsa, apoi profilul schimbat (sablonul actualizat si regenerat)
+    // 1.2: ceasul fixat in martie 2026. calSyncProfileTemplates porneste de la ziua salvarii, deci cu ceasul real dupa 20 decembrie nu mai
+    // exista nicio instanta in A.year = 2026 si testul (nu aplicatia) se oprea. c.at e sincron, iar aici se asteapta promisiuni.
+    k.$('globalThis.__D0=Date;Date=class extends __D0{constructor(...a){super(...(a.length?a:[new __D0("2026-03-05T10:00:00").getTime()]))}static now(){return new __D0("2026-03-05T10:00:00").getTime()}}');
     k.$('__DB={deadlines:{}};CFG.country_profile={"meta.country":"SK",reports:[{name:"Monthly AMR report",frequency:"monthly",day:20}],_modifiedAt:"a"}');
     const o1 = await k.$('calSyncProfileTemplates()');
     const pid = k.$('profileReportId("SK","Monthly AMR report")'), inst = k.$('Object.keys(__DB.deadlines).filter(function(i){return i.indexOf("dli_")===0}).sort()');
@@ -1178,7 +1240,7 @@ t('sincronizarea: prot_kit_scale e in CFG_SYNC_KEYS (valoarea intreaga, cel mai 
       J([o1.added, 'instKeptRemoved' in o1, o2.updated, o2.instKeptRemoved, k.$('__DB.deadlines[' + J(inst[0]) + ']._deleted'), k.$('calProfileNote(' + J(o2) + ',true)'), kr.$('calProfileNote(' + J(o2) + ',false)')]),
       J([1, false, 1, 1, true, 'Calendar, reports from national regulations: 1 updated, 1 deadlines removed by the hospital (kept removed).',
         'Calendar, raportari din national regulations: 1 actualizate, 1 termene scoase de spital, pastrate sterse.']));
-    k.$('delete CFG.country_profile');
+    k.$('Date=__D0;delete CFG.country_profile');
   }
 
   // ═════════════ 1.0 G3-b: S2 (reperul de deseuri din prompt), S3 („ECDC target” in Word-ul PPS), S4 (sase valori fara cititor) ═════════════
@@ -1296,6 +1358,7 @@ t('sincronizarea: prot_kit_scale e in CFG_SYNC_KEYS (valoarea intreaga, cel mai 
     const cd = await at(n2, 'collectAllData(2026)');
     t('§9 exemplul 2: totalul anului ramane 45 (fara infirmat); rata pe 38 (ian–sep); comparatia cu 37 (ian–sep 2025); 7 cazuri in afara, spuse',
       J([n2.$('iaamRateCases(' + J(cd.ia) + ').length'), n2.$('iaamRateCases(' + J(cd.iaR) + ').length'), cd.pIaP.length, cd.iaPer, cd.iaOut.n, cd.iaOut.missing]), J([45, 38, 37, 'Jan–Sep', 7, [10, 11]]));
+    n2.$('A.year=2026');   // 1.2: anul analizei nu mai vine din ziua rularii (suita pica din ianuarie 2027)
     const an = await at(n2, '(async function(){var d=await collectAllData(2026);return runAllAnalysis(d).iaam.narrative.join(" ")})()');
     // 1.0 G5-f: comparatia spune lunile si motivul (punctul 2 Fable) si singularul („1 case”); asteptare schimbata, declarat
     t('analiza IAAM: totalul 45, rata 0.84 pe Jan–Sep (38 de cazuri), comparatia Jan–Sep 2025 (37), fraza celor 7 cazuri; nu „45 / 45 000”',
@@ -1396,8 +1459,9 @@ t('sincronizarea: prot_kit_scale e in CFG_SYNC_KEYS (valoarea intreaga, cel mai 
     const lit = f => { const out = []; for (const tk of acorn.tokenizer(SRC(f), { ecmaVersion: 'latest' })) { if (tk.type === acorn.tokTypes.string) out.push(tk.value); else if (tk.type === acorn.tokTypes.template) out.push(tk.value); } return out; };
     // textul vizibil (fara etichetele HTML), oricare majuscula; `section` singur e cheia de sortare (cod), nu text
     const en = ['autocontrol.js', 'atp.js', 'uvcheck.js'].map(f => lit(f).filter(x => x !== 'section' && /\bsections?\b/i.test(x.replace(/<[^>]*>/g, ' '))));
-    t('autocontrol, ATP / proteine si UV: niciun text englezesc „section(s)” ramas (ward), cardul „Compliance”, nu „Conformity”',
-      J([en, /'Conformity'/.test(SRC('autocontrol.js')), /'Compliance'/.test(SRC('autocontrol.js'))]), J([[[], [], []], false, true]));
+    // Probe 2026-12-13 (P3): cardul „Compliance” a iesit (povestea il inlocuieste); in engleza titlul povestii spune „Sample compliance”
+    t('autocontrol, ATP / proteine si UV: niciun text englezesc „section(s)” ramas (ward), povestea spune „Sample compliance”, nu „Conformity”',
+      J([en, /'Conformity'/.test(SRC('autocontrol.js')), /'Sample compliance'/.test(SRC('autocontrol.js'))]), J([[[], [], []], false, true]));
   }
 
   // ═════════════ 1.0 G5-b: „Linen and laundry” (samanta, demo) si demo-ul englezesc pe IR 1.3 (T4) ═════════════
@@ -1484,7 +1548,8 @@ t('sincronizarea: prot_kit_scale e in CFG_SYNC_KEYS (valoarea intreaga, cel mai 
     t('caseta de alarme a dashboard-ului si clopotelul trec prin dashAlarmRows (clopotelul numara randurile); termenele depasite poarta _parent si _due',
       J([/const urgentRows=dashAlarmRows\(urgentItems,isEN\)/.test(SRC('dashboard.js')), /A\.notifications=\(typeof dashAlarmRows==='function'\)\?dashAlarmRows\(n,isEN\):n/.test(SRC('ui.js')),
         /_parent:d\._parentName\|\|'',_due:d\.due_date/.test(SRC('dashboard.js')), /_parent:t\._parentName\|\|'',_due:t\.due_date/.test(SRC('ui.js'))]), J([true, true, true, true]));
-    t('(K9) grupul din „Personalizeaza” spune si proteinele; cheia atpKpi ramane', J([/\['atpKpi',ico\('droplet','solo'\),isEN\?'ATP \/ proteins \/ UV':'ATP \/ proteine \/ UV'\]/.test(SRC('dashboard.js'))]), J([true]));
+    // dashboard 14.12.2026 (PLAN_DASH): cheia atpKpi a iesit (randurile ATP / proteine / UV din panou au plecat; proteinele sunt in „Autocontrol pe metode”)
+    t('(K9) „Personalizeaza” nu mai are grupul ATP / proteine / UV; „Autocontrol pe metode” ramane', J([/'atpKpi'/.test(SRC('dashboard.js')), /\['acMethods',/.test(SRC('dashboard.js'))]), J([false, true]));
   }
 
   // ═════════════ 1.0+ J4f: „Completare medie” cu o zecimala, trunchiata ═════════════
@@ -1496,7 +1561,8 @@ t('sincronizarea: prot_kit_scale e in CFG_SYNC_KEYS (valoarea intreaga, cel mai 
         a.$('iaamAvgCompletion(' + L([100, 100, 100]) + ')'), a.$('iaamAvgCompletion(' + L([100, 100, 95]) + ')'), a.$('iaamAvgCompletion(' + L([50, 40, 31]) + ')'),
         a.$('iaamAvgCompletion([])'), a.$('iaamAvgCompletion(null)')]),
       J([99.6, 99.9, 100, 98.3, 40.3, null, null]));
-    t('iaamAvgCompletion: cardul scrie valoarea cu o zecimala (fnd), nu Math.round', J([/pctOrDash\(avgCompl,allData\.length,fnd\(avgCompl,1\)\+'%'\)/.test(require('fs').readFileSync(require('path').join(__dirname, '..', 'src', 'js', 'iaam.js'), 'utf8'))]), J([true]));
+    // povestea pe pagini (19.12.2026): cardul a devenit cifra „fise incomplete” din poveste, cu completarea medie dedesubt (asteptare schimbata, declarat)
+    t('iaamAvgCompletion: povestea scrie valoarea cu o zecimala (fnd), nu Math.round', J([/completare medie '\)\+fnd\(avg,1\)\+'%'/.test(require('fs').readFileSync(require('path').join(__dirname, '..', 'src', 'js', 'iaam.js'), 'utf8'))]), J([true]));
   }
 
   // ═════════════ 1.0+ J3 (W3): „Necesita atentie” pe patru grupuri ═════════════
@@ -1580,7 +1646,7 @@ t('sincronizarea: prot_kit_scale e in CFG_SYNC_KEYS (valoarea intreaga, cel mai 
       fs.readFileSync(P.join(dir, f), 'utf8').split('\n').forEach((L, i) => { const c = L.replace(/\/\/.*$/, '');
         if (/WHO target|tinta OMS|Access ≥ ?60|>= ?60% ?Access|<60% Access|pctAccess *(>=|<) *60|acc>=60|aware_access/.test(c)) rest.push(f + ':' + (i + 1)); }); });
     t('nicio „WHO target” / „tinta OMS” si niciun prag de 60 % pe Access ramas (pagina, grafic, Word-uri, PPS, dashboard, analiza, AI); manualul suprascris in manual_eu.js',
-      J([rest, /Carduri AWaRe; sub cardul Access, linia de referinta/.test(fs.readFileSync(P.join(dir, 'manual_eu.js'), 'utf8'))]), J([[], true]));
+      J([rest, /cu tinta globala de cel putin 70 % Access din tot consumul uman de antibiotice \(2030\) ca reper, fara prag si fara culoare/.test(fs.readFileSync(P.join(dir, 'manual_eu.js'), 'utf8'))]), J([[], true]));
   }
 
   // ═════════════ 1.0 G5 (3a): clopotelul scrie textul notificarilor prin esc() (verificarea Fable, 01.12.2026) ═════════════
@@ -1909,6 +1975,300 @@ t('sincronizarea: prot_kit_scale e in CFG_SYNC_KEYS (valoarea intreaga, cel mai 
     t('nicio stare de aviz calculata altfel: biocide.js fara new Date(…date_expiry) si fara „now + 30 de zile”; bioAvizState in 6 locuri (J2b: +1, banda avizelor de pe pagina); dashboard-ul il cheama',
       J([/new Date\([^)]*date_expiry/.test(bio), /Date\.now\(\)\+30\*86400000/.test(bio), (bio.match(/bioAvizState\(/g) || []).length - 1, /bioAvizState\(latest\.date_expiry\)/.test(dash), /_soon/.test(dash)]),
       J([false, false, 6, true, false]));
+  }
+
+  // ═════════════ Probe 2026-12-13 (P3): povestea modulelor Autocontrolului (autocontrol.js, _acStoryHTML) ═════════════
+  {
+    sec('povestea Autocontrolului: lunile, limita insiruirilor, frazele fara continut, zero nu e rosu');
+    const st = ro, M = (q, m) => st.$('(function(){var o=_autoQ;_autoQ=' + J(q) + ';var r=_acStoryMonths(' + J(m) + ');_autoQ=o;return r.join("-")})()');
+    t('lunile: anul complet taiat la ultima luna cu date (sep); trimestrul 2 intreg; trimestrul 4 fara date ramane oct–dec', [M('all', [1, 5, 9]), M('2', [4, 6]), M('4', [])].join(' '), '1-9 4-6 10-12');
+    t('lunile: in T3 o luna cu date in afara trimestrului nu muta capatul', M('3', [7, 11]), '7-7');
+    const base = { isEN: false, fam: 'micro', act: '_acCard', per: 'ian–sep 2026', perP: 'ian–sep 2025', rec: 0, cov: { sec: 12, secT: 12, col: 13, colT: 13 } };
+    const H = o => st.$('_acStoryHTML(' + J(Object.assign({}, base, o)) + ')');
+    const cols = [['A', 5], ['B', 4], ['C', 3], ['D', 1]], secs = [['S1', 2], ['S2', 1]];
+    const h1 = H({ cur: { n: 100, conf: 90, nc: 10, pct: 90 }, prev: { n: 100, conf: 80, nc: 20, pct: 80 }, cols, secs, rec: 3 });
+    const paras = x => (x.match(/<p>/g) || []).length, names = x => (x.match(/class="ac-st-wn">/g) || []).length;
+    t('limita: titlul + cel mult patru fraze; cel mult doua nume pe coloana, restul „si inca 2 tipuri de proba” ca link spre neconforme',
+      J([(h1.match(/<h3>/g) || []).length, paras(h1), names(h1), /si <a [^>]*_acCard\('nc'\)[^>]*>inca 2 tipuri de proba<\/a>/.test(h1)]), J([1, 4, 2, true]));
+    t('limita: cu doua sectii nu apare „si inca”', /S1<\/span> \(2\) si <span class="ac-st-b">S2<\/span> \(1\)\./.test(h1), true);
+    t('comparatia: titlul „in crestere fata de anul trecut”; cifra „▲ 10 pp fata de ian–sep 2025”; „tot atatea cate in ian–sep 2025”',
+      J([/in crestere fata de anul trecut/.test(h1), /▲ 10 pp fata de ian–sep 2025/.test(h1), /tot atatea cate in ian–sep 2025/.test(h1)]), J([true, true, true]));
+    const h0 = H({ cur: { n: 50, conf: 50, nc: 0, pct: 100 }, prev: null, cols: [], secs: [], rec: 0 });
+    t('fara neconformitati si fara repetari: frazele (2) si (3) nu se scriu; „toate conforme”; nicio comparatie fara anul trecut',
+      J([paras(h0), /toate conforme/.test(h0), /anul trecut|2025/.test(h0)]), J([2, true, false]));
+    t('un zero nu e rosu: neconforme 0 si „se repeta” 0 fara clasa de alarma; procentul 100 verde', J([/ac-st-f-al/.test(h0), /ac-st-f-ok/.test(h0)]), J([false, true]));
+    const hn = H({ cur: { n: 0, conf: 0, nc: 0, pct: 0 }, prev: { n: 30, conf: 30, nc: 0, pct: 100 }, cols: [], secs: [], rec: 0 });
+    t('fara nicio proba in perioada: doar titlul „nicio proba inregistrata”, fara acoperire, procentul „—”', J([paras(hn), /nicio proba inregistrata/.test(hn), /class="nd"/.test(hn)]), J([0, true, true]));
+    const hc = H({ cur: { n: 10, conf: 10, nc: 0, pct: 100 }, prev: null, cols: [], secs: [], cov: { sec: 9, secT: 12, col: 12, colT: 13 } });
+    t('acoperirea: „3 din 12 sectii si 1 din 13 tipuri de proba nu au nicio proba in perioada” + linkul spre panou', J([/3 din 12 sectii<\/span> si <span class="ac-st-wn">1 din 13 tipuri de proba<\/span> nu au nicio proba in perioada/.test(hc), /_acCard\('cov'\)/.test(hc)]), J([true, true]));
+    const hr = H({ cur: { n: 10, conf: 9, nc: 1, pct: 90 }, prev: null, cols: [['A', 1]], secs: [['S1', 1]], rec: 1 });
+    t('singular: „1 neconforma”, „se repeta in 1 loc”', J([/1 neconforma</.test(hr), /se repeta in 1 loc</.test(hr)]), J([true, true]));
+    const he = en.$('_acStoryHTML(' + J(Object.assign({}, base, { isEN: true, fam: 'uv', act: '_uvCard', per: 'Jan–Sep 2026', perP: 'Jan–Sep 2025', cur: { n: 40, conf: 30, nc: 10, pct: 75 }, prev: { n: 43, conf: 29, nc: 14, pct: 67.4 }, cols, secs })) + ')');
+    t('engleza (UV): „40 checks were done (43 in Jan–Sep 2025): 30 passed and 10 failed”; „and 2 more surfaces”',
+      J([/40 checks<\/b> were done \(43 in Jan–Sep 2025\): <span class="ac-st-ok">30 passed<\/span> and <a[^>]*>10 failed<\/a>/.test(he), /and <a[^>]*>2 more surfaces<\/a>/.test(he)]), J([true, true]));
+  }
+
+  // ═════════════ Probe 2026-12-15 (P5): povestea paginii principale a Autocontrolului (autocontrol.js, _acHomeStoryHTML) ═════════════
+  {
+    sec('povestea paginii principale: toate familiile, limita, frazele fara continut, zero nu e rosu, fara date');
+    const HS = (micro, uv, nsec) => ro.$('(function(){var oS=CFG.sections,oY=A.year,oG=_autoChartGrp,oQ=_autoQ;' +
+      'CFG.sections=[];for(var i=1;i<=' + nsec + ';i++)CFG.sections.push({id:"s"+i,name:"S"+i});A.year=2026;_autoChartGrp="all";_autoQ="all";' +
+      'var mk=function(k,rows,bad){var f={k:k,data:rows,year:rows,n:rows.length,nc:0,conf:0,bySec:{},bad:bad,ok:function(r){return !bad(r)}};' +
+      'rows.forEach(function(r){if(bad(r))f.nc++;else f.conf++;var b=f.bySec[r.section]||(f.bySec[r.section]={n:0,last:""});b.n++});f.pct=f.n?Math.round(f.conf/f.n*1000)/10:0;return f};' +
+      'var F=[mk("micro",' + J(micro) + ',function(r){return r.result!=="conform"}),mk("atp",[],function(){return false}),mk("prot",[],function(){return false}),' +
+      'mk("uv",' + J(uv) + ',function(r){return r.result!=="pass"})];var h=_acHomeStoryHTML(F,CFG.sections,false);' +
+      'CFG.sections=oS;A.year=oY;_autoChartGrp=oG;_autoQ=oQ;return h})()');
+    const mi = (sec, res, m, pt) => ({ section: sec, result: res, month: m, quarter: Math.ceil(m / 3), probe_type: pt || 'pt1', date: '2026-0' + m + '-10' });
+    const micro = [mi('s1', 'neconform', 2), mi('s1', 'neconform', 5), mi('s2', 'neconform', 3, 'pt2'), mi('s3', 'neconform', 4, 'pt3'), mi('s4', 'conform', 4), mi('s4', 'conform', 6)];
+    const uv = [{ section: 's2', result: 'fail', date: '2026-03-10', surface: 'x' }, { section: 's1', result: 'pass', date: '2026-07-01', surface: 'x' }];
+    const h1 = HS(micro, uv, 6), paras = x => (x.match(/<p>/g) || []).length;
+    t('limita: titlul + patru fraze; titlul numeste familia cea mai slaba (probele, 33,3 %), in rosu',
+      J([(h1.match(/<h3>/g) || []).length, paras(h1), /<span class="ac-st-al">probele microbiologice au cea mai mica conformitate/.test(h1)]), J([1, 4, true]));
+    t('(1) toate familiile: 8 teste in 2 familii, 5 neconforme; ATP si proteinele „niciun test”',
+      J([/<b>8 teste<\/b> in 2 familii, dintre care <span class="ac-st-al">5 neconforme<\/span>/.test(h1), /la ATP, proteine <span class="ac-st-wn">niciun test<\/span>\./.test(h1)]), J([true, true]));
+    t('(2) sectiile cu cele mai multe NC pe toate familiile: doua nume, restul „inca 1 sectie” spre matrice',
+      /<b>S1<\/b> \(2\), <b>S2<\/b> \(2\) si <a [^>]*_acHomeGoMx\(\)[^>]*>inca 1 sectie<\/a>\./.test(h1), true);
+    t('(3) repetarea: 1 loc la probe (S1, acelasi tip, T1 si T2), cu legatura spre lista familiei',
+      J([/Neconformitatea se repeta in 1 loc/.test(h1), /_acHomeRec\('micro'\)[^>]*>1 la probele microbiologice<\/a>/.test(h1)]), J([true, true]));
+    t('(4) sectiile fara niciun test din nicio familie: 2 din 6, cu nume',
+      /<span class="ac-st-wn">2 din 6 sectii<\/span> nu au niciun test de autocontrol in perioada: <b>S5<\/b> si <b>S6<\/b>\./.test(h1), true);
+    t('cifrele: patru, in ordinea familiilor; o familie fara nimic in an duce la prima inregistrare, cu „—” si fara culoare',
+      J((h1.match(/<button[^>]*>/g) || []).map(b => (b.match(/onclick="([^"]+)"/) || [])[1] + (/ac-st-f-(ok|wn|al)/.test(b) ? '+' : ''))),
+      J(["_acFamTab('micro')+", "_acHomeFirst('atp')", "_acHomeFirst('prot')", "_acFamTab('uv')+"]));
+    const h3 = HS(micro, uv, 9);
+    t('limita: 5 sectii netestate = doua nume si „inca 3” spre matrice', /<b>S5<\/b>, <b>S6<\/b> si <a [^>]*_acHomeGoMx\(\)[^>]*>inca 3<\/a>\./.test(h3), true);
+    const h0 = HS([mi('s1', 'conform', 2), mi('s2', 'conform', 3)], [{ section: 's1', result: 'pass', date: '2026-02-02', surface: 'x' }], 2);
+    t('fara neconformitati: „toate conforme” verde, fraza (2) si (3) nu se scriu, nicio clasa de alarma; toate sectiile testate',
+      J([/<span class="ac-st-ok">toate conforme<\/span>/.test(h0), paras(h0), /ac-st-al|ac-st-f-al/.test(h0), /<span class=\"ac-st-ok\">Toate cele 2 sectii<\/span> au cel putin un test in perioada\./.test(h0)]), J([true, 2, false, true]));
+    const hn = HS([], [], 3);
+    t('fara nicio inregistrare: doar titlul „nicio inregistrare”, nicio fraza, patru cifre spre prima inregistrare',
+      J([/nicio inregistrare/.test(hn), paras(hn), (hn.match(/_acHomeFirst\(/g) || []).length]), J([true, 0, 4]));
+  }
+
+  // ═════════════ Dashboard 15.12.2026: „De lucru” (dashTodoFrom) si „Pe sectie” (dashSecFrom) ═════════════
+  sec('Dashboard 15.12.2026: panoul „De lucru” pe Astazi si vederea „Pe sectie” (functiile pure)');
+  {
+    const a = appCtx({ lang: 'ro' });
+    const D = {
+      iaam: [{ id: 'i1', completion: 100, validated_by: 'X' }, { id: 'i2', completion: 95, validated_by: 'X' }, { id: 'i3', completion: 100, validated_by: '' },
+        { id: 'i4', completion: 80, validated_by: '', classification: 'infirmat' }],
+      outbreaks: [{ status: 'inchis', actions: [{ status: 'neinceput', deadline: '2026-01-01' }] },
+        { status: 'confirmat', actions: [{ status: 'finalizat', deadline: '2026-01-01' }, { status: 'in_lucru', deadline: '2026-03-01' }, { status: 'neinceput', deadline: '2026-12-31' }] }],
+      alerts: [{ kind: 'amr_alert', status: 'monitorizare' }, { kind: 'amr_alert', status: 'inchis' }, { kind: 'amr_alert', status: 'initial' }, { kind: 'risc', status: '' }],
+      ha: { months: [{ omzile: 10 }, { omzile: 0 }, { omzile: 5 }, {}, { omzile: 5 }] },
+      atb: [{ month: 1 }, { month: 2 }, { month: 3 }, { month: 4 }, { month: 5 }], deseuri: [{ month: 1 }],
+      auto: [{ month: 4, section: 's1' }, { month: 1, section: 's2' }],
+      secs: [{ id: 's1', type: 'sectie' }, { id: 's2', type: 'sectie' }, { id: 's3', type: 'cabinet' }]
+    };
+    const rows = a.at('2026-05-20T10:00:00', () => a.$('dashTodoFrom(' + J(D) + ',2026,4,2,false).map(function(o){return [o.k,o.st,o.n,o.of||0,o.sub,o.go].join(":")})'));
+    t('randurile: fise sub 100 % (infirmatul numarat: fisa e tot de completat), nevalidate fara infirmat, masurile focarului deschis (una depasita = alarma), alertele XDR deschise, lunile incheiate lipsa (0 = lipsa), sectiile fara proba in T2 (fara cabinet)',
+      J(rows), J(['iaamInc:av:2:0:completate sub 100 %:iaam', 'iaamVal:av:1:0:fara „validat de”:iaam', 'focare:al:2:0:1 cu termenul depasit:focare', 'xdr:av:2:0:initiale sau in monitorizare:xdr',
+        'omzile::2:0:feb, apr:statistici', 'deseuri::3:0:feb, mar, apr:deseuri', 'auto::1:2:T2:autocontrol']));
+    t('nimic deschis = nicio linie; anul trecut (q = 0) fara randul trimestrului; peste 3 luni lipsa se scrie intervalul', J([
+      a.at('2026-05-20T10:00:00', () => a.$('dashTodoFrom({ha:{months:[{omzile:1}]},atb:[{month:1}],deseuri:[{month:1}]},2026,1,0,false).length')),
+      a.$('dashTodoFrom({ha:{months:[]}},2025,12,0,true).map(function(o){return o.k+":"+o.sub}).join(" ")')]),
+      J([0, 'omzile:ian–dec atb:ian–dec deseuri:ian–dec']));
+    const S = {
+      iaam: [{ id: 'c1', section: 's1', month: 1, date_confirmed: '2026-01-10' }, { id: 'c2', section: 's1', month: 2, date_confirmed: '2026-02-03' }, { id: 'c3', section: 's1', month: 3, date_confirmed: '2026-03-03', classification: 'infirmat' },
+        { id: 'c4', section: 's2', month: 1 }],
+      ha: { months: [{ sections: [{ section_id: 's1', omzile: 1000 }] }, { sections: [{ section_id: 's1', omzile: '' }] }, { sections: [{ section_id: 's1', omzile: 1000 }] }] },
+      atb: [{ section: 's1', month: 1, ddd: 300 }, { section: 's1', month: 2, ddd: 999 }, { section: 's2', month: 1, ddd: 50 }],
+      audits: [{ section: 's1', compliance_pct: 80 }, { section: 's1', compliance_pct: 90 }, { section: 's1', compliance_pct: '' }], trainings: [{ section: 's1' }, { section: 's2' }]
+    };
+    const R = a.$('dashSecFrom(' + J(S) + ',"s1",2026,3)');
+    t('„Pe sectie”: cazurile fara infirmat; rata pe lunile cu zile-pacient ale sectiei (ian, mar: 1 caz / 2000 = 0,5 ‰), cazul din feb numarat „in afara”; DDD pe lunile cu consum in spital si zile-pacient ale sectiei (ian: 300 / 1000 = 30; 1.2, in martie spitalul n-are consum introdus); auditurile, media fara cele goale; ultimele cazuri dupa data', J([
+      R.cases, R.out, R.months, R.of, R.pd, R.rate, R.ddd, R.ddd100, R.aud, R.audAvg, R.trainings, R.last.map(r => r.id).join(',')]), J([2, 1, 2, 3, 2000, 0.5, 300, 30, 3, 85, 1, 'c2,c1']));
+    t('fara zile-pacient: rata si DDD-ul null („—”), nu 0', J([a.$('dashSecFrom({iaam:[{section:"s1",month:1}],ha:{months:[]}},"s1",2026,3).rate'), a.$('dashSecFrom({atb:[{section:"s1",month:1,ddd:5}],ha:{months:[]}},"s1",2026,3).ddd100')]), J([null, null]));
+  }
+
+  // ═════════════ 1.2: originea infectiei si limba semintelor (comparatia cu CPIAAM 14.27, 14.12.2026) ═════════════
+  sec('1.2: originLabel / originLabels — eticheta originii dupa limba interfetei, nu dupa limba de la pornire; _seedEn dupa limba aleasa in wizard');
+  {
+    const a = appCtx({ lang: 'en' });
+    t('originLabels: aceleasi sase chei in ambele limbi',
+      a.$('[Object.keys(originLabels(true)).join(","),Object.keys(originLabels(false)).join(",")].join(" | ")'),
+      a.$('Object.keys(ORIGIN_LABELS.en).join(",")') + ' | ' + a.$('Object.keys(ORIGIN_LABELS.en).join(",")'));
+    t('originLabel: cheia salvata da eticheta limbii cerute (EN / RO)',
+      a.$('[originLabel("internare_curenta",true),originLabel("internare_curenta",false)].join(" | ")'),
+      a.$('[ORIGIN_LABELS.en.internare_curenta,ORIGIN_LABELS.ro.internare_curenta].join(" | ")'));
+    t('originLabel: CFG.origins ramas in engleza (samanta de la pornire) nu schimba eticheta romaneasca',
+      a.$('(function(){var o=CFG.origins;CFG.origins=Object.assign({},ORIGIN_LABELS.en);var r=originLabel("internare_curenta",false)===ORIGIN_LABELS.ro.internare_curenta;CFG.origins=o;return String(r)})()'), 'true');
+    t('originLabel: o cheie adaugata de spital in CFG.origins = textul ei; cheie necunoscuta = cheia; gol = gol',
+      a.$('(function(){var o=CFG.origins;CFG.origins={x_loc:"Alt spital din judet"};var r=[originLabel("x_loc",false),originLabel("zzz",true),originLabel("",true)].join(" | ");CFG.origins=o;return r})()'),
+      'Alt spital din judet | zzz | ');
+    t('_seedEn: dupa CFG.lang cand exista; fara CFG.lang, limba aleasa in wizard (boot_lang), altfel limba implicita a editiei',
+      a.$('(function(){var l=CFG.lang,r=[];CFG.lang="ro";r.push(_seedEn());CFG.lang="en";r.push(_seedEn());CFG.lang="";localStorage.setItem(LSP+"boot_lang","ro");r.push(_seedEn(),_bootLang());' +
+        'localStorage.setItem(LSP+"boot_lang","xx");r.push(_bootLang()===COUNTRY.app.defaultLang);localStorage.removeItem(LSP+"boot_lang");CFG.lang=l;return r.join(" ")})()'),
+      'false true false ro true');
+  }
+
+  // ═════════════ 1.2: lista „De facut” a Autocontrolului (acPlanLists), aceeasi pe Planificare si pe pagina principala ═════════════
+  sec('1.2: acPlanLists — re-testare, nerecoltat in perioada, nerecoltat de peste 6 luni; panoul „De facut” si Planificarea o cheama pe aceeasi');
+  {
+    const a = appCtx({ lang: 'ro' }), fs = require('fs'), P = require('path');
+    const F = '(function(q){var o=_autoQ;_autoQ=q;var pt=[{id:"p1",name:"Suprafete"},{id:"p2",name:"Aer"}],sc=[{id:"s1",name:"ATI"},{id:"s2",name:"Chirurgie"}],' +
+      'all=[{probe_type:"p1",section:"s1",result:"neconform",date:"2026-08-10",month:8,quarter:3},{probe_type:"p1",section:"s2",result:"conform",date:"2026-02-10",month:2,quarter:1},' +
+      '{probe_type:"p2",section:"s1",result:"conform",date:"2026-07-01",month:7,quarter:3}],data=filterAutoByPeriod(all),r=acPlanLists(data,all,pt,sc,false);_autoQ=o;' +
+      'return [r.B.map(function(x){return x.ptId+x.secId}).join(","),r.A.map(function(x){return x.ptId+x.secId}).join(","),r.C.map(function(x){return x.ptId+x.secId+":"+x.last}).join(",")].join(" | ")})';
+    t('anul complet (azi 14.12.2026): re-testare p1·ATI; nerecoltat in an doar p2·Chirurgie; peste 6 luni p1·Chirurgie (februarie), fara dublura din A',
+      a.at('2026-12-14T10:00:00', () => a.$(F + '("all")')), 'p1s1 | p2s2 | p1s2:2026-02-10');
+    t('T3: re-testare p1·ATI; nerecoltat in T3 p1·Chirurgie si p2·Chirurgie; peste 6 luni nimic in plus (ce e in A nu se repeta)',
+      a.at('2026-12-14T10:00:00', () => a.$(F + '("3")')), 'p1s1 | p1s2,p2s2 | ');
+    const ac = fs.readFileSync(P.join(__dirname, '..', 'src', 'js', 'autocontrol.js'), 'utf8');
+    t('Planificarea si panoul „De facut” cheama acPlanLists (o singura definitie a celor trei liste)',
+      J([(ac.match(/acPlanLists\(/g) || []).length, /function renderAutoTab2[\s\S]{0,200}acPlanLists\(/.test(ac), /async function _acTodoPanel[\s\S]{0,400}acPlanLists\(/.test(ac)]), J([3, true, true]));
+  }
+
+  sec('1.2: harta de risc legata de planificare — riskFreqOf / riskZoneState / riskZones / riskReason / riskLevelCount');
+  {
+    const a = appCtx({ lang: 'ro' }), e = appCtx({ lang: 'en' }), fs = require('fs'), P = require('path');
+    const fq = x => JSON.parse(J(a.$('riskFreqOf')(x)));
+    t('frecventa aleasa castiga; un cod necunoscut cade pe text', J([fq({ freq_code: 'anual', frequency: 'lunar' }), fq({ freq_code: 'xyz', frequency: 'trimestrial' })]),
+      J([{ v: 'anual', inferred: false }, { v: 'trimestrial', inferred: true }]));
+    t('textul vechi: primul cuvant recunoscut (demo RO si EN); „six-monthly” e semestrial, nu lunar; fara cuvant = null',
+      J(['lunar; aeromicroflora dupa fiecare interventie la filtre', 'test biologic saptamanal la fiecare autoclav; suprafete si material steril lunar', 'six-monthly',
+        'monthly; endoscope every 3 months', 'Quarterly', 'de doua ori pe an', '', 'semestrial'].map(f => { const r = a.$('riskFreqOf')({ frequency: f }); return r ? r.v : null; })),
+      J(['lunar', 'lunar', 'semestrial', 'lunar', 'trimestrial', null, null, 'semestrial']));
+    const Z = '(function(){var m=[{section:"s1",date:"2026-11-20"},{section:"s1",date:"2026-10-01"},{section:"s2",date:"2026-08-01"},{section:"s1",date:"2026-12-20"}],' +
+      'z=[{id:"a",kind:"risc",section:"s2",level:"mediu",freq_code:"trimestrial"},{id:"b",kind:"risc",section:"s1",level:"inalt",frequency:"lunar"},' +
+      '{id:"c",kind:"risc",section:"s3",level:"inalt",freq_code:"lunar"},{id:"d",kind:"risc",section:"s1",level:"inalt",freq_code:"eveniment"},' +
+      '{id:"e",kind:"risc",section:"s1",level:"inalt",frequency:"de doua ori pe an"},{id:"f",kind:"risc",section:"s2",level:"scazut",freq_code:"anual"},{id:"g",kind:"altceva",section:"s1"}],' +
+      'L=riskZones(z,m,null,todayStart());return L.map(function(x){return x.id+":"+x._st.state+":"+(x._st.days===null?"-":x._st.days)}).join(",")+" | "+' +
+      'riskZones(z,m,[{id:"s1"}],todayStart()).map(function(x){return x.id}).join(",")+" | "+J(riskLevelCount(L,"inalt"))})()';
+    a.$('var J=JSON.stringify');
+    t('azi 14.12.2026: proba din viitor nu conteaza; intarziatele primele (risc inalt, apoi cat au depasit; fara proba = cel mai mult); „dupa eveniment” si fara frecventa = none; kind diferit iese; structurile restrang',
+      a.at('2026-12-14T10:00:00', () => a.$(Z)),
+      'c:late:-,a:late:135,b:ok:24,d:none:-,e:none:-,f:ok:135 | b,d,e | {"n":4,"ok":1,"late":1,"nofreq":1,"event":1}');
+    const R = '(function(){var z={_st:riskZoneState({section:"s1",freq_code:"lunar"},[{section:"s1",date:"2026-11-12"}],todayStart())},n={_st:riskZoneState({section:"s9",freq_code:"lunar"},[],todayStart())},' +
+      'u={_st:riskZoneState({section:"s1",freq_code:"lunar"},[{section:"s1",date:"2026-12-13"}],todayStart())};return [riskReason(z,CFG.lang==="en"),riskReason(n,CFG.lang==="en"),riskReason(u,CFG.lang==="en"),z._st.state].join(" | ")})()';
+    t('motivul in romana: „32 de zile”, „o zi” la singular, fara proba',
+      a.at('2026-12-14T10:00:00', () => a.$(R)),
+      'Lunar: ultima proba in sectie acum 32 de zile, pe 12.11.2026 (intervalul: 31 de zile) | Lunar: nicio proba microbiologica in sectie | Lunar: ultima proba in sectie acum 1 zi, pe 13.12.2026 (intervalul: 31 de zile) | late');
+    t('motivul in engleza',
+      e.at('2026-12-14T10:00:00', () => e.$(R)),
+      'Monthly: last sample in the ward 32 days ago, on 12.11.2026 (interval: 31 days) | Monthly: no microbiological sample in the ward | Monthly: last sample in the ward 1 day ago, on 13.12.2026 (interval: 31 days) | late');
+    t('ziua limita: exact 31 de zile e la zi, 32 intarzie (si peste schimbarea orei, zile intregi)',
+      a.at('2026-12-14T10:00:00', () => a.$('[riskZoneState({section:"s",freq_code:"lunar"},[{section:"s",date:"2026-11-13"}],todayStart()).state,riskZoneState({section:"s",freq_code:"lunar"},[{section:"s",date:"2026-11-12"}],todayStart()).state,riskZoneState({section:"s",freq_code:"trimestrial"},[{section:"s",date:"2026-09-13"}],todayStart()).days].join(",")')),
+      'ok,late,92');
+    t('Word: frecventa aleasa + precizarea; textul vechi neschimbat',
+      J([a.$('riskFreqText')({ freq_code: 'lunar', frequency: 'aeromicroflora la filtre' }, false), a.$('riskFreqText')({ frequency: 'lunar; aer' }, false), a.$('riskFreqText')({}, false), e.$('riskFreqText')({ freq_code: 'semestrial' }, true)]),
+      J(['Lunar — aeromicroflora la filtre', 'lunar; aer', '—', 'Every 6 months']));
+    const ac = fs.readFileSync(P.join(__dirname, '..', 'src', 'js', 'autocontrol.js'), 'utf8');
+    t('Planificarea, panoul „De facut” si tabelul hartii citesc starea prin riskZones (o singura definitie)',
+      J([/renderAutoTab2\([^)]*riskZones\(/.test(ac), /async function _acTodoPanel[\s\S]{0,700}riskZones\(/.test(ac), /async function renderAutoTab4[\s\S]{0,500}riskZones\(/.test(ac)]), J([true, true, true]));
+  }
+
+  sec('1.2: punctele mici din comparatia cu CPIAAM — IAAM infirmate, Consum, multi-an, Calendar, PV, XDR, Antibiograma, Focare');
+  {
+    const a = appCtx({ lang: 'ro' }), e = appCtx({ lang: 'en' }), r = appCtx({ lang: 'ro', profile: 'RO' }), fs = require('fs'), P = require('path');
+    const L = '[{id:1,classification:"infirmat"},{id:2},{id:3,classification:"infirmat"}]';
+    // povestea pe pagini (19.12.2026): _iaamRuledOutKs a iesit cu cardul „Total cazuri”; cazurile infirmate sunt acum o fraza in povestea paginii
+    // IAAM („Cazurile infirmate (N) nu se numara”), cu aceeasi definitie (iaamRateCases). Testele de mai jos sunt ale pieselor comune ale povestii.
+    t('povestea: stList — cel mult doua nume, apoi „si inca N” (legatura cand e data), singularul si „de”',
+      J([a.$('stList([["A",3],["B",2],["C",1]],"b",false,["sectii","sectie"])'), a.$('stList([["A",3],["B",2],["C",1],["D",1]],"b",false,["sectii","sectie"],"f()")'),
+         a.$('stList([["A",""],["B",""]],"wn",false,["sectii","sectie"])'), e.$('stList([["A",3],["B",2],["C",1]],"b",true,["wards","ward"])')]),
+      J(['<span class="ac-st-b">A</span> (3), <span class="ac-st-b">B</span> (2) si inca 1 sectie',
+         '<span class="ac-st-b">A</span> (3), <span class="ac-st-b">B</span> (2) si <a href="#" class="ac-st-a" onclick="event.preventDefault();f()">inca 2 sectii</a>',
+         '<span class="ac-st-wn">A</span> si <span class="ac-st-wn">B</span>', '<span class="ac-st-b">A</span> (3), <span class="ac-st-b">B</span> (2) and 1 more ward']));
+    t('povestea: stTrend — culoare doar cand conteaza (rate / cantitati de la 10 %, procente de la 2 puncte), in directia buna verde, in cea rea chihlimbar; aceeasi cifra pe ecran = „la fel”; fara anul trecut null',
+      J([a.$('stTrend(0.85,0.83,"rel","down",false,2)'), a.$('stTrend(1.2,1,"rel","down",false,2)'), a.$('stTrend(92.3,88.3,"pp","up",false,1)'), a.$('stTrend(60.3,60.0,"pp","up",false,1)'),
+         a.$('stTrend(5,5.001,"rel","down",false,2)'), a.$('stTrend(5,null,"rel","down",false,2)')].map(function(x){return x?x.cls+':'+x.word:null})),
+      J(['b:in crestere fata de anul trecut', 'wn:in crestere fata de anul trecut', 'ok:in crestere fata de anul trecut', 'b:in crestere fata de anul trecut', 'b:la fel ca anul trecut', null]));
+    t('povestea: stBox — cel mult cinci propozitii, cele goale nu se scriu; cifra cu onclick e buton, fara e div; stPct „—” fara numitor',
+      J([(a.$('stBox({title:"T",paras:["1","","2","3","4","5","6"],figs:[]})').match(/<p>/g) || []).length, /<button type="button" class="ac-st-f ac-st-f-al" onclick="g\(\)"><b>3<\/b><span>x<\/span><i>s<\/i><\/button>/.test(a.$('stBox({title:"T",paras:[],figs:[{v:3,l:"x",sub:"s",st:"al",on:"g()"}]})')),
+         /<div class="ac-st-f"><b>1<\/b><span>y<\/span><\/div>/.test(a.$('stBox({title:"T",paras:[],figs:[{v:1,l:"y"}]})')), a.$('stPct(1,0)'), a.$('stPct(286,309)'), a.$('stPct(1,4)')]),
+      J([5, true, true, '<span class="nd">—</span>', '92,6%', '25%']));
+    t('multi-an: cu doi ani ca pana acum (neutru + gri); de la trei ani anii trecuti iau culori diferite din serie, anul recent ramane neutru',
+      a.$('(function(){var y3=[2024,2025,2026],c=y3.map(function(y){return _yearColor(y,y3)});return [_yearColor(2026,[2025,2026])===pal("neutral"),/^rgba/.test(_yearColor(2025,[2025,2026])),c[2]===pal("neutral"),c[1]===pal("s1"),c[0]===pal("s2"),new Set(c).size].join("|")})()'),
+      'true|true|true|true|true|3');
+    t('Consum: randul de sub „% Access” e text scurt cu tinta si anul ei, fraza intreaga in title, fara culoare',
+      J([/^<div class="ks" title="[^"]+">tinta globala ≥ 70% pana in 2030<\/div>$/.test(a.$('_accessTargetKs(false)')), /global target ≥ 70% by 2030<\/div>$/.test(e.$('_accessTargetKs(true)'))]), J([true, true]));
+    const D = '[{year:2026,month:1,atc:"J01CR02",quantity_g:300,route:"O"},{year:2026,month:2,atc:"J01DD04",quantity_g:200},{year:2025,month:1,atc:"J01CR02",quantity_g:100,route:"O"},{year:2025,month:3,atc:"J01DD04",quantity_g:100},{year:2026,month:11,atc:"J01MA02",quantity_g:50,route:"O"}]';
+    const HA1 = 'getHospitalActivity=async function(y){return {year:y,months:Array.from({length:12},function(){return {omzile:1000,sections:[]}})}}';
+    a.$(HA1); e.$(HA1);
+    // 1.2 (verificarea de ansamblu): consum in ian, feb 2026 si ian, mar 2025; pana acum lunile fara consum intrau in numitor si in comparatie
+    t('Consum: concluzia Word doar pe lunile cu consum si zile-pacient; comparatia cu anul trecut doar pe lunile cu date in ambii ani; luna de dupa azi (noiembrie) nu intra',
+      J(await a.at('2026-10-15T10:00:00', () => a.$('consumConclusion(' + D + ',2026,false)'))),
+      J(['Access a reprezentat 66,7 % din DDD-urile antibioticelor J01 si AWaRe non-J01 in ian–feb 2026. Pe lunile cu date in ambii ani (ian): 100,0 % in 2026, 100,0 % in 2025.', 'Consumul a fost de 15,00 DDD/100 zile-pacient in ian–feb 2026. Pe lunile cu date in ambii ani (ian): 20,00 in 2026, 6,67 in 2025.', 'Cele mai folosite antibiotice Watch in ian–feb 2026: Ceftriaxona (33,3 %) din aceleasi DDD-uri.']));
+    t('Consum: concluzia in engleza; fara date = nicio fraza',
+      J([(await e.at('2026-10-15T10:00:00', () => e.$('consumConclusion(' + D + ',2026,true)')))[0], await a.at('2026-10-15T10:00:00', () => a.$('consumConclusion([],2026,false)'))]),
+      J(['Access was 66.7 % of the DDDs of J01 and non-J01 AWaRe antibiotics in Jan–Feb 2026. Over the months with data in both years (Jan): 100.0 % in 2026, 100.0 % in 2025.', []]));
+    t('Calendar: fraza de sub „Termene europene” — fara profil trimite la fila Tara, cu profilul RO numara raportarile lui',
+      J([/Raportarile nationale vin din profilul tarii: <a [^>]*_goCfgTara\(\)[^>]*>Configurare, fila Tara<\/a>/.test(a.$('_calNatNote(false)')), r.$('_calNatNote(false)').replace(/<[^>]+>/g, '')]),
+      J([true, 'Cele 5 raportari nationale vin din profilul tarii (Romania) si apar singure in lista. Butonul „Termene europene” adauga doar datele europene.']));
+    const rp = fs.readFileSync(P.join(__dirname, '..', 'src', 'js', 'rapoarte.js'), 'utf8'), fo = fs.readFileSync(P.join(__dirname, '..', 'src', 'js', 'focare.js'), 'utf8'),
+      ab = fs.readFileSync(P.join(__dirname, '..', 'src', 'js', 'antibiograma.js'), 'utf8'), xd = fs.readFileSync(P.join(__dirname, '..', 'src', 'js', 'xdr.js'), 'utf8');
+    t('PV anual: scurt implicit (doar Sumarul executiv, fara grafice), bifa „cu continutul integral” citita inainte de primul await; Sumarul are o singura functie',
+      J([/async function genPVCPIAAM\(opts\)\{[^]*?getElementById\('rap-pv-full'\)[^]*?showGen\(/.test(rp), /charts=full\?await _rpCharts\(R\):\[\]/.test(rp), /if\(full\)children\.push\(\.\.\.body\);\s*else\{children\.push\(_rpSummaryTable\(R\)\)/.test(rp),
+        (rp.match(/_rpSummaryTable\(R\)/g) || []).length, /id="rap-pv-full"/.test(rp)]), J([true, true, true, 3, true]));
+    t('XDR: perioada ca pastile (tabBar pill, setXdrQ); Antibiograma: importul e butonul plin, cardul MDR e buton cu „Vezi alertele”; Focare: atins / neatins pe focIncubationState',
+      J([/tabBar\(\[\[0,isEN\?'Whole year':'Anul intreg'\][^]*?onclick:'setXdrQ\('\+p\[0\]\+'\)'[^]*?'pill','tb-inline'\)/.test(xd), /<button class="btn bp bsm" onclick="importLabCSV\(\)">/.test(ab), /mdrCard='<button type="button" class="kc/.test(ab),
+        /const incNote=[^]*?focIncubationState\(f,caseById\)[^]*?'atins':'neatins'/.test(fo)]), J([true, true, true, true]));
+  }
+
+  // ═════════════ 1.2 (verificarea de ansamblu, 22.12.2026): ratele si comparatiile doar pe lunile cu ambele cifre; % MDR pe numitorul eligibil ═════════════
+  {
+    sec('1.2: verificarea de ansamblu — perioada ratelor, comparatia cu anul trecut, % MDR, suma sectiilor');
+    const c = appCtx({ lang: 'ro' }), e = appCtx({ lang: 'en' });
+    const HA = '{months:[{omzile:1000,externati:100,sections:[{section_id:"A",omzile:400}]},{omzile:1000,externati:"",sections:[]},{omzile:"",sections:[]},{omzile:500,sections:[]}]}';
+    const RC = '[{year:2026,month:1,section:"A",atc:"J01CR02",quantity_g:300,route:"O"},{year:2026,month:2,section:"B",atc:"J01CR02",quantity_g:300,route:"O"},{year:2026,month:3,section:"A",atc:"J01CR02",quantity_g:300,route:"O"},{year:2025,month:1,section:"A",atc:"J01CR02",quantity_g:150,route:"O"}]';
+    t('dddPeriodFrom: lunile cu consum SI zile-pacient; martie (consum fara zile-pacient) in out; aprilie (zile-pacient fara consum) nu intra; pe sectie, zilele ei',
+      J([c.$('dddPeriodFrom(' + RC + ',' + HA + ',2026)'), c.$('dddPeriodFrom(' + RC + ',' + HA + ',2026,"A")'), c.$('dddPeriodFrom([],' + HA + ',2026)')]),
+      J([{ pd: 2000, months: [1, 2], out: [3] }, { pd: 400, months: [1], out: [3] }, { pd: null, months: [], out: [] }]));
+    t('dddRateOn: numai inregistrarile lunilor ratei la numarator (300 g / 1,5 = 200 DDD pe luna; 400 / 2000 = 20); fara zile-pacient null',
+      J([c.$('dddRateOn(' + RC + '.filter(function(r){return r.year===2026}),{pd:2000,months:[1,2],out:[3]})'), c.$('dddRateOn(' + RC + ',{pd:null,months:[],out:[3]})')]), J([20, null]));
+    [c, e].forEach(x => x.$('getHospitalActivity=async function(){return ' + HA + '}'));
+    t('dddYoY: comparatia doar pe ianuarie (singura luna cu date in ambii ani): 20 fata de 10, nu 20 fata de jumatate', J(await c.$('(async function(){return dddYoY(' + RC + ',2026,"",await dddPeriod(' + RC + ',2026))})()')), J({ months: [1], same: false, cur: 20, prev: 10 }));
+    t('dddOutsideNote / yoyPartNote: frazele (ro, en); fara luni in afara textul e gol',
+      J([c.$('dddOutsideNote({months:[1],out:[3]},2026,false)'), e.$('dddOutsideNote({months:[1],out:[2,3]},2026,true)'), c.$('dddOutsideNote({months:[1],out:[]},2026,false)'), c.$('yoyPartNote([1,2],2026,"3","4",false)'), c.$('yoyPartNote([],2026,"3","4",false)')]),
+      J(['Consumul din mar 2026 nu intra in rata la 100 de zile-pacient: zilele-pacient nu sunt introduse inca pentru acea luna.', 'The consumption of Feb–Mar 2026 is not in the rate per 100 patient-days: patient-days are not entered for those months yet.', '',
+        'Pe lunile cu date in ambii ani (ian–feb): 3 in 2026, 4 in 2025.', '']));
+    c.$('CFG.waste_codes=[{id:"w1"},{id:"w2",active:false}]');
+    const WR = '[{year:2026,month:1,w1:100,w2:10},{year:2026,month:2,w1:50},{year:2026,month:3,w1:70},{year:2025,month:4,w1:999}]';
+    t('wasteRates: kg pe zi-pacient pe lunile cu cantitati si zile-pacient (martie in out); kg pe externat pe luna cu externati; codul inactiv doar in rapoarte',
+      J([c.$('wasteRates(' + WR + ',' + HA + ',2026)'), c.$('wasteRates(' + WR + ',' + HA + ',2026,null,true).perExt'), c.$('wasteRates([],' + HA + ',2026).perDay')]),
+      J([{ kg: 160, omz: 2000, kgX: 110, ext: 100, months: [1, 2], out: [3], perDay: 0.08, perExt: 1.1 }, 1, null]));
+    t('dataLastMonth: ultima luna cu date, cel mult luna de azi; inregistrarea doar cu trimestrul = sfarsitul lui (cel mult azi); 0 fara date',
+      J([await c.at('2026-12-22T10:00:00', () => c.$('dataLastMonth([{year:2026,month:9},{year:2025,month:12}],2026)')), await c.at('2026-05-10T10:00:00', () => c.$('dataLastMonth([{year:2026,month:9},{year:2026,quarter:2}],2026)')), c.$('dataLastMonth([],2026)'),
+        await c.at('2026-12-22T10:00:00', () => c.$('dataLastMonth([{year:2026,month:9,w1:0},{year:2026,month:7,w1:5}],2026,function(r){return +r.w1>0})'))]), J([9, 5, 0, 7]));
+    const IA = '[{mdr:true,organism:"Klebsiella pneumoniae"},{organism:"Escherichia coli"},{organism:"Clostridioides difficile"},{organism:""},{germeni:[{name:"Candida albicans"},{name:"Staphylococcus aureus"}]},{mdr:true,organism:"Candida auris"}]';
+    t('iaamMdrStats: numitorul = cazurile cu un germen care poate fi MDR (C. difficile si fara germen ies; un caz marcat MDR intra oricum); fara numitor null',
+      J([c.$('iaamMdrStats(' + IA + ')'), c.$('iaamMdrStats([{organism:"Clostridioides difficile"}])')]), J([{ n: 6, mdr: 2, elig: 4, out: 2, pct: 50 }, { n: 1, mdr: 0, elig: 0, out: 1, pct: null }]));
+    c.$('CFG.sections=[{id:"A",name:"Alfa",type:"sectie"},{id:"B",name:"Beta",type:"sectie"},{id:"Z",name:"Zi",type:"spitalizare_zi"}]');
+    const S = c.$('_haSumInfo({months:[{omzile:90,sections:[{section_id:"A",omzile:50},{section_id:"B",omzile:50}]},{omzile:80,sections:[{section_id:"A",omzile:50},{section_id:"Z",omzile:5}]}]})');
+    t('suma sectiilor: februarie fara Beta e partiala, deci nu se scrie in total; ianuarie da', J([S.part, S.take, S.months[1].miss, S.diff, /\*/.test(c.$('_haSumCell({contN:1,cont:50,miss:["B"]},false)')), /Beta/.test(c.$('_haSumCell({contN:1,cont:50,miss:["B"]},false)'))]), J([1, 1, ['B'], 2, true, true]));
+    c.$('ga=async function(){return []}');
+    const cov = '{target:100,trained:20,pct:20}', TR = '[{date:"2026-02-01",participants:[]},{date:"2026-03-01",section:"A",participants:[]}]';
+    c.$('A.year=2026');
+    const st = (await c.$('_instrStoryHTML(' + TR + ',' + cov + ',false)')).replace(/<[^>]+>/g, ''), st2 = (await c.$('_instrStoryHTML(' + TR + '.slice(1),' + cov + ',false)')).replace(/<[^>]+>/g, '');
+    t('Instruire: o sesiune fara sectie e pentru tot spitalul, deci nicio sectie nu e „fara instruire”; fara ea, lista ca pana acum',
+      J([/1 sesiune a fost pentru tot spitalul, fara sectie aleasa; sesiuni proprii au avut 1 din 3 sectii\./.test(st), /nicio instruire/.test(st), /nicio instruire in 2026/.test(st2)]), J([true, false, true]));
+    const m = c.$('(function(){var s={auto:[{year:2026,month:8,result:"conform"}],atp:[{year:2026,date:"2026-05-02",test_type:"atp",rlu:1}],uv:[]};return [_maAcLast("micro",s,2026),_maAcLast("atp",s,2026),_maAcLast("uv",s,2026)]})()');
+    t('multi-an: ultima luna cu teste a fiecarei metode', J(m), J([8, 5, 0]));
+  }
+
+  // ═════════════ 1.2: raportul unui an incheiat ═════════════
+  {
+    sec('1.2: scaderea fata de anul trecut — „anul nu este incheiat” doar in anul in curs');
+    const c = appCtx({ lang: 'ro' }), ca = n => J(Array.from({ length: n }, (_, i) => ({ year: 1, month: i + 1, section: 'A' })));
+    const tx = async iso => c.at(iso, () => c.$('(function(){A.year=2026;return analyzeIAAM(' + ca(2) + ',' + ca(4) + ',null,{},null,"ian–sep").narrative.join(" ")})()'));
+    const f = x => [/se constata o scadere cu 2 cazuri/.test(x), /anul nu este incheiat/.test(x)];
+    t('decembrie 2026: scadere, anul neincheiat; ianuarie 2027, raportul lui 2026: aceeasi scadere, fara fraza', J([f(await tx('2026-12-22T10:00:00')), f(await tx('2027-01-11T10:00:00'))]), J([[true, true], [true, false]]));
+  }
+
+  // ═════════════ 1.2: un dialog in care s-a scris ceva nu se inchide fara intrebare ═════════════
+  {
+    sec('1.2: dialogurile cu date nesalvate');
+    const fs = require('fs'), path = require('path'), DIR = path.join(__dirname, '..', 'src', 'js'), cancel = [];
+    fs.readdirSync(DIR).filter(f => /\.js$/.test(f)).forEach(f => fs.readFileSync(path.join(DIR, f), 'utf8').split('\n').forEach(l => {
+      (l.match(/onclick="closeM\(\)">('\+)?(\(isEN\?'Cancel'|T\('btn_cancel'\)|Cancel|Anule?a?za|Anulează)/g) || []).forEach(() => cancel.push(f)); }));
+    // fara nimic de pierdut: previzualizarea AI, tipul auditului, dialogul raportului IGM, cele doua importuri HelicsWin (alegerea fisierului)
+    t('„Anuleaza” inchide direct doar dialogurile fara date scrise; restul trec prin safeCloseM', J([...new Set(cancel)].sort()), J(['ai.js', 'audituri.js', 'pps.js']));
+    const c = appCtx({ lang: 'ro' });
+    t('safeCloseM / safeCloseAbg: cu modificari intreaba, fara ele inchide', J(c.$('(function(){var log=[],o1=showUnsavedWarning,o2=closeM,o3=closeAbgModal;'
+      + 'showUnsavedWarning=function(f){log.push(f?"intreaba+":"intreaba")};closeM=function(){log.push("inchide")};closeAbgModal=function(){log.push("inchideAbg")};'
+      + '_formDirty=true;safeCloseM();_formDirty=false;safeCloseM();_abgDirty=true;safeCloseAbg();_abgDirty=false;safeCloseAbg();'
+      + 'showUnsavedWarning=o1;closeM=o2;closeAbgModal=o3;return log})()')), J(['intreaba', 'inchide', 'intreaba+', 'inchideAbg']));
   }
 
   // ═════════════ bilantul ═════════════

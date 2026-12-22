@@ -71,11 +71,17 @@ function _extractCfg0(c){
   return null;
 }
 
-const APP_VERSION='1.1';
+const APP_VERSION='1.2';
 // 0.40 M4 (D6) - limba unei seminte (lista de configurare creata o data, text pus intr-o inregistrare la aplicarea unui sablon) =
 // limba interfetei in momentul crearii, nu limba editiei. Editia RO (fara profil) ramane pe limba editiei, deci identica cu CPIAAM,
 // pana iese la M7. La incarcarea fisierului (CFG inca nedefinit, profile.js neincarcat) e limba editiei: asa porneste o instalare noua.
-function _seedEn(){if(typeof CFG!=='undefined'&&CFG&&CFG.lang)return CFG.lang==='en';return COUNTRY.app.defaultLang==='en'}   // garda D1 (0.41): fara CFG.lang, implicitul editiei
+// 1.2 (comparatia cu CPIAAM 14.27, 14.12.2026) - limba aleasa in primul pas al wizard-ului (wizSetLang), inainte sa existe o configurare
+// salvata. Pana la 1.1 o instalare noua pornea in limba editiei (engleza) si crea listele implicite (codurile de deseuri, tipurile de
+// proba, originile, suprafetele ATP / UV ...) in engleza; un spital romanesc le pastra asa si dupa ce trecea interfata pe romana.
+// Alegerea sta in localStorage (LSP+'boot_lang'), wizard-ul reincarca pagina, iar CFG se construieste de la inceput in limba aleasa.
+// Dupa prima salvare conteaza doar CFG.lang. Resetul complet o sterge (prefixul LSP).
+function _bootLang(){try{var l=localStorage.getItem(LSP+'boot_lang');if(l==='ro'||l==='en')return l}catch(e){}return COUNTRY.app.defaultLang}
+function _seedEn(){if(typeof CFG!=='undefined'&&CFG&&CFG.lang)return CFG.lang==='en';return _bootLang()==='en'}   // garda D1 (0.41): fara CFG.lang, limba de pornire (1.2), altfel implicitul editiei
 // v13.48 - factorul de risc care se auto-bifeaza din "Internari anterioare" (pas 2 Spitalizare)
 // 0.40 M4 (D6b) - o CHEIE: se salveaza mereu cu numele romanesc (cel din datele CPIAAM si din toate fisele existente), in orice editie
 // si limba, si se afiseaza in engleza prin rfLabel. Valoarea englezeasca salvata de editia EU pana la 0.39 se migreaza (migrateSeedKeys,
@@ -221,6 +227,23 @@ ${COUNTRY.app.sourceUrl?'Source code: '+COUNTRY.app.sourceUrl+'\n':''}Contact: $
 function gdprNote(){return CFG.lang==='en'?GDPR_NOTE_EN:GDPR_NOTE}
 function termsText(){return CFG.lang==='en'?TERMS_TEXT_EN:TERMS_TEXT}
 
+// 1.2 (comparatia cu CPIAAM 14.27, 14.12.2026) - originea infectiei: cheia se salveaza pe caz, eticheta se afiseaza in limba interfetei.
+// Pana la 1.1 eticheta se lua din CFG.origins, rescris la pornire in limba de atunci: dupa o schimbare de limba fisa si Ancheta
+// epidemiologica Word ramaneau in limba veche („Current admission (this hospital)” intr-un document romanesc).
+const ORIGIN_LABELS={en:{internare_curenta:'Current admission (this hospital)',
+    acelasi_spital:'Previous admission — same hospital',
+    alt_spital:'Other acute care hospital (transfer/import)',
+    ltcf:'Long-term care facility (LTCF/nursing home)',
+    comunitara:'Community-acquired infection (non-HAI)',
+    nespecificat:'Unknown / unspecified origin'},ro:{internare_curenta:'Internarea curentă (în acest spital)',
+    acelasi_spital:'Internare anterioară — același spital',
+    alt_spital:'Alt spital de îngrijire acută (transfer/import)',
+    ltcf:'Centru de îngrijire pe termen lung (LTCF/cămin)',
+    comunitara:'Infecție comunitară (non-IAAM)',
+    nespecificat:'Origine necunoscută / nespecificată'}};
+function originLabels(isEN){return ORIGIN_LABELS[isEN?'en':'ro']}
+function originLabel(k,isEN){if(!k)return '';return ORIGIN_LABELS[isEN?'en':'ro'][k]||(CFG.origins&&CFG.origins[k])||k}
+
 var CFG={
   id:1, hospital_name:'', hospital_short:'', cpiaam_name:COUNTRY.app.unitName, hospital_code:'',
   author_name:'', personnel:[], sections:[],
@@ -265,21 +288,12 @@ var CFG={
     {id:'w10',code:'20 01 01',name:'Hartie si carton',category:'reciclabil',standard:true,active:true},
     {id:'w11',code:'20 01 08',name:'Deseuri biodegradabile din bucatarii',category:'nepericulos',standard:true,active:true},
     {id:'w12',code:'20 03 01',name:'Deseuri municipale amestecate (menajere)',category:'nepericulos',standard:true,active:true}],
-  origins:_seedEn()?{internare_curenta:'Current admission (this hospital)',
-    acelasi_spital:'Previous admission — same hospital',
-    alt_spital:'Other acute care hospital (transfer/import)',
-    ltcf:'Long-term care facility (LTCF/nursing home)',
-    comunitara:'Community-acquired infection (non-HAI)',
-    nespecificat:'Unknown / unspecified origin'}:{internare_curenta:'Internarea curentă (în acest spital)',
-    acelasi_spital:'Internare anterioară — același spital',
-    alt_spital:'Alt spital de îngrijire acută (transfer/import)',
-    ltcf:'Centru de îngrijire pe termen lung (LTCF/cămin)',
-    comunitara:'Infecție comunitară (non-IAAM)',
-    nespecificat:'Origine necunoscută / nespecificată'},
+  origins:Object.assign({},originLabels(_seedEn())),   // 1.2 - etichetele din ORIGIN_LABELS; cititorii folosesc originLabel(k,isEN)
   biocide_budget:0, biocide_products:[],
   ai_provider:'', ai_model:'', ai_endpoint:'',   // 0.25 - cheia API nu mai sta in CFG (aiKey)
-  backup_interval_days:7, last_backup:null, setup_complete:false, tutorial_shown:false, lang:COUNTRY.app.defaultLang,
-  dark_mode:false, file_location:'', dash_widgets:{kpi:true,charts:true,docsKpi:true,termKpi:true,desChart:true,iaamSec:true},
+  backup_interval_days:7, last_backup:null, setup_complete:false, tutorial_shown:false, lang:_bootLang(),
+  dark_mode:false, theme:'', theme_menu:'', file_location:'',   // 1.2: tema si meniul (PLAN_TEME), pe calculator; gol = THEME_DEFAULT / THEME_MENU_DEFAULT
+  dash_widgets:{kpi:true,charts:true,docsKpi:true,termKpi:true,desChart:true,iaamSec:true},
   ipc_categories:[],
   audit_prof_categories:_seedEn()?['Doctor','Nurse','Nursing auxiliary','Porter','Other']:['Medic','Asistent medical','Infirmiera','Brancardier','Altul'],
   atp_surface_types:_DEFAULT_ATP_SURFACES().map(s=>({...s})),
@@ -334,21 +348,9 @@ async function loadCfg(){
   // v13.43 - migrare origini IAAM la lista ECDC-aliniata (relabel + adauga LTCF, ordine logica).
   // Origini nu sunt user-editabile (fara UI), deci inlocuim complet pentru a forta ordinea corecta.
   // Datele vechi pastreaza cheia (ex 'nespecificat' → eticheta noua "Origine necunoscuta"); cheile inca rezolva in Word.
-  CFG.origins=_seedEn()?{
-    internare_curenta:'Current admission (this hospital)',
-    acelasi_spital:'Previous admission — same hospital',
-    alt_spital:'Other acute care hospital (transfer/import)',
-    ltcf:'Long-term care facility (LTCF/nursing home)',
-    comunitara:'Community-acquired infection (non-HAI)',
-    nespecificat:'Unknown / unspecified origin'
-  }:{
-    internare_curenta:'Internarea curentă (în acest spital)',
-    acelasi_spital:'Internare anterioară — același spital',
-    alt_spital:'Alt spital de îngrijire acută (transfer/import)',
-    ltcf:'Centru de îngrijire pe termen lung (LTCF/cămin)',
-    comunitara:'Infecție comunitară (non-IAAM)',
-    nespecificat:'Origine necunoscută / nespecificată'
-  };
+  // 1.2 - din ORIGIN_LABELS (aceleasi texte); afisarea trece prin originLabel(k,isEN), deci limba e cea a interfetei, nu cea de la pornire
+  CFG.origins=Object.assign({},originLabels(_seedEn()));
+
   // Migrate: populate ipc_categories if missing
   if(!CFG.ipc_categories||!CFG.ipc_categories.length){
     CFG.ipc_categories=[

@@ -215,6 +215,7 @@ async function syncReconnect(){
   const _srOpts={types:[{description:'JSON',accept:{'application/json':['.json']}}]};
   if(stored)_srOpts.startIn=stored;
   try{const[fh]=await window.showOpenFilePicker(_srOpts);
+    if(await _syncPickRefused(fh))return;   // G0
     _fileHandle=fh;CFG.sync_file_name=fh.name;await saveCfg();
     await saveFileHandle(fh);
     await _syncAfterReconnect();
@@ -233,6 +234,7 @@ async function _syncAfterReconnect(){
       _mergeOk=true;
     }catch(e){
       console.warn('Merge read failed:',e);
+      if(_syncRefused(e)){render();return}   // G0 - legatura scoasa, mesajul spus
       var _mrIsEN=CFG.lang==='en';
       showToast(_mrIsEN?'Merge failed — not writing to protect remote data':'Citirea fisierului a esuat — nu scriu in fisier pentru a proteja datele de pe cloud');
     }
@@ -245,6 +247,7 @@ async function _syncAfterReconnect(){
     try{await _importFromHandle(_fileHandle,true)}catch(e){
       console.warn('Import from sync file failed:',e);
       updateSyncIndicator();
+      if(_syncRefused(e)){render();return}   // G0
     }
   }
   startSyncPoll();
@@ -265,6 +268,13 @@ async function syncPickFile(){
       if(existingFile.size>50){
         var existingText=await existingFile.text();
         var existingData=JSON.parse(existingText);
+        // G0 - peste fisierul altei aplicatii nu se scrie (pana aici „Suprascrii? OK” il suprascria, iar calculatoarele ei luau datele de aici)
+        var _ownP=syncFileOwner(existingData);
+        if(_ownP==='other'||_ownP==='newer'){
+          var _refT=syncRefuseText(existingData,_fileHandle.name,_ownP,CFG.lang==='en',false);
+          _fileHandle=_prevFH||null;CFG.sync_file_name=_prevName||'';await saveCfg();if(_prevFH)await saveFileHandle(_prevFH);else await forgetFileHandle();updateSyncIndicator();
+          alert(_refT);return;
+        }
         var hasData=existingData&&(existingData.iaam||existingData.autocontrol||existingData.documents);
         if(hasData){
           var isEN=CFG.lang==='en';
@@ -328,9 +338,87 @@ function syncWrite(){
 // Marcajul scrierii: prima cheie din fisier, ca sa fie recitit din primii octeti. Versiunile vechi nu-l citesc (iau doar store-urile,
 // `config` si `exported`).
 function _syncWriteId(){return 'w'+Date.now().toString(36)+Math.random().toString(36).slice(2,10)}
+// ═══ G0 (13.12.2026) - IDENTITATEA FISIERULUI DE SINCRONIZARE ═══
+// Pana la 1.1 fisierul nu spunea ce aplicatie l-a scris, iar formatul e acelasi cu al lui CPIAAM Management (forkul): IPC Manager se lega la un
+// fisier CPIAAM fara nicio intrebare, ii lua toate inregistrarile si ii scria toate inregistrarile spitalului (masurat in sync2 `foreign`, pe demo
+// 3 269 intr-o singura citire), iar calculatoarele CPIAAM le luau la randul lor. Decizia userului (13.12.2026): un fisier scris de alta aplicatie
+// se REFUZA — nu se citeste, nu se scrie, legatura se scoate; datele CPIAAM vin prin backup (Securitate si date, sectiunea 10).
+// Fiecare fisier scris de aplicatie (sincronizarea, backup-ul manual, backup-ul de la schimbarea fisierului) poarta campul `app`; `version` si
+// `exported` (data scrierii) raman, pentru versiunile vechi. `format` creste doar cand se schimba felul in care se scriu datele: o versiune care
+// citeste un format mai mic nu-l citeste gresit, ci cere actualizarea.
+var SYNC_FILE_FORMAT=1;
+function syncFileStamp(){return {id:COUNTRY.app.fileAppId,name:COUNTRY.app.name,version:APP_VERSION,format:SYNC_FILE_FORMAT}}
+// Cine a scris fisierul: 'self' (aceasta aplicatie), 'other' (alta aplicatie), 'newer' (aceasta aplicatie, intr-un format mai nou), 'unknown'.
+// Un fisier fara camp (scris inainte de G0) se recunoaste dupa `version`: CPIAAM Management e pe 10.x–14.x (aceeasi regula ca migFromVersion),
+// IPC Manager pe 0.x–1.x; dupa G0 fiecare fisier al acestei aplicatii are campul, deci o versiune >= 10 fara camp e doar a lui CPIAAM. Fara camp si
+// fara versiune (fisiere foarte vechi, fisiere create goale): 'unknown', citit ca pana acum. Limita: un fisier CPIAAM rescris deja de IPC Manager 1.1
+// (inainte de G0) spune `version` 1.1 si se citeste ca al nostru.
+function syncFileOwner(d){
+  if(!d||typeof d!=='object'||Array.isArray(d))return 'unknown';
+  var a=d.app;
+  if(a&&typeof a==='object'&&!Array.isArray(a)&&a.id!=null&&String(a.id)!==''){
+    if(String(a.id)!==COUNTRY.app.fileAppId)return 'other';
+    var f=Number(a.format);return (isFinite(f)&&f>SYNC_FILE_FORMAT)?'newer':'self';
+  }
+  var m=/^\s*(\d+)(?:\.|\s*$)/.exec(d.version==null?'':String(d.version));
+  if(!m)return 'unknown';
+  return +m[1]>=10?'other':'self';
+}
+// Aplicatia si versiunea care au scris fisierul, ca text („CPIAAM Management 14.27”, „IPC Manager 1.1”); '' cand nu se stie.
+function syncFileWriter(d){
+  var o=syncFileOwner(d);if(o==='unknown')return '';
+  var a=(d.app&&typeof d.app==='object'&&!Array.isArray(d.app))?d.app:null;
+  var nm=a&&a.name?String(a.name):(o==='other'?(typeof MIG_FROM!=='undefined'?MIG_FROM.name:''):COUNTRY.app.name);
+  var v=a&&a.version!=null?String(a.version):(d.version!=null?String(d.version):'');
+  return (nm+(v?' '+v:'')).trim();
+}
+// Fraza refuzului: ce fisier, cine l-a scris, ce s-a intamplat si ce se face. `dropped` = legatura a fost scoasa (fisierul era cel legat).
+function syncRefuseText(d,fileName,own,isEN,dropped){
+  var w=syncFileWriter(d),fn=fileName?'„'+fileName+'”':(isEN?'the file':'fisierul');
+  if(own==='newer'){
+    return isEN?'The synchronisation file '+fn+' was written by '+w+' in a newer format than this version ('+APP_VERSION+') reads. It was not read and nothing was written to it. Update the application; the file is read again after the update'+(dropped?' (click the synchronisation indicator to reconnect).':'.')
+      :'Fisierul de sincronizare '+fn+' a fost scris de '+w+' intr-un format mai nou decat citeste aceasta versiune ('+APP_VERSION+'). Nu a fost citit si nu s-a scris nimic in el. Actualizeaza aplicatia; dupa actualizare fisierul se citeste din nou'+(dropped?' (click pe indicatorul de sincronizare pentru reconectare).':'.');
+  }
+  var mig=typeof MIG_FROM!=='undefined'&&w.indexOf(MIG_FROM.name)===0;
+  return (isEN?'The file '+fn+' was written by '+(w||'another application')+', not by '+COUNTRY.app.name+'. The two applications do not use the same synchronisation file: nothing was read from it and nothing was written to it'+(dropped?', and this computer is no longer connected to it':'')+'.'+(mig?' Data from '+MIG_FROM.name+' is brought over with a backup (Security and data, section 10).':' Use a synchronisation file of '+COUNTRY.app.name+'.')
+    :'Fisierul '+fn+' a fost scris de '+(w||'alta aplicatie')+', nu de '+COUNTRY.app.name+'. Cele doua aplicatii nu folosesc acelasi fisier de sincronizare: nu s-a citit nimic din el si nu s-a scris nimic in el'+(dropped?', iar acest calculator nu mai e legat la el':'')+'.'+(mig?' Datele din '+MIG_FROM.name+' se aduc prin backup (Securitate si date, sectiunea 10).':' Foloseste un fisier de sincronizare al '+COUNTRY.app.name+'.'));
+}
+// Legatura cu un fisier refuzat: sondajul se opreste. Fisierul altei aplicatii se uita de tot; cel intr-un format mai nou ramane numit (indicatorul
+// galben „Click pentru reconectare”), ca dupa actualizare reconectarea sa fie un click.
+async function _syncDropLink(own){
+  stopSyncPoll();_fileHandle=null;
+  if(own!=='newer'){CFG.sync_file_name='';try{await saveCfg(true,true)}catch(e){}try{if(typeof forgetFileHandle==='function')await forgetFileHandle()}catch(e){}}
+  try{updateSyncIndicator()}catch(e){}
+}
+// Mesajul refuzului, o data pe sesiune pentru acelasi fisier si aceeasi cauza (sondajul il intalneste la fiecare citire).
+var _syncRefuseShown={};
+function _syncRefuseNotice(key,text){if(_syncRefuseShown[key])return;_syncRefuseShown[key]=1;try{alert(text)}catch(e){}}
+// Garda unica, chemata la inceputul lui _importFromHandle (toate caile de citire trec pe acolo): un fisier 'other' sau 'newer' arunca o eroare cu
+// code 'syncFileRefused' inainte de orice mapare sau scriere; daca era fisierul legat, legatura se scoate.
+async function _syncRefuseCheck(d,fh){
+  var own=syncFileOwner(d);if(own!=='other'&&own!=='newer')return;
+  var linked=!!(fh&&_fileHandle&&fh===_fileHandle);
+  if(linked)await _syncDropLink(own);
+  var text=syncRefuseText(d,fh&&fh.name,own,CFG.lang==='en',linked);
+  _syncRefuseNotice((fh&&fh.name||'')+'|'+own,text);
+  var err=new Error(text);err.code='syncFileRefused';err.owner=own;throw err;
+}
+// Inainte de a lega un fisier ales de utilizator: refuzul se spune de fiecare data, iar fisierul nu se leaga deloc. true = refuzat.
+async function _syncPickRefused(fh){
+  var d=null;try{d=JSON.parse(await (await fh.getFile()).text())}catch(e){return false}   // ilizibil: drumul obisnuit spune ce e
+  var own=syncFileOwner(d);if(own!=='other'&&own!=='newer')return false;
+  alert(syncRefuseText(d,fh.name,own,CFG.lang==='en',false));return true;
+}
+// Wizard-ul („Sari peste wizard — Incarca datele salvate”): fisierul altei aplicatii se incarca (calea de trecere), dar nu se leaga.
+function wizForeignNote(d,isEN){
+  var w=syncFileWriter(d)||(isEN?'another application':'alta aplicatie');
+  return isEN?'The file was written by '+w+'. Its data was loaded, but it did not become the synchronisation file: the two applications do not use the same file. Create a new synchronisation file from the synchronisation indicator at the top.'
+    :'Fisierul a fost scris de '+w+'. Datele lui au fost incarcate, dar fisierul nu a devenit fisier de sincronizare: cele doua aplicatii nu folosesc acelasi fisier. Creeaza un fisier de sincronizare nou din indicatorul de sincronizare de sus.';
+}
+function _syncRefused(e){return !!(e&&e.code==='syncFileRefused')}
 async function _syncBuild(id){
   var d={};for(var s of ST){if(s==='config')continue;d[s]=await gaAll(s)}
-  return JSON.stringify({_writeId:id,version:APP_VERSION,exported:new Date().toISOString(),exportedBy:getCurrentUser(),config:cfgForExport(),...d},null,2);
+  return JSON.stringify({_writeId:id,app:syncFileStamp(),version:APP_VERSION,exported:new Date().toISOString(),exportedBy:getCurrentUser(),config:cfgForExport(),...d},null,2);
 }
 async function _syncWriteOnce(retry){
   try{
@@ -362,6 +450,7 @@ async function _syncWriteOnce(retry){
       }
     }catch(preErr){
       console.warn('[CPIAAM Sync] Pre-write check failed — aborting write to protect data:',preErr);
+      if(_syncRefused(preErr))return;   // G0 - refuzul are mesajul lui; nu se scrie
       if(!_syncWriteErrorShown){
         _syncWriteErrorShown=true;
         var _paIsEN=CFG.lang==='en';
@@ -385,6 +474,7 @@ async function _syncWriteOnce(retry){
     console.warn('[CPIAAM Sync] File rewritten by another computer again after the retry — left to the next poll');
   }catch(e){
     console.warn('Sync write failed:',e);
+    if(_syncRefused(e))return;   // G0 - fisierul a fost rescris de alta aplicatie intre scrierea noastra si recitire
     // v12.54: visible toast on first failure. Silent on repeats until a successful write resets the flag.
     if(!_syncWriteErrorShown){
       _syncWriteErrorShown=true;
@@ -419,6 +509,8 @@ async function syncReadFile(){
         }
       }catch(_e){/* isSameEntry not available — fall through to dialog */}
     }
+    // G0 - fisierul altei aplicatii nu se deschide deloc: nici dialogul, nici previzualizarea
+    if(await _syncPickRefused(fh))return;
     // If there's local data OR a previously connected file, show smart dialog
     var hasLocalData=false;
     for(var si=0;si<ST.length;si++){if(ST[si]==='config')continue;var lr=await gaAll(ST[si]);if(lr.length>0){hasLocalData=true;break}}
@@ -475,7 +567,8 @@ async function _fileActionPreview(){
     h+='<strong>'+esc(_pendingFileHandle.name)+'</strong><br>';
     if(d.exportedBy)h+=(isEN?'Exported by: ':'Exportat de: ')+'<strong>'+esc(d.exportedBy)+'</strong>';
     if(d.exported)h+=' — '+d.exported.slice(0,10)+' '+d.exported.slice(11,16);
-    if(d.version)h+='<br>'+(isEN?'Version: ':'Versiune: ')+d.version;
+    var _wr=syncFileWriter(d);   // G0 - aplicatia care a scris fisierul (fisierele vechi, fara camp: dupa versiune)
+    if(_wr)h+='<br>'+(isEN?'Written by: ':'Scris de: ')+esc(_wr);else if(d.version)h+='<br>'+(isEN?'Version: ':'Versiune: ')+esc(String(d.version));
     h+='</span></div>';
     h+='<table class="dt syn-fs12"><thead><tr><th>'+(isEN?'Store':'Modul')+'</th><th class="syn-taright">'+(isEN?'Records':'Inregistrari')+'</th></tr></thead><tbody>';
     var storeNames=isEN?{iaam:'HAI / Investigations',autocontrol:'Quality control',deseuri:'Waste',biocide:'Biocides',pps:'PPS',documents:'Documents',deadlines:'Deadlines/Reporting',events:'Events',audits:'Audits',trainings:'Training',atp:'ATP samples',uvcheck:'UV testing',atb_consum:'Antibiotic consumption',objectives:'Objectives',outbreaks:'Outbreaks'}:{iaam:'IAAM / Anchete',autocontrol:'Autocontrol',deseuri:'Deseuri',biocide:'Biocide',pps:'PPS',documents:'Documente',deadlines:'Termene/Raportari',events:'Evenimente',audits:'Audituri',trainings:'Instruiri',atp:'Probe ATP',uvcheck:'Testare UV',atb_consum:'Consum Antibiotice',objectives:'Obiective',outbreaks:'Focare'};
@@ -526,7 +619,7 @@ async function _fileActionMerge(){
     }
     if(wasDisconnected&&_fileHandle){await syncWrite();startSyncPoll()}
     updateSyncIndicator();render();
-  }catch(e){errAlert(e,'Sincronizarea nu a reusit. Datele locale au ramas neschimbate.','Sync failed. Local data was left unchanged.')}
+  }catch(e){if(_syncRefused(e)){updateSyncIndicator();render();return}errAlert(e,'Sincronizarea nu a reusit. Datele locale au ramas neschimbate.','Sync failed. Local data was left unchanged.')}
 }
 // ── Option 3: Switch file (backup + clean + import) ──
 async function _fileActionSwitch(){
@@ -544,6 +637,9 @@ async function _fileActionSwitch(){
       if(!_newData||typeof _newData!=='object'||Array.isArray(_newData)){
         throw new Error(isEN?'not a valid '+COUNTRY.app.shortName+' JSON object':'nu este un obiect JSON '+COUNTRY.app.shortName+' valid');   // 0.39 T4a
       }
+      // G0 - fisierul altei aplicatii: nimic sters, nimic legat (syncReadFile il opreste deja; aici, plasa)
+      var _ownS=syncFileOwner(_newData);
+      if(_ownS==='other'||_ownS==='newer'){alert(syncRefuseText(_newData,_pendingFileHandle.name,_ownS,isEN,false));_pendingFileHandle=null;return}
     }catch(preErr){
       alert((isEN?'New file invalid — switch aborted, local data preserved: ':'Fisierul nou este invalid — schimbare anulata, datele locale nu au fost atinse: ')+preErr.message);
       _pendingFileHandle=null;
@@ -557,7 +653,7 @@ async function _fileActionSwitch(){
     // Step 2: Create backup on disk
     showToast(isEN?'Creating backup...':'Creez backup...');
     var backupData={};for(var si=0;si<ST.length;si++){var s=ST[si];if(s==='config')continue;backupData[s]=await gaAll(s)}
-    var backupJson=JSON.stringify({version:APP_VERSION,exported:new Date().toISOString(),exportedBy:getCurrentUser(),config:cfgForExport(),...backupData},null,2);
+    var backupJson=JSON.stringify({app:syncFileStamp(),version:APP_VERSION,exported:new Date().toISOString(),exportedBy:getCurrentUser(),config:cfgForExport(),...backupData},null,2);
     var ts=new Date().toISOString().replace(/[:.]/g,'-').slice(0,19);
     var backupName=COUNTRY.app.filePrefix+'_backup_'+ts+'.json';
     try{
@@ -597,7 +693,8 @@ const arrayKeys=['sections','biocide_products','waste_recipients','probe_types',
 // dashboard-ului (preferinte de afisare), tutorialul si marcajul copiei PPS facute pe ACEST calculator. 1.0 G5-c (K8): compartment_name si
 // hospital_code_pps (notate la 0.29: nu le scrie si nu le citeste nimic) au iesit din lista.
 const protectedKeys=['ai_api_key','hospital_name','hospital_short','current_user','author_name','sync_file_name','file_location','setup_complete','lang','dark_mode','att_dir_name','last_backup','sync_log','sync_poll_interval',
-  'ai_provider','ai_model','ai_endpoint','dash_period','dash_widgets','dash_start_hidden','dash_view','tutorial_shown','_ppsPreS4BackupDone',
+  'ai_provider','ai_model','ai_endpoint','dash_period','dash_widgets','dash_start_hidden','dash_view','dash_sec','tutorial_shown','_ppsPreS4BackupDone',
+  'theme','theme_menu',   // 1.2 (PLAN_TEME) - tema de culori si meniul, alese pe fiecare calculator, ca dark_mode
   'update_check_auto'];   // 0.30 (D3) - verificarea versiunii la pornire, pe calculator
 // 0.29 (3) - ce din configurare ar prelua celalalt calculator daca am rescrie fisierul: fara cheile protejate si locale, fara id-uri si
 // marci de inregistrare; elementele listelor pe element reduse la nume + marca (doar asa le preia celalalt: element nou, sau marca mai
@@ -719,6 +816,7 @@ async function _importFromHandle(fh,skipReload,mode,noWriteBack){
   // noWriteBack (0.29, 3): merge-ul facut chiar de syncWrite (inainte de scriere / la recitire) nu programeaza alta scriere
   var _ahead=0;
   const file=await fh.getFile();const text=await file.text();const d=JSON.parse(text);
+  await _syncRefuseCheck(d,fh);   // G0 - fisierul altei aplicatii (sau intr-un format mai nou): nimic citit, nimic scris
   // 0.24 - codurile ATC de dinainte de 0.24 venite din fisier (un calculator inca pe 0.23) primesc codul din lista, fara mesaj
   // (decizia 2 a userului): inregistrarile si lista cu avizare din configurare, deci INAINTE de imbinarea configurarii si de Smart
   // Merge. Marca de timp a inregistrarii nu se schimba, deci merge-ul decide ca inainte.

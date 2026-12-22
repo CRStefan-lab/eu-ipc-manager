@@ -6,7 +6,7 @@
 //   1. grupele de aplicabilitate a probelor (Introducere date): click pe antetul grupei ascunde randurile ei (style.display='none') si sageata
 //      devine ►; al doilea click le arata din nou (style.display='') si sageata ▼;
 //   2. formularul categoriei IPC: butonul „+ ...” il arata (display block), „Cancel / Anuleaza” il ascunde;
-//   3. resetul complet (Date & Backup): ascuns la deschidere; Ctrl + click pe titlul cardului „Delete Data / Sterge date” il arata;
+//   3. resetul complet (Fisiere si backup): ascuns la deschidere; Ctrl + click pe titlul cardului „Delete Data / Sterge date” il arata;
 //   4. grupele si sagetile din Introducere date: antetele de grupa create din cod exista (asezate: flex, margine de sus 22 px, chenarul din stanga de 4 px); titlul unui card pliat are cursor pointer si
 //      sageata; click pe titlu deschide cardul (corpul vizibil, sageata rotita 90°), al doilea click il inchide;
 //   5. formularul AI: alegerea unui furnizor scrie campurile (cheie, model), alegerea golului le sterge.

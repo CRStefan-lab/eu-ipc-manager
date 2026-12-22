@@ -567,6 +567,8 @@ const HII_ITEMS={
 // ═══ PAGE STATE ═══
 var _auditView='list';
 var _auditFilter='';
+var _audNewOpen=null;   // 1.2: alegerea categoriei pentru un audit nou deschisa / inchisa (null = dupa an: deschisa doar fara audituri)
+function _audNewToggle(){_audNewOpen=!document.querySelector('#app-mn .aud-new-box');render()}
 var _auditSearch='';
 var _igmSecs=[];
 var _igmEditId=null;
@@ -658,6 +660,47 @@ function _mkCalup(){var c={id:genId('cal'),cat:(CFG.audit_prof_categories||[])[0
 function _momLabel(m){return (CFG.lang==='en')?m.label_en:m.label_ro}
 function _nccLabel(mid){var n=NCC_MOM[mid];return n?((CFG.lang==='en')?n.en:n.ro):''}
 
+// 1.2 (povestea pe pagini, 19.12.2026) - in locul cardurilor Total / Conformitate medie / Neconformitati / Sectii auditate: conformitatea medie
+// (aceeasi medie a lui compliance_pct ca pana acum) fata de aceleasi luni din anul trecut (luna auditului din data, altfel din trimestru),
+// categoriile cele mai slabe, auditurile sub 80 % (pragul starii de pana acum), cel mai bun rezultat. Numele unei categorii filtreaza lista.
+function _audMonth(r){var m=+(String(r.date||'').slice(5,7));return m||(+r.quarter?3*(+r.quarter):0)}
+async function _audStoryHTML(allData,isEN){
+  var E=isEN,y=A.year,mx=0;allData.forEach(function(r){var m=_audMonth(r);if(m>mx)mx=m});mx=mx||12;
+  var prevAll=(await ga('audits')).filter(function(r){return r.year===y-1}),prev=prevAll.filter(function(r){var m=_audMonth(r);return m>=1&&m<=mx});
+  var per=periodLabel(1,mx)+' '+y,perP=periodLabel(1,mx)+' '+(y-1);
+  var avg=function(l){return l.length?Math.round(l.reduce(function(s,r){return s+(r.compliance_pct||0)},0)/l.length*10)/10:null};
+  var nc=function(l){return l.reduce(function(s,r){return s+((r.total_items||0)-(r.conform_items||0))},0)};
+  var c=avg(allData),p=avg(prev),tr=stTrend(c,p,'pp','up',E,1),st=function(x){var k=kcState(x>=80?'ok':x>=60?'av':'al',x,1);return k===' k-ok'?'ok':k===' k-av'?'wn':k===' k-al'?'al':'b'};
+  var pc=function(x){return fnd(x,Math.round(x*10)%10?1:0)+'%'};
+  var aud=function(n){return E?n+' '+(n===1?'audit':'audits'):roNum(n,'audituri','audit')};
+  var secs=new Set(allData.map(function(r){return r.section}).filter(Boolean)).size,ncN=nc(allData);
+  var title=(E?'Average audit compliance in '+per+': ':'Conformitatea medie a auditurilor in '+per+': ')+stW(st(c),pc(c))+(tr?', '+tr.word+(tr.d?' ('+pc(p)+')':''):'');
+  var P=[];
+  // (1) cate audituri, in cate sectii, cu cate neconformitati
+  P.push((E?'<b>'+aud(allData.length)+'</b> done':'S-au facut <b>'+aud(allData.length)+'</b>')+(secs?(E?' in '+secs+' '+(secs===1?'ward':'wards'):' in '+roNum(secs,'sectii','sectie')):'')+
+    (prevAll.length?' ('+prev.length+' in '+perP+')':'')+(ncN?(E?', with '+stW('wn',ncN+' non-compliant '+(ncN===1?'item':'items'))+' found':', cu '+stW('wn',roNum(ncN,'neconformitati','neconformitate'))+' la itemii verificati'):(E?', with '+stW('ok','no non-compliant item'):', '+stW('ok','fara nicio neconformitate')))+'.');
+  // (2) categoriile cele mai slabe (media lor), legatura = filtrul categoriei
+  var cats={};allData.forEach(function(r){var k=r.audit_type||'';if(!cats[k])cats[k]=[];cats[k].push(r)});
+  var cl=Object.keys(cats).map(function(k){return [k,avg(cats[k])]}).sort(function(a,b){return a[1]-b[1]||String(_audCatName(a[0])).localeCompare(_audCatName(b[0]))});
+  var weak=cl.filter(function(x){return x[1]<100});
+  if(cl.length)P.push(weak.length?(E?'The weakest categories: ':'Cele mai slabe categorii: ')+weak.slice(0,2).map(function(x){return stA('_auditFilter='+_jsArg(x[0])+';render()',esc(_audCatName(x[0])))+' ('+stW(st(x[1]),pc(x[1]))+')'}).join(E?' and ':' si ')+'.'
+    :stW('ok',E?'Every category is at 100%.':'Toate categoriile sunt la 100%.'));
+  // (3) auditurile sub 80 %, cu sectiile lor
+  var low=allData.filter(function(r){return (r.compliance_pct||0)<80});
+  var ls=stTop(low,function(r){return r.section});
+  P.push(low.length?stW('al',aud(low.length))+(E?(low.length===1?' was':' were')+' below 80%':(low.length===1?' a iesit':' au iesit')+' sub 80%')+
+    (ls.length?(E?', in ':', in ')+stList(ls.map(function(x){return [rSec(x[0]),x[1]>1?x[1]:'']}),'b',E,E?['wards','ward']:['sectii','sectie']):'')+'.'
+    :stW('ok',E?'No audit below 80%.':'Niciun audit sub 80%.'));
+  // (4) cel mai bun rezultat (cand nu e acelasi cu cel mai slab)
+  var best=cl.slice().sort(function(a,b){return b[1]-a[1]||String(_audCatName(a[0])).localeCompare(_audCatName(b[0]))})[0];
+  if(best&&cl.length>1&&weak.length&&best[0]!==weak[0][0])P.push((E?'The best result: ':'Cel mai bun rezultat: ')+stW('ok',esc(_audCatName(best[0]))+' ('+pc(best[1])+')')+'.');
+  return stBox({title:title,paras:P,figs:[
+    {v:c!=null?pc(c):nd(),l:E?'average compliance':'conformitate medie',st:allData.length?st(c):'',sub:p!=null?pc(p)+' in '+perP:''},
+    {v:allData.length,l:E?'audits':'audituri',sub:prevAll.length?prev.length+' in '+perP:'',on:"_auditFilter='';_auditSearch='';render()"},
+    {v:ncN,l:E?'non-compliant items':'neconformitati',st:ncN?'wn':'',sub:prevAll.length?nc(prev)+' in '+perP:''},
+    {v:secs,l:E?'wards audited':'sectii auditate',sub:prevAll.length?new Set(prev.map(function(r){return r.section}).filter(Boolean)).size+' in '+perP:''}]});
+}
+
 // ═══ MAIN PAGE RENDERER ═══
 // 1.0+ J7a (sistemul J) - pagina Audituri (lista, vederile pe tip si sectie, formularele inline: generic, IGM, dotare, agregat, personalizat, FO)
 // pe clase aud-* (styles.css, „J7a”), aceleasi valori; cardul plin „Total audituri” (aprobat de user la 04.12.2026), formularul FO fara card plin.
@@ -685,16 +728,9 @@ async function rAudit(el){
 
   // KPIs
   var total=allData.length;
-  var avgC=total>0?Math.round(allData.reduce((s,r)=>s+(r.compliance_pct||0),0)/total*10)/10:null;   // v13.96 - fara audituri „—", nu 0% rosu
-  var ncCount=allData.reduce((s,r)=>s+((r.total_items||0)-(r.conform_items||0)),0);
-  var secsAud=new Set(allData.map(r=>r.section).filter(Boolean));
 
-  var h='<div class="kg">'+
-    '<div class="kc'+kcState('n')+' k-main">'+kcIco('hash')+'<div class="kl">'+T('aud_total')+'</div><div class="kv">'+total+'</div></div>'+
-    '<div class="kc'+kcState(avgC>=80?'ok':avgC>=60?'av':'al',avgC,total)+'">'+kcIco('circle-check')+'<div class="kl">'+T('aud_conformitate_medie')+'</div><div class="kv">'+(avgC===null?'—':avgC+'%')+'</div></div>'+
-    '<div class="kc'+kcState(ncCount>0?'av':'ok',ncCount,total)+'">'+kcIco('bell')+'<div class="kl">'+T('aud_neconformitati')+'</div><div class="kv">'+ncCount+'</div></div>'+
-    '<div class="kc'+kcState('n')+'">'+kcIco('building')+'<div class="kl">'+T('aud_sectii_auditate')+'</div><div class="kv">'+secsAud.size+'</div></div>'+
-  '</div>';
+  // 1.2 (povestea pe pagini) - povestea in locul cardurilor; fara niciun audit in an, categoriile si ecranul gol al listei
+  var h=total?await _audStoryHTML(allData,isEN):'';
 
   // Audit type grid
   var cats=_getAuditCats();
@@ -720,11 +756,24 @@ async function rAudit(el){
       '<div class="aud-tc-count">'+cnt+' '+T('aud_total').toLowerCase()+'</div>'+
       (cnt>0?'<div class="aud-score-bar"><div class="aud-score-fill" style="width:'+avg+'%;background:'+clr+'"></div></div>':'')+'</div>';
   };
-  h+=(_catsFull.length?'<div class="aud-type-grid">'+_catsFull.map(_audCard).join('')+'</div>':'')+
+  var _grid=(_catsFull.length?'<div class="aud-type-grid">'+_catsFull.map(_audCard).join('')+'</div>':'')+
     (_catsEmpty.length?'<details class="expl aud-m4_0_14" data-k="'+(_noAud?'aud_more':'aud_empty')+'"'+(explOpen(_noAud?'aud_more':'aud_empty',!_noAud&&!_catsFull.length)?' open':'')+' ontoggle="explToggle(this)"><summary class="aud-curpointer-fs12-ctxtL-p4_0">'+
       (_noAud?(isEN?'+'+_catsEmpty.length+' other categories':'+'+_catsEmpty.length+' alte categorii'):
       (isEN?'+'+_catsEmpty.length+' categories without audits in '+A.year+' — open to start one':'+'+_catsEmpty.length+' categorii fara audituri in '+A.year+' — deschide ca sa pornesti unul'))+'</summary>'+
       '<div class="aud-type-grid aud-mt8">'+_catsEmpty.map(_audCard).join('')+'</div></details>':'');
+
+  // v12.73: actiune doar raport igiena maini (butoanele „+Audit Nou" eliminate — cardurile de sus sunt
+  // punctul de intrare unic. Redundant sa avem 3 cai identice de creare)
+  // 1.2 (pagini incarcate, 14.12.2026) - categoriile apareau de doua ori (cardurile si pastilele de filtrare), iar lista incepea dupa un ecran.
+  // Cardurile raman punctul de intrare unic pentru un audit nou, dar stau sub butonul „+ Audit nou” (deschise implicit doar cand anul nu are
+  // niciun audit); pastilele raman filtrul listei, cu numarul lor.
+  var hasIgm=allData.some(function(r){return r.audit_type&&_getAuditCats().some(function(c){return c.id===r.audit_type&&c.audit_type==='igm'})});
+  var _newOpen=_audNewOpen===null?_noAud:_audNewOpen;
+  h+='<div class="aud-dflex-g8-jcflexend-mb14">'+
+    (hasIgm?'<button class="btn bw" onclick="_showIgmReportDialog()">'+ico('trending-up')+(isEN?'Hand Hygiene Compliance Report':'Raport Complianta Igiena Mainilor')+'</button>':'')+
+    '<button class="btn bp" aria-expanded="'+_newOpen+'" onclick="_audNewToggle()">'+ico(_newOpen?'chevron-down':'plus')+(isEN?'New audit':'Audit nou')+'</button>'+
+  '</div>';
+  if(_newOpen)h+='<div class="aud-new-box"><div class="aud-new-h">'+(isEN?'Choose the category of the new audit':'Alege categoria auditului nou')+'</div>'+_grid+'</div>';
 
   // Filter tabs - 0.33 (60): pastile mici (tabBar), fara culoarea categoriei; handlerele de azi
   h+='<div class="aud-dflex-fwwrap-g6-aicenter-mb14">'+
@@ -735,20 +784,12 @@ async function rAudit(el){
     '<input type="text" placeholder="'+T('aud_toate')+'..." value="'+esc(_auditSearch)+'" id="aud-search" oninput="_auditSearch=this.value;_renderKeepFocus()" class="aud-p5_10-bd1_solid_varbrd-r6-fs12-w160">'+
   '</div>';
 
-  // v12.73: actiune doar raport igiena maini (butoanele „+Audit Nou" eliminate — cardurile de sus sunt
-  // punctul de intrare unic. Redundant sa avem 3 cai identice de creare)
-  var hasIgm=allData.some(function(r){return r.audit_type&&_getAuditCats().some(function(c){return c.id===r.audit_type&&c.audit_type==='igm'})});
-  if(hasIgm){
-    h+='<div class="aud-dflex-g8-jcflexend-mb14">'+
-      '<button class="btn bw" onclick="_showIgmReportDialog()">'+ico('trending-up')+(isEN?'Hand Hygiene Compliance Report':'Raport Complianta Igiena Mainilor')+'</button>'+
-    '</div>';
-  }
-
   // Table
   h+='<div class="pn"><div class="pb aud-oxauto">';
   if(data.length===0){
     h+=(isEN?'<div class="es"><p>No audits '+(f||q?'found with the selected filters':'for '+A.year)+'.</p>':'<div class="es"><p>Niciun audit '+(f||q?'gasit cu filtrele selectate':'pentru '+A.year)+'.</p>')+
-      (isEN?'<p class="aud-fs12-ctxtL-mt8">Click a card above to start a new audit.</p></div>':'<p class="aud-fs12-ctxtL-mt8">Click pe un card de mai sus pentru a incepe un audit nou.</p></div>');
+      (_newOpen?(isEN?'<p class="aud-fs12-ctxtL-mt8">Click a card above to start a new audit.</p></div>':'<p class="aud-fs12-ctxtL-mt8">Click pe un card de mai sus pentru a incepe un audit nou.</p></div>')
+        :(isEN?'<p class="aud-fs12-ctxtL-mt8">Press “New audit” to start one.</p></div>':'<p class="aud-fs12-ctxtL-mt8">Apasa „Audit nou” ca sa incepi unul.</p></div>'));   // 1.2: cardurile sunt sub buton
   } else {
     h+='<table class="dt"><thead><tr><th>#</th><th>'+T('aud_data')+(isEN?'</th><th>Type</th><th>':'</th><th>Tip</th><th>')+T('aud_sectie')+'</th><th>'+T('aud_auditor')+'</th><th>'+T('aud_scor')+'</th><th>'+T('actiuni')+'</th></tr></thead><tbody>'; /* v0.7 - coloana are butoanele, nu un rezultat */
     data.forEach((r,i)=>{
@@ -786,6 +827,7 @@ function _showAuditTypeModal(){
 }
 
 function _startNewAudit(ipcCatId){
+  _audNewOpen=null;   // 1.2: la intoarcerea in lista, alegerea categoriei e inchisa
   _genDraft=null;_customDraft=null;_igmDraft=null;
   var at=_audCatAuditType(ipcCatId);
   if(at==='igm'){_igmEditId=null;_igmSecs=[];_auditView='igm';render();return}

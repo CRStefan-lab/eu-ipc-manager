@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: EUPL-1.2
 // SPDX-FileCopyrightText: 2025-2026 Dr. Chitu Robert Stefan
 // cfg_dirty_click.js (refacerea vizuala, J8a) — marcajul „nesalvat” din Configurare, prin tastare reala, pe fiecare card cu buton de salvare:
-//   pe fiecare fila (Spital, Tara, Introducere date, Date & Backup, AI), pe fiecare card .pn care are un buton de salvare si un camp pe care
+//   pe fiecare fila (Spital, Tara, Introducere date, Fisiere si backup, AI, Preferinte), pe fiecare card .pn care are un buton de salvare si un camp pe care
 //   _cfgDirtyInit il urmareste (input text / numar / data / select / textarea, fara cele de cautare, filtrare, salvare directa), pagina se
 //   redeseneaza curat, apoi se scrie in primul camp (un caracter, sau alta optiune a listei):
 //   - cardul primeste .cfg-dirty si eticheta .cfg-dirty-bdg („unsaved” / „nesalvat”), iar _cfgHasDirty() e adevarat;
@@ -23,7 +23,7 @@ const ok = (name, got, want) => { const g = JSON.stringify(got), w = JSON.string
   p.removeAllListeners('dialog');
   p.on('dialog', d => { lastDialog = d.message(); (p._acceptNext ? d.accept() : d.dismiss()); });
   try {
-    for (const tab of ['spital', 'tara', 'dateintro', 'date', 'ai']) {
+    for (const tab of ['spital', 'tara', 'dateintro', 'date', 'ai', 'pref']) {
       const fresh = async () => { await p.evaluate(async t => { document.querySelectorAll('#app-mn .pn.cfg-dirty').forEach(x => x.classList.remove('cfg-dirty'));
         if (A.page !== 'config') nav('config'); _cfgTab = t; await render(); }, tab); await p.waitForTimeout(500);
         // J8a2 (Fable): grupele din Introducere date sunt pliate (_setupCfgIntroCollapse, dupa randare); se deschid, ca proba sa le prinda si pe ele

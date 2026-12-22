@@ -17,9 +17,9 @@
    "keep": "D3 (07.12.2026): importul de laborator pe clase #mov .labd-*; ramane display pe lab-prof-save (butonul „Salveaza maparea ca profil”, comutat din cod dupa forma previzualizarii)"
   },
   "js/atp.js": {
-   "limit": 11,
+   "limit": 10,
    "group": "D4",
-   "keep": "D4 (08.12.2026): dialogurile ATP / proteine pe #mov .atpd-*; raman: display pe f-atp-rlu-box / f-atp-prot-box / f-atp-surf-box / f-atp-ptype-box (ramura ascunsa a tipului, comutata din cod de _atpTypeToggle), culoarea calculata a casetei de rezultat (_atpPreviewBox); pagina ATP / proteine (renderAtpSkel, _atpProtChip, grafice: latimi si culori calculate)"
+   "keep": "D4 (08.12.2026): dialogurile ATP / proteine pe #mov .atpd-*; raman: display pe f-atp-rlu-box / f-atp-prot-box / f-atp-surf-box / f-atp-ptype-box (ramura ascunsa a tipului, comutata din cod de _atpTypeToggle), culoarea calculata a casetei de rezultat (_atpPreviewBox); pagina ATP / proteine (renderAtpSkel, _atpProtChip, grafice: latimi si culori calculate); Probe 2026-12-13 (P3): bara de acoperire a cardurilor a iesit odata cu cardurile (povestea)"
   },
   "js/audituri.js": {
    "limit": 13,
@@ -27,9 +27,9 @@
    "keep": "J10 (10.12.2026, la inchiderea trecerii): dialogurile Auditurilor (alegerea tipului, raportul IGM) nu mai au style=; raman pe pagina Audituri (in pagina, nu dialog) doar partile calculate: punctul si culoarea categoriei (_audCatDot, coloana „Tip”, antetul auditului agregat cu palOnData), bara de scor (latime si culoare din conformitate), culorile momentelor OMS in formularul IGM (antet si celule), display pe sectiunile IGM pliate (comutat din cod), latimea tabelului agregat si celulele lui (fundal, stil si culoarea mediei, calculate), culoarea indicatorilor auditului FO. Motivele in dlg_registry.js (COVERAGE_REASONS)"
   },
   "js/autocontrol.js": {
-   "limit": 15,
+   "limit": 12,
    "group": "D4",
-   "keep": "J10 (10.12.2026, la inchiderea trecerii): dialogul probei foloseste piesele comune (.fg, .fr); raman: in el display pe caseta neconformitatii si pe campul germenului personalizat (comutate din cod); pe pagina Autocontrol marja casetei de deasupra (calculata), latimea minima a matricilor (dupa numarul coloanelor), bara de conformitate a cardurilor (latime si culoare din procent), in planificare culoarea grupului, celula si insigna (calculate), sageata ascunsa a randului gol (visibility) si display pe detaliile si pe marcajul „Planificat” al unui punct (comutate din cod). Motivele in dlg_registry.js (COVERAGE_REASONS)"
+   "keep": "J10 (10.12.2026, la inchiderea trecerii): dialogul probei foloseste piesele comune (.fg, .fr); raman: in el display pe caseta neconformitatii si pe campul germenului personalizat (comutate din cod); pe pagina Autocontrol marja casetei de deasupra (calculata), latimea minima a matricilor (dupa numarul coloanelor), in planificare culoarea grupului, celula si insigna (calculate), sageata ascunsa a randului gol (visibility) si display pe detaliile si pe marcajul „Planificat” al unui punct (comutate din cod). Motivele in dlg_registry.js (COVERAGE_REASONS); Probe 2026-12-13 (P3): barele de acoperire ale cardurilor probelor au iesit odata cu cardurile (povestea); P5 (15.12.2026): si cea a cardurilor paginii principale, odata cu ele (povestea pe Prezentare)"
   },
   "js/biocide.js": {
    "limit": 17,
@@ -52,9 +52,9 @@
    "keep": "D5a (08.12.2026): dialogul perioadelor de paturi (renderBPModal) pe #mov .bpd-*; D5b: chevronii panourilor (#app-mn .pn-chev.cfg-chev) si antetele de grup din Introducere date (#app-mn .cfg-grphdr) in locul cssText. Raman: renderBPModal, doua butoane „+ Adauga perioada” cu class= comun si style= pe ramura de limba; aplicabilitatea probelor (fundalul antetului de grup, calculat, si display pe randurile grupurilor pliate, comutat din cod); scurtaturile de sus (fundal si culoare de baza langa handlerele onmouseover / onmouseout care le schimba); display pe formularul categoriei IPC si pe resetul complet (comutate din cod); culoarea categoriei IPC (pastila si bifa), estomparea codului de deseuri inactiv si stilul categoriei de deseuri (calculate); culoarea titlului de grup (g.color) si chenarul lui din stanga (hdr.style.borderLeft, nenumarat)"
   },
   "js/consum_atb.js": {
-   "limit": 4,
+   "limit": 3,
    "group": "D3",
-   "keep": "D3 (07.12.2026): inregistrarea si importul de consum pe clase #mov .cnsd-*; raman: display pe f-form-fg (campul Forma, comutat din cod dupa substanta), pe ddd-imp-mapping si ddd-imp-stats (aratate din cod dupa citirea fisierului); chev.style.cssText din _dddSetupCollapse (sageata panourilor de pe pagina Consum, nu dialog)"
+   "keep": "D3 (07.12.2026): inregistrarea si importul de consum pe clase #mov .cnsd-*; raman: display pe f-form-fg (campul Forma, comutat din cod dupa substanta), pe ddd-imp-mapping si ddd-imp-stats (aratate din cod dupa citirea fisierului); 1.2 (paginile incarcate): sageata panourilor (_dddSetupCollapse) a iesit, pagina e pe file" 
   },
   "js/dashboard.js": {
    "limit": 0,
@@ -137,9 +137,9 @@
    "keep": "D5a (08.12.2026): avertismentul „date nesalvate” pe #unsaved-warning si .uwd-*, notificarile pe #notif-dd .ntd-*; D5b: subsolul barei laterale (updateSidebar) pe #app-sb .sbf-*; nimic ramas"
   },
   "js/uvcheck.js": {
-   "limit": 1,
+   "limit": 0,
    "group": "D4",
-   "keep": "J10 (10.12.2026, la inchiderea trecerii): ramane bara de conformitate a cardului UV (latimea si culoarea din procent, calculate); dialogurile UV nu mai au style="
+   "keep": "Probe 2026-12-13 (P3): bara de conformitate a cardurilor UV a iesit odata cu cardurile (povestea); nimic ramas"
   },
   "js/wizard.js": {
    "limit": 4,

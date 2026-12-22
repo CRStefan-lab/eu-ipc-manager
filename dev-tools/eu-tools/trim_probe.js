@@ -7,7 +7,7 @@
 //   <out>/summary.json         pe document: numarul de caractere, imaginile (latime x inaltime in px, marimea), titlurile (Heading)
 // Comparatia „inainte / dupa” se face linie cu linie: node trim_probe.js --diff <out_inainte> <out_dupa> (doar liniile schimbate, nominal).
 //
-// Documentele: T<q>.docx, T<q>_PV.docx (varianta proces-verbal, 0.43 T2), Anual.docx, PV_Anual.docx.
+// Documentele: T<q>.docx, T<q>_PV.docx (varianta proces-verbal, 0.43 T2), Anual.docx, PV_Anual.docx, PV_Anual_integral.docx (1.2).
 // Utilizare: node dev-tools/eu-tools/trim_probe.js <dist> <port> <demo.json> <out> [an=2026] [trimestre=2,3] [--lang ro|en]
 //            node dev-tools/eu-tools/trim_probe.js --diff <dirA> <dirB>
 // Datele sunt cele din demo (sintetice); nimic nu iese in afara directorului <out>.
@@ -90,6 +90,8 @@ async function run(argv) {
   for (const q of (qs || '2,3').split(',')) await grab('genTrimestrial(' + (+q) + ',{pv:true})', 'T' + q + '_PV.docx');
   await grab('genRaportAnualWord()', 'Anual.docx');
   await grab('genPVCPIAAM()', 'PV_Anual.docx');
+  // 1.2: PV-ul anual e scurt implicit; varianta cu continutul integral (bifa rap-pv-full = opts.full) e documentul de pana la 1.2
+  await grab('genPVCPIAAM({full:true})', 'PV_Anual_integral.docx');
   fs.writeFileSync(path.join(out, 'summary.json'), JSON.stringify(summary, null, 1));
   console.log('erori de pagina: ' + A.errors.length + (A.errors.length ? ' ' + JSON.stringify(A.errors) : ''));
   await A.close();

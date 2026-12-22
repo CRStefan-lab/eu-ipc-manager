@@ -177,11 +177,14 @@ async function rAntibiograma(el){
       const dx=await xdrRun(A.year,0);
       const tx=xdrMDRSummary(dx).total;
       if(tx.clasificate>0){
-        mdrCard='<div class="kc'+kcState('n')+'" onclick="nav(\'xdr\')" title="'+(CFG.lang==='en'?'Open the XDR / PDR alerts page':'Deschide pagina de alerte XDR / PDR')+'">'+
+        // 1.2 (comparatia cu CPIAAM 14.27, grupul 4) - cardul se deschide (buton, ca pe pagina Autocontrol), cu randul „Vezi alertele →”: pana acum nu
+        // arata ca se poate apasa
+        mdrCard='<button type="button" class="kc'+kcState('n')+' abg-mdr" onclick="nav(\'xdr\')" title="'+(CFG.lang==='en'?'Open the XDR / PDR alerts page':'Deschide pagina de alerte XDR / PDR')+'">'+
           ''+kcIco('microscope')+'<div class="kl">'+(CFG.lang==='en'?'AT LEAST MDR':'CEL PUTIN MDR')+'</div><div class="kv">'+tx.mdrPlus+'</div>'+
           '<div class="ks">'+(tx.pct!==null?fnd(tx.pct,1)+' %':'—')+
           (CFG.lang==='en'?' of '+tx.clasificate+' classifiable':' din '+tx.clasificate+' clasificabile')+
-          (dx.kpi.raportabile?(CFG.lang==='en'?' · '+dx.kpi.raportabile+' to report':' · '+dx.kpi.raportabile+' de raportat'):'')+'</div></div>';
+          (dx.kpi.raportabile?(CFG.lang==='en'?' · '+dx.kpi.raportabile+' to report':' · '+dx.kpi.raportabile+' de raportat'):'')+'</div>'+
+          '<div class="kgo">'+(CFG.lang==='en'?'See the alerts':'Vezi alertele')+' →</div></button>';
       }
     }catch(e){console.log('MDR KPI:',e)}
   }
@@ -205,9 +208,10 @@ async function rAntibiograma(el){
     // v0.13 - ordinea de pe toate paginile: uneltele, apoi importul si exporturile, la dreapta
     '<button class="btn bo bsm" onclick="labAliasDialog()">'+(CFG.lang==='en'?'Unrecognised names':'Denumiri nerecunoscute')+'</button>'+
     '<button class="btn bo bsm" onclick="nav(\'xdr\')">'+(CFG.lang==='en'?'MDR / XDR classification':'Clasificare MDR / XDR')+'</button>'+
-    (isEN?'<button class="btn bs bsm" onclick="importLabCSV()">'+ico('folder-open')+'Import Laboratory Data</button>':'<button class="btn bs bsm" onclick="importLabCSV()">'+ico('folder-open')+'Import Date Laborator</button>')+
     '<button class="btn bw bsm" onclick="genAntibiogramaWord()">'+T('abg_export_word')+'</button>'+
     '<button class="btn bw bsm" onclick="genAntibiogramaWHONET()">'+T('abg_export_whonet')+'</button>'+
+    // 1.2 (comparatia cu CPIAAM 14.27, grupul 4) - importul e actiunea principala a paginii (in 14.27 era butonul plin): ultimul, la dreapta, plin
+    '<button class="btn bp bsm" onclick="importLabCSV()">'+ico('folder-open')+(isEN?'Import Laboratory Data':'Import Date Laborator')+'</button>'+
     '</div></div><div class="pb">';
 
   // Filter row
@@ -435,9 +439,10 @@ function importLabCSV(){
     (isEN?'<div class="fg"><label>Import label (e.g. Q1-2026)</label><input id="f-lab-batch" value="':'<div class="fg"><label>Label import (ex: T1-2026)</label><input id="f-lab-batch" value="')+esc('import-'+todayISO())+'" class="labd-w160"></div>'+
     '<div id="lab-profil-box">'+(typeof labProfileOptions==='function'?labProfileOptions():'')+'</div>'+
     '<div id="lab-preview"></div>',
-  (isEN?'<button class="btn bo" onclick="closeM()">Cancel</button>':'<button class="btn bo" onclick="closeM()">Anuleaza</button>')+
+  (isEN?'<button class="btn bo" onclick="safeCloseM()">Cancel</button>':'<button class="btn bo" onclick="safeCloseM()">Anuleaza</button>')+
   '<button class="btn bo" onclick="labProfileSave()" id="lab-prof-save" style="display:none">'+(CFG.lang==='en'?'Save mapping as profile':'Salveaza maparea ca profil')+'</button>'+
   (isEN?'<button class="btn bp" id="lab-import-btn" onclick="processLabImport()" disabled>Import</button>':'<button class="btn bp" id="lab-import-btn" onclick="processLabImport()" disabled>Importa</button>'));
+  attachDirtyTracking({skip:'#f-lab,#lab-profil'});
   document.getElementById('f-lab').onchange=previewLabFile;
 }
 

@@ -6,9 +6,12 @@
 //       numarul fiecarui grup = elementele lui (un rand de sablon numara aparitiile); titlul = suma alarmelor si a avertismentelor;
 //       fiecare „View” duce unde ducea (termenele la Calendar, documentele la Documente, avizele la Biocide);
 //       fara avize expirate / termene / documente, doar avertismente: caseta e pe avertisment.
-//   J3b. Cardul plin: unul singur pe pagina (si deci pe grila), fara clasa de stare; „Astazi” = HAI cases, „Situatia” = HAI / 1000 patient-days;
+//   J3b. Cardul plin: unul singur pe pagina (si deci pe grila), fara clasa de stare; „Situatia” = HAI / 1000 patient-days; „Astazi” niciunul
+//       (dashboard 14.12.2026, PLAN_DASH: cardurile anului stau doar in „Situatia”; pe „Astazi” nicio comparatie);
 //       pe Calendar niciunul. F3: comparatia de sub cifra e text (fundal transparent, fara padding de pastila), 13 px, 600, in cerneala starii
 //       (favorabil = --c-ok, nefavorabil = --c-alarm), pe cardul plin in culoarea cardului (--onAccent), in ambele teme.
+//   15.12.2026: panoul „De lucru” (Astazi): randurile, „open”, „Personalizeaza”; vederea „Pe sectie”: pastila, lista sectiilor, clic pe autocontrol
+//       si pe un caz; J3b si pe „Pe sectie” (niciun card plin, nicio comparatie).
 // Uz: node dev-tools/eu-tools/dash_click.js <dist> <port>     (iesire 1 daca pica ceva)
 'use strict';
 let chromium; try { ({ chromium } = require('playwright')); } catch (e) { ({ chromium } = require(require('child_process').execSync('npm root -g').toString().trim() + '/playwright')); }
@@ -66,7 +69,7 @@ const ok = (name, got, want) => { const g = JSON.stringify(got), w = JSON.string
     await p.evaluate(d => { A.darkMode = d; applyDark() }, dark);
     // J8b: applyDark() nu primeste argument (citeste A.darkMode); pana la J8b proba „intunecat” rula in tema luminoasa
     ok('tema ' + (dark ? 'intunecata' : 'luminoasa') + ' aplicata', await p.evaluate(() => document.body.classList.contains('dark')), dark);
-    for (const [v, want] of [['azi', 'HAI cases'], ['situatia', 'HAI / 1000 patient-days']]) {
+    for (const [v, want] of [['azi', null], ['situatia', 'HAI / 1000 patient-days'], ['sectie', null]]) {
       await p.evaluate(async v => { nav('dashboard'); dashOrder(v); await render() }, v); await p.waitForTimeout(700);
       const r = await p.evaluate(() => { const css = n => getComputedStyle(document.body).getPropertyValue(n).trim(); // J8b: .dark e pe body, deci jetoanele temei se citesc de acolo
         const rgb = c => { const d = document.createElement('i'); d.style.color = c; document.body.appendChild(d); const v = getComputedStyle(d).color; d.remove(); return v };
@@ -76,13 +79,41 @@ const ok = (name, got, want) => { const g = JSON.stringify(got), w = JSON.string
           return { main: !!e.closest('.k-main'), cls: e.className.replace('kpi-trend', '').trim(), bg: s.backgroundColor, pad: s.paddingLeft, fs: s.fontSize, fw: s.fontWeight, c: s.color } });
         return { mains, tr, ok: rgb(css('--c-ok')), al: rgb(css('--c-alarm')), on: rgb(css('--onAccent')), txtL: rgb(css('--txtL')) } });
       const th = (dark ? 'intunecat' : 'luminos') + ', ' + v;
-      ok('J3b (' + th + '): un singur card plin pe pagina, fara stare; cel plin = ' + want,
-        [r.mains.every(m => m.length <= 1), r.mains.flat().filter(m => m.st).length, r.mains.flat().map(m => m.lbl.toLowerCase())], [true, 0, [want.toLowerCase()]]);
+      ok('J3b (' + th + '): ' + (want ? 'un singur card plin pe pagina, fara stare; cel plin = ' + want : 'niciun card si nicio comparatie (doar ce e de facut)'),
+        [r.mains.every(m => m.length <= 1), r.mains.flat().filter(m => m.st).length, r.mains.flat().map(m => m.lbl.toLowerCase())], [true, 0, want ? [want.toLowerCase()] : []]);
+      if (!want) { ok('J3b (' + th + '): fara comparatii pe pagina', r.tr.length, 0); continue; }
       const bad = r.tr.filter(t => { const want2 = t.main ? r.on : /good/.test(t.cls) ? r.ok : /bad/.test(t.cls) ? r.al : r.txtL;
         return !/rgba\(0, 0, 0, 0\)|transparent/.test(t.bg) || t.pad !== '0px' || t.fs !== '13px' || t.fw !== '600' || t.c !== want2 });
       ok('F3 (' + th + '): comparatiile (' + r.tr.length + ') sunt text, 13 px / 600, in cerneala starii; pe cardul plin in culoarea cardului', [r.tr.length > 0, bad], [true, []]);
     }
   }
+  // Dashboard 15.12.2026 (cererea userului): panoul „De lucru” pe „Astazi” si vederea „Pe sectie”, prin click
+  await p.evaluate(async () => { A.darkMode = false; applyDark(); nav('dashboard'); dashOrder('azi'); await render() }); await p.waitForTimeout(700);
+  const todo = await p.evaluate(() => { const t = document.querySelector('#app-mn .dp-todo'); return t ? { y: A.year, rows: [...t.querySelectorAll('.dp-row')].map(r => r.dataset.todo + ':' + r.querySelector('.dp-v').textContent),
+    order: [...document.querySelectorAll('#app-mn > .dash-section, #app-mn .dash-section')].map(e => e.dataset.dw || (e.classList.contains('dash-urgent') ? 'alerts' : '')).filter(Boolean).slice(0, 2) } : null });
+  ok('De lucru: pe Astazi, sub alerte; randurile anului ' + (todo && todo.y) + ' pe demo (anul trecut: fara randul trimestrului)', todo && [todo.rows.length > 0, todo.rows.some(r => /^auto:/.test(r)), todo.order[0]], [true, false, 'todo']);
+  console.log('      ' + JSON.stringify(todo && todo.rows));
+  const go = await p.evaluate(() => { const r = [...document.querySelectorAll('#app-mn .dp-todo .dp-row')].find(x => x.dataset.todo === 'xdr') || document.querySelector('#app-mn .dp-todo .dp-row'); return r.dataset.todo });
+  await p.click('#app-mn .dp-todo .dp-row[data-todo="' + go + '"] .dp-go'); await p.waitForTimeout(700);
+  ok('De lucru: „open” pe randul ' + go + ' duce la pagina lui', await p.evaluate(() => A.page), { xdr: 'xdr', iaamInc: 'iaam', iaamVal: 'iaam', focare: 'focare', omzile: 'statistici', atb: 'consum_atb', deseuri: 'deseuri' }[go]);
+  await dash(); await p.evaluate(() => toggleWidget('todo')); await p.waitForTimeout(300);
+  const hid = await p.evaluate(() => [document.querySelector('#app-mn .dp-todo').classList.contains('hidden'), CFG.dash_widgets.todo]);
+  await p.evaluate(async () => { toggleWidget('todo'); await render() }); await p.waitForTimeout(300);
+  ok('De lucru: „Personalizeaza” il ascunde si il arata (cheia todo)', [hid, await p.evaluate(() => !document.querySelector('#app-mn .dp-todo').classList.contains('hidden'))], [[true, false], true]);
+  await p.click('#app-mn .dash-view-sw .tab:nth-child(3)'); await p.waitForTimeout(800);
+  const s1 = await p.evaluate(() => ({ v: CFG.dash_view, btn: !!document.getElementById('dash-cfg-btn'), sel: document.querySelector('#app-mn .dash-sec-sel').value, cards: [...document.querySelectorAll('#app-mn .dash-sec .kc .kl')].map(k => k.textContent) }));
+  ok('Pe sectie: a treia pastila deschide vederea; fara „Personalizeaza”; sase carduri', [s1.v, s1.btn, s1.cards.length], ['sectie', false, 6]);
+  const other = await p.evaluate(() => [...document.querySelectorAll('#app-mn .dash-sec-sel option')].map(o => o.value).find(v => v !== CFG.dash_sec && v !== document.querySelector('#app-mn .dash-sec-sel').value));
+  await p.selectOption('#app-mn .dash-sec-sel', other); await p.waitForTimeout(900);
+  ok('Pe sectie: alegerea din lista ramane (CFG.dash_sec) si redeseneaza pe sectia aleasa', await p.evaluate(() => [CFG.dash_sec, document.querySelector('#app-mn .dash-sec-sel').value]), [other, other]);
+  await p.selectOption('#app-mn .dash-sec-sel', s1.sel); await p.waitForTimeout(900);
+  const famK = await p.evaluate(() => { const r = document.querySelector('#app-mn .dash-sec .acm-row'); return r && (r.getAttribute('onclick').match(/_acGoFam\("([a-z]+)"\)|_acGoFam\(&quot;([a-z]+)&quot;\)/) || []).slice(1).find(Boolean) });
+  await p.click('#app-mn .dash-sec .acm-row'); await p.waitForTimeout(900);
+  ok('Pe sectie: clic pe randul de autocontrol deschide metoda', [await p.evaluate(() => A.page), !!famK], ['autocontrol', true]);
+  await dash(); const hasCase = await p.evaluate(() => !!document.querySelector('#app-mn .dash-sec-row'));
+  if (hasCase) { await p.click('#app-mn .dash-sec-row'); await p.waitForTimeout(900); }
+  ok('Pe sectie: clic pe un caz IAAM deschide fisa', [hasCase, await p.evaluate(() => !!document.querySelector('#mov.sh') || A.page === 'iaam')], [true, true]);
+  await p.evaluate(async () => { try { closeM() } catch (e) {} CFG.dash_view = 'azi'; await saveCfg() });
   await p.evaluate(async () => { A.darkMode = false; applyDark(); nav('calendar'); await render() }); await p.waitForTimeout(500);
   ok('J3b: pe Calendar niciun card plin', await p.$$eval('#app-mn .kc.k-main', e => e.length), 0);
   ok('erori de pagina', errs, []);

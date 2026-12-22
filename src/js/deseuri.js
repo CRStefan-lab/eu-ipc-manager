@@ -16,6 +16,66 @@ function wasteNatNote(w){
   return CFG.lang==='en'?'Quantities collected from the public are reported separately to '+cpv('authorities.publicHealthDir')+' (Instruction 6.226/2024)'
     :'Cantitatile de la populatie se raporteaza separat catre '+phDir('n')+' (Instructiunea 6.226/2024)';
 }
+// 1.2 (verificarea de ansamblu) - kg pe zi-pacient si kg pe pacient externat: doar lunile care au si cantitati, si numitorul (pana acum cantitatile
+// unei parti din an se imparteau la zilele-pacient ale tuturor lunilor introduse, sau invers). recs = inregistrarile de deseuri (orice an), ha =
+// getHospitalActivity(y), ms = perioada (implicit anul), active = doar codurile active (paginile; rapoartele numara toate codurile, ca pana acum).
+// {perDay, perExt (null fara numitor), months, omz, ext, out = lunile cu cantitati, dar fara zile-pacient}
+function wasteRates(recs,ha,y,ms,active){
+  var R={kg:0,omz:0,kgX:0,ext:0,months:[],out:[]},wc=(CFG.waste_codes||[]).filter(function(w){return !active||w.active!==false}),by={};
+  (recs||[]).forEach(function(r){if(+r.year===+y)by[+r.month]=(by[+r.month]||0)+wc.reduce(function(a,w){return a+(+r[w.id]||0)},0)});
+  (ms||[1,2,3,4,5,6,7,8,9,10,11,12]).forEach(function(m){if(!(by[m]>0))return;var mo=((ha&&ha.months)||[])[m-1]||{};
+    if(+mo.omzile>0){R.months.push(m);R.kg+=by[m];R.omz+=+mo.omzile}else R.out.push(m);
+    if(+mo.externati>0){R.kgX+=by[m];R.ext+=+mo.externati}});
+  R.perDay=R.omz>0?R.kg/R.omz:null;R.perExt=R.ext>0?R.kgX/R.ext:null;return R;
+}
+// 1.2 (povestea pe pagini, 19.12.2026) - in locul cardurilor Total / kg la 1000 zile / kg pe pacient externat: lunile anului pana la ultima
+// luna cu cantitati, fata de ACELEASI luni din anul trecut (regula 0.7); kg pe zi-pacient pe aceleasi luni (zilele-pacient din Statistici),
+// deseurile periculoase (codurile cu „*”), luna cu cele mai multe deseuri, lunile fara cantitati. Se rescrie pe loc dupa fiecare camp
+// (_desRefreshTotals), fara render.
+async function _desStoryHTML(isEN){
+  var E=isEN,y=A.year,wc=(CFG.waste_codes||[]).filter(function(w){return w.active!==false});
+  var recs=await ga('deseuri'),byY=function(yy){var o={};recs.forEach(function(r){if(r.year===yy)o[r.month]=r});return o},cM=byY(y),pM=byY(y-1);
+  var mt=function(o,m,f){var r=o[m];if(!r)return 0;var t=0;wc.forEach(function(w){if(!f||f(w))t+=+r[w.id]||0});return t};
+  // 1.2 (verificarea de ansamblu): W = lunile cu cantitati; rata pe lunile care au si zile-pacient (M), comparatia pe aceleasi luni din anul trecut,
+  // doar cand au si acolo ambele cifre; o luna fara una din cifre iese din amandoua partile si se spune (regula ratei IAAM, haPeriod)
+  var haC=(await getHospitalActivity(y)).months||[],haP=(await getHospitalActivity(y-1)).months||[];
+  var W=[];for(var m=1;m<=12;m++)if(mt(cM,m)>0)W.push(m);
+  if(!W.length)return '';
+  var hv=function(h,m,k){return +((h[m-1]||{})[k])||0},sum=function(o,ms,f){var t=0;ms.forEach(function(m){t+=mt(o,m,f)});return t},sumH=function(h,ms,k){var t=0;ms.forEach(function(m){t+=hv(h,m,k)});return t};
+  var M=W.filter(function(m){return hv(haC,m,'omzile')>0}),out=W.filter(function(m){return !(hv(haC,m,'omzile')>0)});
+  var WP=W.filter(function(m){return mt(pM,m)>0}),MP=M.filter(function(m){return mt(pM,m)>0&&hv(haP,m,'omzile')>0}),sameW=WP.length===W.length,sameM=M.length>0&&MP.length===M.length;
+  var X=W.filter(function(m){return hv(haC,m,'externati')>0}),ext=sumH(haC,X,'externati'),gx=sum(cM,X);
+  var per=monthsYearLabel(M.length?M:W,y),perW=monthsYearLabel(W,y),perWP=monthsYearLabel(W,y-1),perMP=monthsYearLabel(M,y-1);
+  var dang=function(w){return String(w.code||'').indexOf('*')>=0};
+  var gt=sum(cM,W),gp=sum(pM,W),dg=sum(cM,W,dang),rt=function(o,h,ms){return ms.length?sum(o,ms)/sumH(h,ms,'omzile'):null};
+  var kd=rt(cM,haC,M),kdP=sameM?rt(pM,haP,M):null,tr=stTrend(kd,kdP,'rel','down',E,2),trT=sameW?stTrend(gt,gp,'rel','down',E,1):null;
+  var kg=function(v){return fnd(v,1)+' kg'};
+  var title=(E?'Medical waste in '+per+': ':'Deseurile medicale in '+per+': ')+
+    (kd!=null?stW(tr?tr.cls:'b',fnd(kd,2)+' kg')+(E?' per patient-day':' pe zi-pacient')+(tr?', '+tr.word+(tr.d?' ('+fnd(kdP,2)+')':''):'')
+      :stW('b',kg(gt))+(E?' (patient-days missing)':' (lipsesc zilele-pacient)'));
+  var P=[];
+  // (1) cantitatea, fata de aceleasi luni din anul trecut, si partea periculoasa
+  P.push((E?'<b>'+kg(gt)+'</b> collected':'S-au colectat <b>'+kg(gt)+'</b>')+(perW!==per?' in '+perW:'')+(sameW?' ('+kg(gp)+' in '+perWP+')':'')+
+    (dg>0?(E?', of which '+stW('b',kg(dg)+' hazardous')+' ('+stPct(dg,gt)+')':', din care '+stW('b',kg(dg)+' periculoase')+' ('+stPct(dg,gt)+')'):'')+'.');
+  // (2) luna cu cele mai multe deseuri
+  var top=0,tm=0;W.forEach(function(k){var v=mt(cM,k);if(v>top){top=v;tm=k}});
+  if(W.length>1)P.push((E?'The month with the most waste: ':'Luna cu cele mai multe deseuri: ')+stW('b',periodLabel(tm,tm))+' ('+kg(top)+').');
+  // (3) lunile incheiate fara nicio cantitate (luna in curs nu e o lipsa: cantitatile se scriu la sfarsitul ei)
+  var miss=[];for(var q=1;q<=monthsComplete(y);q++)if(!(mt(cM,q)>0))miss.push(q);
+  if(miss.length)P.push(stW('wn',(E?'No quantities for ':'Lipsesc cantitatile pentru ')+haMonthsLabel(miss)+' '+y)+(E?': they are not in the totals or the comparison.':': nu intra in totaluri si in comparatie.'));
+  // (4) lunile cu cantitati, dar fara zile-pacient; comparatia pe lunile comune, cand anul trecut nu are toate lunile perioadei
+  var n4=[];
+  if(M.length&&out.length)n4.push(E?'The quantities of '+haMonthsLabel(out)+' '+y+' are not in the kg per patient-day: patient-days are not entered for '+(out.length===1?'that month':'those months')+' yet.'
+    :'Cantitatile din '+haMonthsLabel(out)+' '+y+' nu intra in cifra pe zi-pacient: zilele-pacient nu sunt introduse inca pentru '+(out.length===1?'acea luna':'acele luni')+'.');
+  if(!sameM&&MP.length)n4.push(yoyPartNote(MP,y,fnd(rt(cM,haC,MP),2)+(E?' kg per patient-day':' kg pe zi-pacient'),fnd(rt(pM,haP,MP),2),E));
+  else if(!sameW&&WP.length&&!MP.length)n4.push(yoyPartNote(WP,y,kg(sum(cM,WP)),kg(sum(pM,WP)),E));
+  P.push(n4.join(' '));
+  return stBox({title:title,paras:P,figs:[
+    {v:kd!=null?fnd(kd,2):nd(),l:E?'kg per patient-day':'kg pe zi-pacient',st:tr?tr.cls:'',sub:kdP!=null?fnd(kdP,2)+' in '+perMP:''},
+    {v:fn(Math.round(gt)),l:E?'kg in total':'kg in total',st:trT?trT.cls:'',sub:sameW?fn(Math.round(gp))+' in '+perWP:''},
+    {v:stPct(dg,gt),l:E?'hazardous':'periculoase',sub:kg(dg)},
+    {v:ext>0?fnd(gx/ext,2):nd(),l:E?'kg per discharged patient':'kg pe pacient externat',sub:ext>0?(E?fn(ext)+' discharges':fn(ext)+(ext===1?' externare':(_roDe(ext)?' de':'')+' externari')):''}]});
+}
 // 1.0+ J6b (sistemul J) - pagina Deseuri pe clase des-* (styles.css, „J6b”), aceleasi valori; cardul plin „Total deseuri” (aprobat de user la
 // 04.12.2026). Raman pe element doar culorile categoriei (date) pe pastile; dialogul recipientului (wRecipEdit) ramane.
 async function rDes(el){
@@ -29,22 +89,16 @@ async function rDes(el){
   var ha=await getHospitalActivity(A.year);
   var totalOmZile=0,totalExt=0;
   ha.months.forEach(function(m){if(m.omzile)totalOmZile+=+m.omzile;if(m.externati)totalExt+=+m.externati});
-  var iaamData=await ga('iaam');
-  // v13.94 (G-57) - cazurile infirmate nu intra in rata, la fel ca in Statistici Spital (v13.62).
-  var iaamCount=iaamData.filter(function(r){return r.year===A.year&&r.classification!=='infirmat'}).length;
   // 1.0 G0-c (N9): cu separatoarele limbii (fnd), ca in Statistici; pana la 1.0 toFixed („1355.97” in ambele limbi)
-  var iaam1000=totalOmZile>0?fnd((iaamCount*1000)/totalOmZile,2):'—';
-  var des1000=totalOmZile>0?fnd((gt*1000)/totalOmZile,2):'—';
-  var desExt=totalExt>0?fnd(gt/totalExt,2):'—';
+  // 1.2 - rata IAAM / 1000 a iesit de pe aceasta pagina (e in Statistici Spital si pe pagina IAAM)
 
-  el.innerHTML='<div class="kg">'+
-    (isEN?'<div class="kc'+kcState('n')+' k-main">'+kcIco('weight')+'<div class="kl">Total Waste</div><div class="kv" id="des-kpi-total">':'<div class="kc'+kcState('n')+' k-main">'+kcIco('weight')+'<div class="kl">Total Deseuri</div><div class="kv" id="des-kpi-total">')+(data.length?fn(Math.round(gt*100)/100)+' kg':nd())+'</div></div>'+
-    activeWC.filter(w=>w.category==='periculos'||w.dangerous).map(w=>'<div class="kc'+kcState('n')+'">'+kcIco('weight')+'<div class="kl">'+w.code+'</div><div class="kv" id="des-kpi-'+w.id+'">'+(data.length?fn(Math.round(ct[w.id]*100)/100)+' kg':nd())+'</div><div class="ks">'+(w.name||w.code)+'</div></div>').join('')+
-  '</div>'+
+  // 1.2 (povestea pe pagini) - povestea in locul cardurilor (fara cantitati in an: nimic, tabelul e locul unde se scriu)
+  el.innerHTML='<div id="des-story-w">'+(await _desStoryHTML(isEN))+'</div>'+
+  (totalOmZile===0?(isEN?'<div class="ib wrn des-mb10">Enter the statistical data in the <a class="des-hl" href="#" onclick="event.preventDefault();nav(\'statistici\')">Hospital Statistics</a> module.</div>':'<div class="ib wrn des-mb10">Introduceti datele statistice in modulul <a class="des-hl" href="#" onclick="event.preventDefault();nav(\'statistici\')">Statistici Spital</a>.</div>'):'')+
   (isEN?'<div class="ib inf">Enter the monthly quantities (kg). Data are saved whenever a field is changed.</div>':'<div class="ib inf">Completeaza cantitatile lunare (kg). Datele se salveaza la modificarea fiecarui camp.</div>')+
-  '<div class="pn"><div class="pb des-scroll">'+
+  '<div class="pn"><div class="pb des-scroll des-gridwrap">'+
     (isEN?'<table class="dt"><thead><tr><th class="des-mw130">Code</th>':'<table class="dt"><thead><tr><th class="des-mw130">Cod</th>')+MO.map(m=>'<th class="des-r65">'+m+'</th>').join('')+'<th class="des-r80">TOTAL</th></tr></thead><tbody>'+
-    activeWC.map(w=>{var _nn=wasteNatNote(w),noteHtml=_nn?'<br><span class="des-warn2">'+ico('triangle-alert')+_nn+'</span>':'';return '<tr><td><strong>'+w.code+'</strong><br><span class="des-sub">'+(w.name||w.code)+'</span>'+noteHtml+'</td>'+
+    activeWC.map(w=>{var _nn=wasteNatNote(w),noteHtml=_nn?'<br><span class="des-warn2" title="'+esc(_nn)+'">'+ico('triangle-alert')+_nn+'</span>':'';return '<tr><td><strong>'+w.code+'</strong><br><span class="des-sub" title="'+esc(w.name||w.code)+'">'+(w.name||w.code)+'</span>'+noteHtml+'</td>'+
       MO.map((_,mi)=>{const v=byM[mi+1]?byM[mi+1][w.id]||'':'';return'<td class="des-p3"><input class="des-in" type="number" step="0.01" min="0" value="'+v+'" onchange="sDes('+(mi+1)+','+_jsArg(w.id)+',this.value)"></td>'}).join('')+
       '<td class="des-r" id="des-rt-'+w.id+'"><strong>'+fn(Math.round(ct[w.id]*100)/100)+'</strong> <span class="des-kg">kg</span></td></tr>'}).join('')+
     '<tr class="des-total"><td>TOTAL (kg)</td>'+
@@ -52,15 +106,6 @@ async function rDes(el){
       '<td class="des-r" id="des-gt">'+fn(Math.round(gt*100)/100)+' kg</td></tr>'+
   '</tbody></table></div></div>'+
 
-  // KPIs from hospital_activity
-  (isEN?'<div class="pn"><div class="ph"><h3>Indicators</h3></div><div class="pb">':'<div class="pn"><div class="ph"><h3>Indicatori</h3></div><div class="pb">')+
-    (totalOmZile===0?(isEN?'<div class="ib wrn des-mb10">Enter the statistical data in the <a class="des-hl" href="#" onclick="event.preventDefault();nav(\'statistici\')">Hospital Statistics</a> module.</div>':'<div class="ib wrn des-mb10">Introduceti datele statistice in modulul <a class="des-hl" href="#" onclick="event.preventDefault();nav(\'statistici\')">Statistici Spital</a>.</div>'):'')+
-    '<div class="kg">'+
-      (isEN?'<div class="kc'+kcState('n')+'">'+kcIco('activity')+'<div class="kl">HAI / 1000 patient-days</div><div class="kv">':'<div class="kc'+kcState('n')+'">'+kcIco('activity')+'<div class="kl">IAAM / 1000 zile spit.</div><div class="kv">')+iaam1000+'</div></div>'+
-      (isEN?'<div class="kc'+kcState('n')+'">'+kcIco('activity')+'<div class="kl">kg waste / 1000 patient-days</div><div class="kv" id="des-ind-1000">':'<div class="kc'+kcState('n')+'">'+kcIco('activity')+'<div class="kl">kg deseuri / 1000 zile spit.</div><div class="kv" id="des-ind-1000">')+des1000+'</div></div>'+
-      (isEN?'<div class="kc'+kcState('n')+'">'+kcIco('activity')+'<div class="kl">kg waste / discharged patient</div><div class="kv" id="des-ind-ext">':'<div class="kc'+kcState('n')+'">'+kcIco('activity')+'<div class="kl">kg deseuri / pacient ext.</div><div class="kv" id="des-ind-ext">')+desExt+'</div></div>'+
-    '</div>'+
-  '</div></div>'+
   // v12.98 - Forecast recipiente + catalog
   _wRecipForecastHtml(byM,activeWC)+
   _wRecipCatalogHtml();
@@ -217,7 +262,8 @@ function wRecipEdit(idx){
   '</div>';
   openM(isNew?(isEN?'+ New container':'+ Recipient nou'):(isEN?'Edit container':'Editare recipient'),h,
     '<button class="btn bp" onclick="wRecipSave('+idx+(isEN?')">Save</button>':')">Salveaza</button>')+
-    (isEN?'<button class="btn bo" onclick="closeM()">Cancel</button>':'<button class="btn bo" onclick="closeM()">Anuleaza</button>'));
+    (isEN?'<button class="btn bo" onclick="safeCloseM()">Cancel</button>':'<button class="btn bo" onclick="safeCloseM()">Anuleaza</button>'));
+  attachDirtyTracking();
 }
 async function wRecipSave(idx){
   var v=function(id){var el=document.getElementById(id);return el?el.value.trim():''};
@@ -270,12 +316,9 @@ async function _desRefreshTotals(){
     set('des-kpi-'+w.id,kg(ct[w.id]));
   });
   for(let mi=0;mi<12;mi++){let mt=0;activeWC.forEach(w=>{mt+=+((byM[mi+1]||{})[w.id])||0});set('des-mt-'+(mi+1),mt>0?kg(mt):'')}
-  set('des-gt',kg(gt));set('des-kpi-total',kg(gt));
-  const ha=await getHospitalActivity(A.year);
-  let totalOmZile=0,totalExt=0;
-  ha.months.forEach(function(m){if(m.omzile)totalOmZile+=+m.omzile;if(m.externati)totalExt+=+m.externati});
-  set('des-ind-1000',totalOmZile>0?fnd((gt*1000)/totalOmZile,2):'—');
-  set('des-ind-ext',totalExt>0?fnd(gt/totalExt,2):'—');
+  set('des-gt',kg(gt));
+  // 1.2 (povestea pe pagini) - povestea se rescrie pe loc (in locul celor trei carduri de pana acum)
+  set('des-story-w',await _desStoryHTML(CFG.lang==='en'));
 }
 async function sDes(month,field,value){
   const data=(await ga('deseuri')).filter(r=>r.year===A.year);let rec=data.find(r=>r.month===month);

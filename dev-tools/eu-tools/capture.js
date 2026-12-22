@@ -89,6 +89,10 @@ const srv = http.createServer((q, r) => {
           const ok = await p.evaluate(o => { const el = [...document.querySelectorAll('#pc [onclick]')].find(e => e.getAttribute('onclick') === o); if (!el) return false; el.click(); return true; }, oc);
           if (!ok) continue; await p.waitForTimeout(500);
           entry.tabs[oc] = await grab();
+          // al doilea nivel (Probe 2026-12-13, P2): modulele Autocontrolului au vederile Situatia / Lista; Lista (filtrele si tabelul) se apasa
+          // si se pastreaza sub cheia filei + ' > ' + vederea. Doar vederile, nu orice onclick de pe pagina noua.
+          const v2 = await p.evaluate(() => { const el = document.querySelector('#pc [onclick="_acViewTab(\'lst\')"]'); if (!el || el.getAttribute('aria-selected') === 'true') return null; el.click(); return el.getAttribute('onclick'); });
+          if (v2) { await p.waitForTimeout(500); entry.tabs[oc + ' > ' + v2] = await grab(); await p.evaluate(() => { if (typeof _acViewTab === 'function') _acViewTab('sit'); }); await p.waitForTimeout(300); }
           await p.evaluate(() => { const m = document.getElementById('mov'); if (m && m.classList.contains('sh') && typeof closeM === 'function') closeM(); });
         } catch (e) { errors.push(cur + ': HARNESS ' + e.message.slice(0, 100)); }
       }

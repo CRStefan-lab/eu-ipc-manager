@@ -120,9 +120,6 @@ function _atpProtChip(code){
   var col=ATP_PROT_ROLE[code]?'var('+ATP_PROT_ROLE[code]+')':'var(--txtL)';
   return '<span class="acs-chip"><span class="acs-chipdot" style="background:'+col+'"></span>'+esc(atpProteinLabel(code))+'</span>';
 }
-function _atpRepKpi(isEN,label,rep){
-  return '<div class="kc'+kcState(rep.pct>=80?'ok':'av',rep.pct,rep.n)+'">'+kcIco('circle-check')+'<div class="kl">'+label+'</div><div class="kv">'+rep.pct+'%</div><div class="ks">'+rep.conf+'/'+rep.n+' '+(isEN?'compliant':'conforme')+'</div></div>';
-}
 
 // v13.34 / v14.15 / 0.38 (P3) - campurile de filtrare ATP / proteine (only: '' = ambele, ca 14.19; 'atp' = modulul ATP; 'protein' = fila proteinelor)
 function _atpFilterFieldsHTML(isEN,only){
@@ -164,14 +161,15 @@ function _atpFiltAny(){var f=_atpFilters;return !!(f.reg||f.sec||f.surface||f.re
 function _atpFiltClear(){_atpFilters={reg:'',type:'',sec:'',surface:'',result:'',dateFrom:'',dateTo:'',rec:false}}
 function _atpCard(a){
   if(a==='all'){_atpFiltClear();_acCovOpen=false}
-  else if(a==='nc'){_atpFilters.rec=false;_atpFilters.result=_atpFilters.result==='neconform'?'':'neconform'}
-  else if(a==='rec'){_atpFilters.result='';_atpFilters.rec=!_atpFilters.rec}
+  else if(a==='nc'){_atpFiltClear();_atpFilters.result='neconform'}
+  else if(a==='rec'){_atpFiltClear();_atpFilters.rec=true;_autoQ='all'}   // 1.2: ca la probe (_acCard)
   else if(a==='cov'){_acCovOpen=!_acCovOpen}
+  if(a!=='cov')_acView='lst';   // Probe P2: tot / neconforme / recurente deschid Lista
   _autoPage=0;render();
 }
 function _atpClr(k){if(k==='all')_atpFiltClear();else _atpFilters[k]=k==='rec'?false:'';_autoPage=0;render()}
 async function _atpCellFilter(col,sec){
-  _atpFilters.sec=sec;_atpFilters.surface=col;_autoPage=0;
+  _atpFilters.sec=sec;_atpFilters.surface=col;_autoPage=0;_acView='lst';   // Probe P2: celula deschide Lista, filtrata
   await render();
   var t=document.getElementById('ac-tbl');if(t&&t.scrollIntoView)t.scrollIntoView({block:'start'});
 }
@@ -223,31 +221,33 @@ async function renderAtpSkel(isEN,type){
   const K=_ATP_SK[type],prot=type==='protein';
   // 0.38 (P6): structurile paginii (D3) restrang sectiile si testele
   const sections=_acGrpSecs(CFG.sections||[]);
-  const year=_acGrpRecs((await ga('atp')).filter(r=>r.year===A.year&&atpTestType(r)===type).sort((a,b)=>(b.date||'').localeCompare(a.date||'')),sections);
+  const _atAll=await ga('atp');
+  const year=_acGrpRecs(_atAll.filter(r=>r.year===A.year&&atpTestType(r)===type).sort((a,b)=>(b.date||'').localeCompare(a.date||'')),sections);
   const data=year.filter(_atpInPeriod),f=_atpFilters;
   // coloanele: lista configurata, plus orice coloana folosita de un test al anului si iesita intre timp din lista (un tip de proba scos,
   // o suprafata stearsa, testele de proteine 14.15-14.17 pe suprafete ATP) — altfel testul ar lipsi din matrice
   const cols=K.cols().slice();
   year.forEach(r=>{var k=_atpKey(r);if(k&&!cols.some(c=>c.id===k))cols.push({id:k,name:atpSampleName(r)})});
-  const qLabels={'all':isEN?'Full Year':'Anul complet','1':isEN?'Q1':'T1','2':isEN?'Q2':'T2','3':isEN?'Q3':'T3','4':isEN?'Q4':'T4','year':isEN?'Full Year':'Anul complet'};
-  const st=atpStats(data,type),press=function(on){return on?' aria-pressed="true"':' aria-pressed="false"'};
+  const st=atpStats(data,type);
   const tSec=new Set(data.map(r=>r.section)),tCol=new Set(data.map(_atpKey));
   const nCol=K.cols().length,cCol=K.cols().filter(c=>tCol.has(c.id)).length;
-  const secCov=sections.filter(s=>tSec.has(s.id)).length,secPct=sections.length?Math.round(secCov/sections.length*100):0;
-  const colPct=nCol?Math.round(cCol/nCol*100):0,rec=_atpRecKeys(year).size;
-  const bar=function(p){return '<div class="ac-kpi-bar"><div class="ac-kpi-fill" style="width:'+p+'%;background:'+(p>=80?'var(--c-ok)':p>=50?'var(--c-warn)':'var(--c-alarm)')+'"></div></div>'};
+  const secCov=sections.filter(s=>tSec.has(s.id)).length;
+  const rec=_atpRecKeys(year).size;
   let h='';
-  // ── 1. carduri ──
-  h+='<div class="kg">'+
-    '<button type="button" class="kc'+kcState('n')+'" onclick="_atpCard(\'all\')"'+press(!_atpFiltAny()&&!_acCovOpen)+'>'+kcIco('hash')+'<div class="kl">'+K.tests(isEN)+' ('+(qLabels[_autoQ]||qLabels.all)+')</div><div class="kv">'+st.n+'</div><div class="kgo">'+(isEN?'Show all':'Arata tot')+'</div></button>'+
-    '<button type="button" class="kc'+kcState(st.pct>=80?'ok':st.pct>=60?'av':'al',st.pct,st.n)+'" onclick="_atpCard(\'nc\')"'+press(f.result==='neconform'&&!f.rec)+'>'+kcIco('circle-check')+'<div class="kl">'+K.comp(isEN)+'</div><div class="kv">'+pctOrDash(st.pct,st.n,st.pct+'%')+'</div>'+
-      '<div class="ks">'+(st.n?st.conf+' C / '+st.nc+' NC'+(st.caution?' · '+(isEN?'of which trace (borderline)':'din care atenție')+': '+st.caution:''):(isEN?'no tests':'fără teste'))+'</div><div class="kgo">'+(st.nc?(isEN?'Show the '+st.nc+' non-compliant':'Arata cele '+st.nc+' neconforme'):(isEN?'No non-compliant test':'Niciun test neconform'))+'</div></button>'+
-    '<button type="button" class="kc'+kcState('n')+'" onclick="_atpCard(\'cov\')"'+press(_acCovOpen)+'>'+kcIco('building')+'<div class="kl">'+(isEN?'Ward Coverage':'Acoperire Sectii')+'</div><div class="kv">'+secCov+'/'+sections.length+'</div>'+bar(secPct)+'<div class="kgo">'+(_acCovOpen?(isEN?'Hide untested wards':'Ascunde sectiile netestate'):(isEN?'Show untested wards':'Arata sectiile netestate'))+'</div></button>'+
-    '<div class="kc'+kcState('n')+'">'+kcIco('percent')+'<div class="kl">'+K.colCov(isEN)+'</div><div class="kv">'+cCol+'/'+nCol+'</div>'+bar(colPct)+'</div>'+
-    '<button type="button" class="kc'+kcState('al',rec)+'" onclick="_atpCard(\'rec\')"'+press(!!f.rec)+'>'+kcIco('bell')+'<div class="kl">'+(isEN?'Recurring NC':'NC Recurente')+'</div><div class="kv">'+rec+'</div><div class="ks">'+K.recWhat(isEN)+'</div><div class="kgo">'+(rec?(isEN?'Show them':'Arata-le'):(isEN?'None this year':'Niciuna anul acesta'))+'</div></button>'+
-    (st.rep.n?_atpRepKpi(isEN,K.rep(isEN),st.rep):'')+
-  '</div>';
-  if(_acCovOpen){
+  // ── 0. vederile (Probe 2026-12-13, P2): Situatia (cifrele, graficul, matricea) / Lista testelor (filtrele, tabelul) ──
+  const lst=_acView==='lst',rows=_atpSkFilter(data,year);
+  h+=_acViewBar(isEN,rows.length,isEN?'Test list':'Lista testelor','',K.tools(isEN)+'<button class="btn bp" onclick="'+K.add+'">+ '+(isEN?'Add test':'Adauga test')+'</button>');
+  // ── 1. povestea (Probe P3; in locul cardurilor), aceeasi ca la probele microbiologice (_acStoryHTML) ──
+  if(!lst){
+    const mo=r=>+(String(r.date||'').slice(5,7)),mm=_acStoryMonths(data.map(mo));
+    const prev=_acGrpRecs(_atAll.filter(r=>r.year===A.year-1&&atpTestType(r)===type),sections).filter(r=>mo(r)>=mm[0]&&mo(r)<=mm[1]);
+    const pst=atpStats(prev,type),bad=data.filter(r=>atpVerdict(r)!=='conform');
+    h+=_acStoryHTML({isEN:isEN,fam:prot?'prot':'atp',act:'_atpCard',per:periodLabel(mm[0],mm[1])+' '+A.year,perP:periodLabel(mm[0],mm[1])+' '+(A.year-1),
+      cur:{n:st.n,conf:st.conf,nc:st.nc,pct:st.pct||0,caution:st.caution,rep:st.rep},prev:{n:pst.n,conf:pst.conf,nc:pst.nc,pct:pst.pct||0},
+      cols:_acStoryTop(bad,_atpKey,x=>{const c=cols.find(y=>y.id===x);return c?sn(c):_orphanLabel()}),secs:_acStoryTop(bad,r=>r.section,x=>rSec(x)),rec:rec,
+      cov:{sec:secCov,secT:sections.length,col:cCol,colT:nCol}});
+  }
+  if(_acCovOpen&&!lst){
     const un=sections.filter(s=>!tSec.has(s.id)),unC=K.cols().filter(c=>!tCol.has(c.id)),T=K.covNone(isEN);
     const grpL={spital:isEN?'Hospital':'Spital',spzi:isEN?'Day Hospital':'Spitalizare de Zi',ambul:isEN?'Outpatient':'Ambulatoriu'};
     h+='<div class="pn ac-cov"><div class="pb"><h4>'+T[0]+' ('+un.length+')</h4>';
@@ -258,7 +258,7 @@ async function renderAtpSkel(isEN,type){
     h+='</div></div>';
   }
   // ── 2. perioada si filtrele ──
-  h+='<div class="ac-filters ac-f-row">'+_acPeriodFg(isEN)+_atpFilterFieldsHTML(isEN,type)+'</div>';   // 0.38 (P6): perioada si structurile paginii (D3)
+  h+='<div class="ac-filters ac-f-row">'+_acPeriodFg(isEN)+(lst?_atpFilterFieldsHTML(isEN,type):'')+'</div>';   // 0.38 (P6): perioada si structurile paginii (D3); P2: filtrele in Lista
   const chips=[];
   if(f.sec)chips.push(['sec',(isEN?'Ward: ':'Sectie: ')+rSec(f.sec)]);
   if(f.surface){const c=cols.find(x=>x.id===f.surface);chips.push(['surface',K.colChip(isEN)+(c?sn(c):_orphanLabel())])}
@@ -267,12 +267,12 @@ async function renderAtpSkel(isEN,type){
   if(f.reg)chips.push(['reg',(isEN?'Reg. No.: ':'Nr. inreg.: ')+f.reg]);
   if(f.dateFrom)chips.push(['dateFrom',(isEN?'From ':'De la ')+fmtDate(f.dateFrom)]);
   if(f.dateTo)chips.push(['dateTo',(isEN?'To ':'Pana la ')+fmtDate(f.dateTo)]);
-  h+=_acChipsRow(chips,'_atpClr',K.none(isEN),K.tools(isEN)+'<button class="btn bp" onclick="'+K.add+'">+ '+(isEN?'Add test':'Adauga test')+'</button>',isEN);
+  if(lst)h+=_acChipsRow(chips,'_atpClr',K.none(isEN),'',isEN);
   // ── 3. graficul: ATP — conforme / neconforme la prima citire; proteine — cele trei stari citite pe kit (nu verdictul: „atentie”
   //    ramane vizibila oricum e setarea) ──
   const mx={};cols.forEach(c=>{mx[c.id]={};sections.forEach(x=>{mx[c.id][x.id]={total:0,nc:0}})});
   data.forEach(r=>{const c=mx[_atpKey(r)]&&mx[_atpKey(r)][r.section];if(c){c.total++;if(atpVerdict(r)==='neconform')c.nc++}});
-  if(cols.length){
+  if(cols.length&&!lst){
     h+='<div class="acs-mb14"><div class="ac-collapse-hdr ac-chart-hdr acs-cdef"><span class="acs-b7">'+(prot?(isEN?'Protein residue tests by sample type (initial reading)':'Teste de proteine pe tip de proba (citirea inițială)'):(isEN?'ATP tests by surface (initial reading)':'Teste ATP pe suprafete (citirea inițială)'))+'</span></div>'+
       '<div class="ac-collapse-body open"><div class="acs-chartpb">'+
       '<div class="ac-type-chart-box acs-chart220"><canvas id="ac-atp-chart"></canvas></div></div></div></div>';
@@ -282,10 +282,11 @@ async function renderAtpSkel(isEN,type){
     setTimeout(function(){_atpRenderChart(labels,sets,isEN)},50);
   }
   // ── 4. matricea sectie × coloana ──
-  if(sections.length&&cols.length)h+=_acMatrixBlock({isEN:isEN,title:K.mxTitle(isEN),cols:cols,sections:sections,matrix:mx,
+  if(sections.length&&cols.length&&!lst)h+=_acMatrixBlock({isEN:isEN,title:K.mxTitle(isEN),cols:cols,sections:sections,matrix:mx,
     filt:_atpMxFilt,filtVar:'_atpMxFilt',cell:function(c,x){const m=mx[c.id][x.id];return _acCellClass(m.total,m.nc,true,isEN)},click:'_atpCellFilter',sel:[f.sec,f.surface],na:false});
   // ── 5. tabelul ──
-  const rows=_atpSkFilter(data,year),pages=Math.max(1,Math.ceil(rows.length/AC_PAGE_SIZE));
+  if(!lst)return h+_atpProtLegend(isEN,prot);
+  const pages=Math.max(1,Math.ceil(rows.length/AC_PAGE_SIZE));
   if(_autoPage>=pages)_autoPage=pages-1;
   const unit=isEN?'tests':'teste',det=function(r){return '<td class="ac-det acs-xs">'+esc(r.location||r.notes||'—')+(r.location&&r.notes?'<br><span class="acs-mut">'+esc(r.notes)+'</span>':'')+'</td>'};
   h+='<div id="ac-tbl">'+_acPagHTML(rows.length,pages,isEN,null,null,unit,unit)+'<div class="acs-scroll">';
@@ -315,7 +316,11 @@ async function renderAtpSkel(isEN,type){
     h+='</tbody></table>';
   }
   h+='</div>'+_acPagHTML(rows.length,pages,isEN,null,null,unit,unit)+'</div>';
-  // proteine: cele trei stari ale kitului si ce inseamna „atentie” in spitalul acesta (setarea, atpCautionNc)
+  return h+_atpProtLegend(isEN,prot);
+}
+// proteine: cele trei stari ale kitului si ce inseamna „atentie” in spitalul acesta (setarea, atpCautionNc); P2: in ambele vederi
+function _atpProtLegend(isEN,prot){
+  var h='';
   if(prot)h+='<div class="ac-legend acs-mt12">'+
     '<span><span class="ac-legend-dot" style="background:var('+ATP_PROT_ROLE.clean+')"></span>'+(isEN?'No detectable protein (compliant)':'Curat (conform)')+'</span>'+
     '<span><span class="ac-legend-dot" style="background:var('+ATP_PROT_ROLE.caution+')"></span>'+(_atpCautNc()?(isEN?'Trace (borderline) — non-compliant, re-clean and retest':'Atenție — neconform, se recurăță și se retestează'):(isEN?'Trace (borderline) — compliant with a warning, re-clean and retest':'Atenție — conform cu avertisment, se recurăță și se retestează'))+'</span>'+
@@ -492,13 +497,14 @@ function editAtpSurfaces(){
   let rows=surfaces.map((s,i)=>
     '<tr data-sid="'+esc(s.id)+'"><td><input value="'+esc(s.name)+'" id="ats-n-'+i+'" class="atpd-w100p"></td>'+
     '<td><input type="number" value="'+s.threshold+'" id="ats-t-'+i+'" class="atpd-w80" min="0"></td>'+
-    '<td><button onclick="this.closest(\'tr\').remove()" title="'+T('btn_delete')+'" class="atpd-calarm-bgnone-bdnone-curpointer-fs1">'+ico('trash-2','solo')+'</button></td></tr>'
+    '<td><button onclick="this.closest(\'tr\').remove();markFormDirty()" title="'+T('btn_delete')+'" class="atpd-calarm-bgnone-bdnone-curpointer-fs1">'+ico('trash-2','solo')+'</button></td></tr>'
   ).join('');
   openM(isEN?'Configure ATP Surfaces':'Configurare Suprafete ATP',
     '<p class="atpd-fs12-ctxtL-mb10">'+(isEN?'Set RLU threshold per surface type. RLU ≤ threshold = Conform, RLU > threshold = Non-conform.':'Seteaza pragul RLU per tip suprafata. RLU \u2264 prag = Conform, RLU > prag = Neconform.')+'</p>'+
     '<table class="dt" id="ats-tbl"><thead><tr><th>'+(isEN?'Surface name':'Nume suprafata')+'</th><th>'+(isEN?'RLU Threshold (≤)':'Prag RLU (Conform \u2264)')+'</th><th></th></tr></thead><tbody>'+rows+'</tbody></table>'+
     '<button class="btn bo bsm atpd-mt8" onclick="addAtpSurfaceRow()">+ '+(isEN?'Add surface':'Adauga tip suprafata ATP')+'</button>',
-    '<button class="btn bo" onclick="closeM()">'+(isEN?'Cancel':'Anuleaza')+'</button><button class="btn bp" onclick="saveAtpSurfaces()">'+(isEN?'Save':'Salveaza')+'</button>');
+    '<button class="btn bo" onclick="safeCloseM()">'+(isEN?'Cancel':'Anuleaza')+'</button><button class="btn bp" onclick="saveAtpSurfaces()">'+(isEN?'Save':'Salveaza')+'</button>');
+  attachDirtyTracking();
 }
 function addAtpSurfaceRow(){
   const tbody=document.querySelector('#ats-tbl tbody');if(!tbody)return;
@@ -506,8 +512,8 @@ function addAtpSurfaceRow(){
   const tr=document.createElement('tr');
   tr.innerHTML='<td><input value="" id="ats-n-'+i+'" class="atpd-w100p"></td>'+
     '<td><input type="number" value="150" id="ats-t-'+i+'" class="atpd-w80" min="0"></td>'+
-    '<td><button onclick="this.closest(\'tr\').remove()" title="'+T('btn_delete')+'" class="atpd-calarm-bgnone-bdnone-curpointer-fs1">'+ico('trash-2','solo')+'</button></td>';
-  tbody.appendChild(tr);
+    '<td><button onclick="this.closest(\'tr\').remove();markFormDirty()" title="'+T('btn_delete')+'" class="atpd-calarm-bgnone-bdnone-curpointer-fs1">'+ico('trash-2','solo')+'</button></td>';
+  tbody.appendChild(tr);markFormDirty();
 }
 async function saveAtpSurfaces(){
   const tbody=document.querySelector('#ats-tbl tbody');if(!tbody)return;

@@ -54,7 +54,7 @@ const EN = /\b(the|and|or|for|with|this|that|from|are|is|to|of|in|on|by|not|no|a
   await p.evaluate(() => nav('config')); await p.waitForTimeout(700);
   const out = {};
   // J8a2 (Fable): si fila Tara (cardul profilului de tara), care lipsea din lista
-  for (const tab of ['spital', 'tara', 'dateintro', 'date', 'ai']) {
+  for (const tab of ['spital', 'tara', 'dateintro', 'date', 'ai', 'pref']) {
     await p.evaluate(t => { _cfgTab = t; render(); }, tab); await p.waitForTimeout(900);
     const cards = await p.evaluate(() => {
       document.querySelectorAll('.pn-collapsed').forEach(e => e.classList.remove('pn-collapsed'));

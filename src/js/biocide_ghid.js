@@ -68,7 +68,8 @@ function genGhidBiocideOpenWizard(){
     (isEN?'<button class="btn bp" onclick="genGhidBiocideRun(\'view\')" title="Open in a new window (printable / can be saved as PDF)">'+ico('file-text')+'View / Print</button>':'<button class="btn bp" onclick="genGhidBiocideRun(\'view\')" title="Deschide in fereastra noua (printabil / salvabil ca PDF)">'+ico('file-text')+'Vezi / Print</button>')+
     (isEN?'<button class="btn bp" onclick="genGhidBiocideRun(\'word\')" title="Download an editable Word file">'+ico('notebook-pen')+'Word</button>':'<button class="btn bp" onclick="genGhidBiocideRun(\'word\')" title="Descarca fisier Word editabil">'+ico('notebook-pen')+'Word</button>')+
     (isEN?'<button class="btn bo" onclick="genGhidBiocideRun(\'html\')" title="Download the HTML file">'+ico('download')+'HTML</button>':'<button class="btn bo" onclick="genGhidBiocideRun(\'html\')" title="Descarca fisierul HTML">'+ico('download')+'HTML</button>')+
-    (isEN?'<button class="btn bo" onclick="closeM()">Cancel</button>':'<button class="btn bo" onclick="closeM()">Anuleaza</button>'));
+    (isEN?'<button class="btn bo" onclick="safeCloseM()">Cancel</button>':'<button class="btn bo" onclick="safeCloseM()">Anuleaza</button>'));
+  attachDirtyTracking();
 }
 // Citeste optiunile din wizard si genereaza in formatul cerut.
 // v13.52 - mode: 'view' (fereastra noua, printabil), 'html' (descarca fisier), 'word' (docx editabil)

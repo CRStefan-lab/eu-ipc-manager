@@ -546,11 +546,17 @@ async function rAES(el){
   }
 
   if(constatari.length){
-    h+='<div class="pn aes-mb14"><div class="ph"><h3>'+(isEN?'What the numbers say — and where it gets fixed':'Ce spun cifrele — si unde se rezolva')+'</h3></div><div class="pb">';
+    // 1.2 (paginile incarcate) - observatiile stau pliate intr-un singur rand, cu numarul lor si cate cer atentie (galben); lista se
+    // deschide la click, iar alegerea se pastreaza pe calculator (explOpen). Inainte, 8 casete ocupau un ecran intre carduri si lista.
+    var _nr=constatari.filter(function(c){return c.grav==='r'}).length,_nc=constatari.length;
+    h+='<details class="pn expl aes-find aes-mb14" data-k="aes_findings"'+(explOpen('aes_findings',false)?' open':'')+' ontoggle="explToggle(this)">'+
+      '<summary class="ph"><h3>'+(isEN?'What the numbers say — and where it gets fixed':'Ce spun cifrele — si unde se rezolva')+'</h3>'+
+      '<span class="aes-find-n">'+(_nr?icoDot('warn'):'')+(isEN?_nc+' '+enPl(_nc,'finding','findings')+(_nr?', '+_nr+' '+enPl(_nr,'needs','need')+' attention':''):
+        roNum(_nc,'observatii','observatie')+(_nr?', '+_nr+' '+(_nr===1?'cere atentie':'cer atentie'):''))+ico('chevron-down')+'</span></summary><div class="pb">';
     constatari.forEach(function(c){
       h+='<div class="ib '+(c.grav==='r'?'wrn':'inf')+' aes-mb8"><span><strong>'+esc(c.t)+'</strong><br>'+esc(c.f)+'</span></div>';
     });
-    h+='</div></div>';
+    h+='</div></details>';
   }
 
   h+='<div class="ac-filters">'+
@@ -569,9 +575,11 @@ async function rAES(el){
       '<button class="btn bo bsm" onclick="aesEditFig2()">'+(isEN?'Annual table from occupational health':'Tabelul anual de la medicina muncii')+'</button>'+
       '<button class="btn bo bsm" onclick="aesEditFig3()">'+(isEN?'Staff vaccination sheet':'Fisa de vaccinare a personalului')+'</button>'+
     '<span class="act-sp"></span>'+
-      '<button class="btn bw bsm" onclick="genAESFig3Word()">'+(isEN?'Vaccination sheet (Word)':'Fisa vaccinare (Word)')+'</button>'+
-      '<button class="btn bw bsm" onclick="genAESUnitSheetWord()">'+(isEN?'Annual analysis (Word)':'Analiza anuala (Word)')+'</button>'+
-      '<button class="btn bw bsm" onclick="genAESLunarWord()">'+(isEN?'Monthly list for the authority':(_aesEu()?'Lista lunara pentru autoritate':'Lista lunara pentru DSP'))+'</button>'+
+      // 1.2 - cele trei documente Word intr-un singur meniu „Documente (Word)”; handlerele raman aceleasi
+      menuDD(isEN?'Documents (Word)':'Documente (Word)',[
+        {onclick:'genAESFig3Word()',label:(isEN?'Vaccination sheet (Word)':'Fisa vaccinare (Word)')},
+        {onclick:'genAESUnitSheetWord()',label:(isEN?'Annual analysis (Word)':'Analiza anuala (Word)')},
+        {onclick:'genAESLunarWord()',label:(isEN?'Monthly list for the authority':(_aesEu()?'Lista lunara pentru autoritate':'Lista lunara pentru DSP'))}],{ico:'file-text'})+
     '<button class="btn bp" onclick="editAES()">+ '+(isEN?'New exposure':'Expunere noua')+'</button></div>';
 
   h+='<div class="aes-oxauto" id="aes-tbl">'+_aesTableHTML(all)+'</div>';   // v0.11 - pe telefon tabelul iesea din pagina
@@ -724,9 +732,10 @@ async function editAES(id){
            :'Serologia persoanei expuse si a pacientului sursa, profilaxia post-expunere, calendarul de monitorizare si inchiderea cazului se inregistreaza la medicina muncii, in registrul lor propriu. Lipsesc de aici in mod deliberat.')+
       '</span></div>',
 
-    '<button class="btn bo" onclick="closeM()">'+T('btn_cancel')+'</button>'+
+    '<button class="btn bo" onclick="safeCloseM()">'+T('btn_cancel')+'</button>'+
     '<button class="btn bp" onclick="saveAES('+(id?_jsArg(id):'')+')">'+T('btn_save')+'</button>'
   );
+  attachDirtyTracking();
 }
 
 async function saveAES(id){
@@ -813,8 +822,9 @@ async function aesEditFig2(){
   });
   h+='</tbody></table></div>';
   openM((isEN?'Annual table from occupational health — ':'Tabelul anual de la medicina muncii — ')+y,h,
-    '<button class="btn bo" onclick="closeM()">'+T('btn_cancel')+'</button>'+
+    '<button class="btn bo" onclick="safeCloseM()">'+T('btn_cancel')+'</button>'+
     '<button class="btn bp" onclick="saveAESFig2()">'+T('btn_save')+'</button>');
+  attachDirtyTracking();
 }
 async function saveAESFig2(){
   var y=A.year;var d={};
@@ -1019,8 +1029,9 @@ async function aesEditFig3(){
     (isEN?'The total row is computed from the categories when the sheet is generated.'
          :'Randul „total" se calculeaza din categorii la generarea fisei.')+'</span></div>';
   openM((isEN?'Unit sheet — anti-HBV vaccination of staff — ':'Fisa unitatii — vaccinarea anti-HVB a personalului — ')+y,h,
-    '<button class="btn bo" onclick="closeM()">'+T('btn_cancel')+'</button>'+
+    '<button class="btn bo" onclick="safeCloseM()">'+T('btn_cancel')+'</button>'+
     '<button class="btn bp" onclick="saveAESFig3()">'+T('btn_save')+'</button>');
+  attachDirtyTracking();
 }
 async function saveAESFig3(){
   var y=A.year;var d={};

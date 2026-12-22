@@ -159,8 +159,9 @@ async function labAliasDialog(){
     h+='</tbody></table></div></div>';
   }
   openM(isEN?'Unrecognised names':'Denumiri nerecunoscute',h,
-    '<button class="btn bo" onclick="closeM()">'+T('btn_cancel')+'</button>'+
+    '<button class="btn bo" onclick="safeCloseM()">'+T('btn_cancel')+'</button>'+
     ((chAtb.length||chGerm.length)?'<button class="btn bp" onclick="labAliasSave()">'+T('btn_save')+'</button>':''));
+  attachDirtyTracking();
 }
 
 async function labAliasSave(){

@@ -151,12 +151,22 @@ async function rFocare(el){
     var ds=active.map(function(f){var s=focIncubationState(f,caseById);return s?s.days:null}).filter(function(x){return x!==null});
     return ds.length?Math.min.apply(null,ds):null;
   })();
+  // 1.2 (comparatia cu CPIAAM 14.27, grupul 4) - sub cifra, dintr-o privire, daca s-au atins doua perioade maxime de incubatie fara caz nou (regula
+  // de inchidere, pe agentul fiecarui focar activ); fara perioada completata ramane indemnul de pana acum. Cardul ramane neutru.
+  const incNote=(function(){
+    var st=active.map(function(f){return focIncubationState(f,caseById)}).filter(function(x){return x&&x.reached!==null});
+    if(!st.length)return null;
+    var r=st.filter(function(x){return x.reached}).length,nInc=active.length-st.length;
+    if(active.length===1)return isEN?'two incubation periods ('+st[0].threshold+' days): '+(r?'reached':'not reached'):'doua perioade de incubatie ('+roNum(st[0].threshold,'zile','zi')+'): '+(r?'atins':'neatins');
+    return (isEN?'two incubation periods reached in '+r+' of '+active.length+' outbreaks':'doua perioade de incubatie atinse la '+r+' din '+roNum(active.length,'focare','focar'))+
+      (nInc?(isEN?' ('+nInc+' without a period)':' ('+nInc+' fara perioada)'):'');
+  })();
 
   let h='<div class="kg">'+
     '<div class="kc'+kcState('n')+'">'+kcIco('hash')+'<div class="kl">'+(isEN?'Total outbreaks':'Total focare')+'</div><div class="kv">'+all.length+'</div><div class="ks">'+A.year+'</div></div>'+
     '<div class="kc'+kcState('al',active.length)+'">'+kcIco('bell')+'<div class="kl">'+(isEN?'Active':'Active')+'</div><div class="kv">'+active.length+'</div><div class="ks">'+(isEN?(active.length?'requires monitoring':'no active outbreak'):(active.length?'necesita monitorizare':'niciun focar activ'))+'</div></div>'+
     '<div class="kc'+kcState('n')+'">'+kcIco('hash')+'<div class="kl">'+(isEN?'Cases involved':'Cazuri implicate')+'</div><div class="kv">'+casesInvolved+(isEN?'</div><div class="ks">of ':'</div><div class="ks">din ')+share.of+(isEN?' HAI cases</div></div>':' cazuri IAAM</div></div>')+
-    '<div class="kc'+kcState('n')+'">'+kcIco('clock')+'<div class="kl">'+(isEN?'Days since last case':'Zile de la ultimul caz')+'</div><div class="kv">'+(lastCaseDays===null?'—':lastCaseDays)+'</div><div class="ks">'+(isEN?(!active.length?'no active outbreak':(lastCaseDays===null?'no linked cases':'open the outbreak for the incubation period')):(!active.length?'niciun focar activ':(lastCaseDays===null?'fara cazuri legate':'deschide focarul pentru perioada de incubatie')))+'</div></div>'+
+    '<div class="kc'+kcState('n')+'">'+kcIco('clock')+'<div class="kl">'+(isEN?'Days since last case':'Zile de la ultimul caz')+'</div><div class="kv">'+(lastCaseDays===null?'—':lastCaseDays)+'</div><div class="ks">'+(incNote||(isEN?(!active.length?'no active outbreak':(lastCaseDays===null?'no linked cases':'open the outbreak for the incubation period')):(!active.length?'niciun focar activ':(lastCaseDays===null?'fara cazuri legate':'deschide focarul pentru perioada de incubatie'))))+'</div></div>'+
   '</div>';
 
   // ── Alerta clustere nedeclarate ──

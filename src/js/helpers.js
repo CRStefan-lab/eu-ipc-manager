@@ -359,6 +359,28 @@ function _esTail(act,man){
   return (act?'<button class="btn bp" onclick="'+act.onclick+'">'+(act.ico?ico(act.ico):'')+act.label+'</button>':'')+
     (man?'<div class="es-man"><a href="#" onclick="_goManual('+_jsArg(man)+');return false">'+ico('book-open')+'Manual: '+_manTitle(man)+'</a></div>':'');
 }
+// 1.2 (paginile incarcate) - meniul derulant pentru actiunile rare (documentele Word ale unei pagini, actiunile rare ale unui
+// rand): un buton conturat care deschide o lista. items = [{label, onclick, ico}] (label = HTML gata tradus, onclick = codul
+// handlerului de azi, neschimbat); o = {v: varianta butonului ('bw' implicit), ico, title, solo: doar iconita}. Lista se inchide la
+// alegere (_mddClose), la click in afara si la Escape (ui.js). Elementele listei nu sunt .btn: sunt randuri de meniu.
+function menuDD(label,items,o){o=o||{};
+  return '<details class="mdd" ontoggle="_mddPlace(this)"><summary class="btn '+(o.v||'bw')+' bsm" aria-haspopup="menu"'+(o.title?' title="'+esc(o.title)+'" aria-label="'+esc(o.title)+'"':'')+'>'+
+    (o.ico?ico(o.ico):'')+(o.solo?'':label+ico('chevron-down'))+'</summary><div class="mdd-list" role="menu">'+
+    items.map(function(it){return '<button type="button" class="mdd-it" role="menuitem"'+(it.title?' title="'+esc(it.title)+'"':'')+' onclick="_mddClose(this);'+it.onclick+'">'+(it.ico?ico(it.ico):'')+it.label+'</button>'}).join('')+
+    '</div></details>';
+}
+// Lista se aseaza fata de fereastra (position:fixed), ca sa nu fie taiata de un tabel cu derulare laterala sau de un panou
+// (.pn{overflow:hidden}); sub buton, aliniata la dreapta, sau deasupra lui cand nu incape jos. O derulare o inchide (ui.js).
+function _mddPlace(d){
+  var l=d.querySelector('.mdd-list'),s=d.querySelector('summary');if(!l||!s)return;
+  if(!d.open){l.style.position=l.style.top=l.style.left=l.style.right='';return}
+  _mddCloseAll(d);
+  var r=s.getBoundingClientRect(),w=l.offsetWidth,hgt=l.offsetHeight,top=r.bottom+4;
+  if(top+hgt>window.innerHeight-8&&r.top-hgt-4>8)top=r.top-hgt-4;
+  l.style.position='fixed';l.style.right='auto';l.style.top=Math.round(top)+'px';l.style.left=Math.round(Math.max(8,Math.min(r.right-w,window.innerWidth-w-8)))+'px';
+}
+function _mddClose(el){var d=el&&el.closest?el.closest('details.mdd'):null;if(d)d.open=false}
+function _mddCloseAll(keep){document.querySelectorAll('details.mdd[open]').forEach(function(d){if(d!==keep)d.open=false})}
 // 0.34 (56) - fara canvas gol: un grafic se deseneaza doar daca seria are cel putin o valoare nenula; altfel canvas-ul se
 // ascunde si in locul lui sta o caseta goala mica, fara buton. Intoarce canvas-ul (de desenat) sau null. Reversibil: la o
 // redesenare cu date (filtrul de la Consum) caseta dispare si canvas-ul revine; cine redeseneaza distruge intai graficul vechi.
@@ -474,6 +496,64 @@ function kcState(stare,valoare,numitor){
   if((stare==='av'||stare==='al')&&!(+valoare>0))return '';
   return ' k-'+stare;
 }
+// 1.2 (povestea pe pagini; userul, 19.12.2026: „Toate sase”) - caseta „povestea” a Autocontrolului (_acStoryHTML) pe paginile IAAM, Consum
+// antibiotice, Audituri, Instruire, Obiective si Deseuri, in locul randului de carduri: titlul cu constatarea, cel mult cinci propozitii in
+// ordine fixa (o propozitie fara continut nu se scrie), liste cu cel mult doua nume si „si inca N”, si patru cifre mari. Aceleasi clase (.ac-st,
+// styles.css). Culorile: verde = in regula, chihlimbar = de urmarit, rosu = neconform / rezistenta, albastru = legaturile; o schimbare fata de
+// anul trecut se coloreaza doar cand conteaza (stTrend), iar un zero nu e niciodata rosu. Cifrele sunt ale paginii (aceleasi functii).
+// stW: un cuvant colorat ('ok' / 'wn' / 'al' / 'b' ingrosat / 'm' estompat); clasele scrise intregi (dlg_static le cauta in cod)
+function stW(cls,txt){var C={ok:'ac-st-ok',wn:'ac-st-wn',al:'ac-st-al',b:'ac-st-b',m:'ac-st-m'};return '<span class="'+(C[cls]||C.b)+'">'+txt+'</span>'}
+// stA: o legatura care face o actiune a paginii (js = cod gata escapat pentru atribut: argumentele prin _jsArg)
+function stA(js,txt){return '<a href="#" class="ac-st-a" onclick="event.preventDefault();'+js+'">'+txt+'</a>'}
+// stTop: numaratoarea pe o cheie, cele mai multe primele: [[cheie, n], ...]
+function stTop(recs,keyFn){
+  var m={};(recs||[]).forEach(function(r){var k=keyFn(r);if(k==null||k==='')return;m[k]=(m[k]||0)+1});
+  return Object.keys(m).map(function(k){return [k,m[k]]}).sort(function(a,b){return b[1]-a[1]||String(a[0]).localeCompare(String(b[0]))});
+}
+// stList: cel mult doua nume, restul „si inca N”. arr = [[nume (text), adaos, onclick?]]; cu onclick numele e legatura, altfel cuvantul cls;
+// w = [plural, singular] in limba interfetei; more = onclick-ul lui „si inca N” (fara: text simplu)
+function stList(arr,cls,isEN,w,more){
+  var t=arr.slice(0,2).map(function(x){return (x[2]?stA(x[2],esc(x[0])):stW(cls,esc(x[0])))+(x[1]!=null&&x[1]!==''?' ('+x[1]+')':'')}),r=arr.length-2;
+  if(r>0){var mt=isEN?r+' more '+(r===1?w[1]:w[0]):'inca '+roNum(r,w[0],w[1]);return t.join(', ')+(isEN?' and ':' si ')+(more?stA(more,mt):mt)}
+  return t.join(isEN?' and ':' si ');
+}
+// stTrend: schimbarea fata de anul trecut, {cls, word}; null fara una din valori. mode 'rel' (rate si cantitati: culoare de la 10 %) sau
+// 'pp' (procente: de la 2 puncte); good = 'down' (mai putin e mai bine) sau 'up'; dec = zecimalele afisate („la fel” = aceeasi cifra pe ecran)
+function stTrend(c,p,mode,good,isEN,dec){
+  if(c==null||p==null||!isFinite(c)||!isFinite(p))return null;
+  if(fnd(c,dec)===fnd(p,dec))return {cls:'b',word:isEN?'the same as last year':'la fel ca anul trecut',d:0};
+  var d=c-p,big=mode==='pp'?Math.abs(d)>=2:(p>0?Math.abs(d)/p>=0.1:true);
+  return {cls:big?((d<0)===(good==='down')?'ok':'wn'):'b',word:d>0?(isEN?'up on last year':'in crestere fata de anul trecut'):(isEN?'down on last year':'in scadere fata de anul trecut'),d:d};
+}
+// 1.2 (verificarea de ansamblu) - comparatia cu anul trecut cand anul trecut are ambele cifre doar pe O PARTE din lunile perioadei: titlul nu spune o
+// crestere sau o scadere (ar compara perioade diferite), iar cifrele pe lunile comune se scriu in fraza asta. ms = lunile comune; cur, prev = text
+// formatat; '' fara luni comune. Text simplu, pentru povesti si pentru Word.
+function yoyPartNote(ms,y,cur,prev,isEN){
+  if(!ms||!ms.length||cur==null||prev==null)return '';
+  return isEN?'Over the months with data in both years ('+haMonthsLabel(ms)+'): '+cur+' in '+y+', '+prev+' in '+(y-1)+'.'
+    :'Pe lunile cu date in ambii ani ('+haMonthsLabel(ms)+'): '+cur+' in '+y+', '+prev+' in '+(y-1)+'.';
+}
+// lunile unui an cu date: ultima luna (cel mult luna de azi) in care o inregistrare trece de has; 0 = niciuna. Un an fara date dupa septembrie se
+// compara cu ianuarie–septembrie din anul trecut, nu cu anul trecut intreg (yearLastMonth e 12 in decembrie si intr-un an incheiat).
+function dataLastMonth(recs,y,has){
+  var lm=yearLastMonth(y),mx=0;
+  (recs||[]).forEach(function(r){if(+r.year!==y||(has&&!has(r)))return;var m=+r.month||(+r.quarter?+r.quarter*3:0);if(m>lm)m=+r.month?0:lm;if(m>mx)mx=m});
+  return mx;
+}
+// stBox: caseta intreaga. o = {title (HTML), paras: [HTML, ...] (cele goale nu se scriu, cel mult cinci), figs: [{v, l, sub, st ('ok' / 'wn' /
+// 'al' / ''), on (onclick; fara = cifra simpla)}], id (optional, pentru o actualizare pe loc)}
+function stBox(o){
+  var CF={ok:' ac-st-f-ok',wn:' ac-st-f-wn',al:' ac-st-f-al'};
+  var h='<div class="ac-st"'+(o.id?' id="'+o.id+'"':'')+'><div class="ac-st-txt"><h3>'+o.title+'</h3>'+
+    (o.paras||[]).filter(Boolean).slice(0,5).map(function(p){return '<p>'+p+'</p>'}).join('')+'</div><div class="ac-st-big">';
+  (o.figs||[]).forEach(function(f){
+    var c='ac-st-f'+(CF[f.st]||''),in_='<b>'+f.v+'</b><span>'+f.l+'</span>'+(f.sub?'<i>'+f.sub+'</i>':'');
+    h+=f.on?'<button type="button" class="'+c+'" onclick="'+f.on+'">'+in_+'</button>':'<div class="'+c+'">'+in_+'</div>';
+  });
+  return h+'</div></div>';
+}
+// stPct: procentul afisat, intreg fara zecimale, altfel o zecimala (ca _acStPct), cu „%”; „—” fara numitor
+function stPct(n,d){if(!(d>0))return nd();var x=n/d*100;return fnd(x,Math.round(x*10)%10?1:0)+'%'}
 // 0.33 (auditul vizual 2, punctul 60) - o singura bara de taburi in locul celor patru stiluri (.ac-ttab, .ac-mtab, .cal-view-btns,
 // .dash-period-tab, plus butoanele cu stil inline). kind: 'main' = subliniat (nivelul principal al paginii), 'pill' = pastile mici
 // (al doilea nivel, filtrele). list: [{id, label (HTML: iconita + text), onclick, n (numar, optional), title}]. FIECARE TAB ISI

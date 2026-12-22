@@ -14,14 +14,17 @@
 const fs = require('fs'), path = require('path');
 const boot = require('./sync2/boot.js');
 const ROOT = path.join(__dirname, '..', '..');
-const [dist, out, port = 3497, demo = path.join(ROOT, 'dev-tools', 'demo_data_en.json')] = process.argv.slice(2);
-if (!dist || !out) { console.error('usage: contrast.js <dist> <out.json> [port] [demo.json]'); process.exit(2); }
+// 1.2 (PLAN_TEME): --theme=<id> si --menu=<alb|nuantat|colorat> aleg tema de culori si meniul (setTheme / setMenuStyle, ca din cardul „Aspect”)
+const FLAGS = Object.fromEntries(process.argv.slice(2).filter(a => /^--\w+=/.test(a)).map(a => a.slice(2).split('=')));
+const [dist, out, port = 3497, demo = path.join(ROOT, 'dev-tools', 'demo_data_en.json')] = process.argv.slice(2).filter(a => !/^--\w+=/.test(a));
+if (!dist || !out) { console.error('usage: contrast.js <dist> <out.json> [port] [demo.json] [--theme=<id>] [--menu=<alb|nuantat|colorat>]'); process.exit(2); }
 
 (async () => {
   const A = await boot(dist, +port, demo); const p = A.p; const res = {};
   try {
     await p.setViewportSize({ width: 1366, height: 768 });
     await p.evaluate(() => { try { Chart.defaults.animation = false } catch (e) {} });
+    if (FLAGS.theme || FLAGS.menu) await p.evaluate(([t, m]) => { if (t) setTheme(t); if (m) setMenuStyle(m); }, [FLAGS.theme, FLAGS.menu]);
     await p.addStyleTag({ content: '*,*::before,*::after{transition:none!important;animation:none!important}' });
     const pages = await p.evaluate(() => [...document.querySelectorAll('[data-p]')].map(e => e.getAttribute('data-p')));
     // 1.0+ J3 (cererea lui Fable): masurarea e o functie, chemata pe fila implicita si pe fiecare fila secundara a paginii

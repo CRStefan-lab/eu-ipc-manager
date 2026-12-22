@@ -57,18 +57,19 @@ function analyzeIAAM(ia,prevIa,deseuri,omZile,outbreaks,per,P,hd){
     const _hMiss=!!(hd&&hd.haP&&hd.haP.missing&&hd.haP.missing.length);
     const _y=A.year,_lead=_hMiss?(isEN?'Compared with '+pl+' (the months of '+_y+' with patient-days; '+_cas(prevN,true)+')':'Fata de '+pl+' (lunile din '+_y+' cu zile-pacient; '+_cas(prevN,false)+')')
       :(isEN?'Compared with the same period of the previous year ('+pl+': '+_cas(prevN,true)+')':'Fata de aceeasi perioada a anului anterior ('+pl+': '+_cas(prevN,false)+')');
+    const _open=yearLastMonth(_y)<12||_y===new Date().getFullYear();   // 1.2: raportul unui an incheiat (facut in ianuarie) nu mai spune ca anul nu e incheiat
     if(ch>0){R.narrative.push(isEN?_lead+', there is an increase of '+_cas(ch,true)+' (+'+pc+'%).':_lead+', se constata o crestere cu '+_cas(ch,false)+' (+'+pc+'%).');R.alerts.push({level:'amber',text:isEN?'HAI increase vs '+pl+': from '+prevN+' to '+_cas(hR,true)+' (+'+pc+'%).':'Crestere IAAM fata de '+pl+': de la '+prevN+' la '+_cas(hR,false)+' (+'+pc+'%).'});}
     else if(ch<0&&P){R.narrative.push(isEN?_lead+', there is a decrease of '+_cas(Math.abs(ch),true)+' ('+pc+'%).':_lead+', se constata o scadere cu '+_cas(Math.abs(ch),false)+' ('+pc+'%).');}
-    else if(ch<0){R.narrative.push(isEN?_lead+', there is a decrease of '+_cas(Math.abs(ch),true)+' ('+pc+'%); the year is not over.':_lead+', se constata o scadere cu '+_cas(Math.abs(ch),false)+' ('+pc+'%); anul nu este incheiat.');}   // 0.40 M7a (N5, din CPIAAM 14.4)
+    else if(ch<0){R.narrative.push(isEN?_lead+', there is a decrease of '+_cas(Math.abs(ch),true)+' ('+pc+'%)'+(_open?'; the year is not over':'')+'.':_lead+', se constata o scadere cu '+_cas(Math.abs(ch),false)+' ('+pc+'%)'+(_open?'; anul nu este incheiat':'')+'.');}   // 0.40 M7a (N5, din CPIAAM 14.4)
     else{R.narrative.push(_hMiss?(isEN?'The number of cases is the same as in '+pl+' (the months of '+_y+' with patient-days).':'Numarul de cazuri este identic cu '+pl+' (lunile din '+_y+' cu zile-pacient).')
       :(isEN?'The number of cases is the same as in the same period of the previous year ('+pl+').':'Numarul de cazuri este identic cu aceeasi perioada a anului anterior ('+pl+').'));}}
   else if(prevN!==null&&prevN>0){const ch=hR-prevN;const pc=((ch/prevN)*100).toFixed(0);
     if(ch>0){R.narrative.push(isEN?'Compared with the previous year ('+_cas(prevN,true)+'), there is an increase of '+_cas(ch,true)+' (+'+pc+'%).':'Fata de anul anterior ('+_cas(prevN,false)+'), se constata o crestere cu '+_cas(ch,false)+' (+'+pc+'%).');R.alerts.push({level:'amber',text:isEN?'HAI increase: from '+prevN+' to '+_cas(hR,true)+' (+'+pc+'%).':'Crestere IAAM: de la '+prevN+' la '+_cas(hR,false)+' (+'+pc+'%).'});}
     else if(ch<0){R.narrative.push(isEN?'Compared with the previous year ('+_cas(prevN,true)+'), there is a decrease of '+_cas(Math.abs(ch),true)+' ('+pc+'%), reflecting the effectiveness of the measures.':'Fata de anul anterior ('+_cas(prevN,false)+'), se constata o scadere cu '+_cas(Math.abs(ch),false)+' ('+pc+'%), reflectand eficienta masurilor.');}
     else{R.narrative.push(isEN?'The number of cases is the same as in the previous year.':'Numarul de cazuri este identic cu anul anterior.');}}
-  if(n>0){const mdrPct=pct(mdr,n);
-    if(mdr>0){R.narrative.push(isEN?'Of all cases, '+mdr+' ('+mdrPct.toFixed(1)+'%) involve multidrug-resistant organisms (MDR).':'Din totalul cazurilor, '+mdr+' ('+mdrPct.toFixed(1).replace('.',',')+' %) implica germeni multirezistenti (MDR).');
-      if(mdrPct>50)R.alerts.push({level:'red',text:mdrPct.toFixed(0)+(isEN?'% of HAI involve MDR organisms.':'% din IAAM implica germeni MDR.')});}
+  if(n>0){const _ms=iaamMdrStats(ia),mdrPct=_ms.pct||0;   // 1.2: din cazurile cu germeni care pot fi MDR
+    if(mdr>0){R.narrative.push(isEN?'Multidrug-resistant organisms (MDR): '+_cas(mdr,true)+', '+mdrPct.toFixed(1)+'% of the '+_ms.elig+' with organisms that can be MDR.':'Germeni multirezistenti (MDR): '+_cas(mdr,false)+', '+mdrPct.toFixed(1).replace('.',',')+' % din cele '+_ms.elig+' cu germeni care pot fi MDR.');
+      if(mdrPct>50)R.alerts.push({level:'red',text:mdrPct.toFixed(0)+(isEN?'% of the HAI with organisms that can be MDR are MDR.':'% din IAAM cu germeni care pot fi MDR sunt MDR.')});}
     const sc={};ia.forEach(r=>{const sn=rSec(r.section);sc[sn]=(sc[sn]||0)+1});
     const sorted=Object.entries(sc).sort((a,b)=>b[1]-a[1]);const topSec=sorted[0];
     if(topSec&&topSec[1]>1){const tp=pct(topSec[1],n);R.narrative.push(isEN?'Ward with the highest number of cases: '+topSec[0]+' ('+topSec[1]+' cases, '+tp.toFixed(1)+'% of total).':'Sectia cu cel mai mare numar de cazuri: '+topSec[0]+' ('+roNum(topSec[1],'cazuri','caz')+', '+tp.toFixed(1).replace('.',',')+' % din total).');}
@@ -114,16 +115,16 @@ function analyzeAutocontrol(au,prevAu,P){
   return R;
 }
 
-function analyzeDeseuri(de,prevDe,omZile,P){
+function analyzeDeseuri(de,prevDe,omZile,P,wR){
   var isEN=CFG.lang==='en';
   const R={narrative:[],alerts:[],recommendations:[],insights:[]};
   const totD=de.reduce((s,r)=>s+CFG.waste_codes.reduce((a,w)=>a+(+r[w.id]||0),0),0);
-  const omZ=_zilePacient(omZile,de);const indicator=omZ>0?(totD/omZ):null;
+  const omZ=_zilePacient(omZile,de);const indicator=(wR&&omZile>0)?wR.perDay:(omZ>0?(totD/omZ):null);   // 1.2: wR (collectAllData.wasteR)
   // 1.0 G0-c (N9): indicatorul se scrie in aceeasi unitate ca Statistici, Deseuri, dashboard-ul, PV-ul si Raportul Anual, kg / 1000 zile-pacient
   // (pana la 1.0 aici era kg / zi-pacient: „1.36” langa „1,355.97” in alte documente). Pragul alertei (1,5 kg / zi-pacient, fara sursa) a iesit la 1.0 G5-f.
   var ind1000=indicator!==null?indicator*1000:null;
-  if(P)R.narrative.push(isEN?'Total medical waste, '+P.en+': '+fnd(totD,1)+' kg.'+(ind1000!==null?' Indicator: '+fnd(ind1000,2)+' kg waste/1000 patient-days.':''):'Total deseuri medicale, '+P.ro+': '+fnd(totD,1)+' kg.'+(ind1000!==null?' Indicator: '+fnd(ind1000,2)+' kg deseuri/1000 zile-pat.':''));
-  else R.narrative.push(isEN?'Total medical waste '+A.year+': '+fnr(totD,2)+' kg.'+(ind1000!==null?' Indicator: '+fnd(ind1000,2)+' kg waste/1000 patient-days.':''):'Total deseuri medicale '+A.year+': '+fnr(totD,2)+' kg.'+(ind1000!==null?' Indicator: '+fnd(ind1000,2)+' kg deseuri/1000 zile-pat.':''));
+  if(P)R.narrative.push(isEN?'Total medical waste, '+P.en+': '+fnd(totD,1)+' kg.'+(ind1000!==null?' Indicator: '+fnd(ind1000,2)+' kg waste/1000 patient-days'+((wR&&wR.part)||'')+'.':''):'Total deseuri medicale, '+P.ro+': '+fnd(totD,1)+' kg.'+(ind1000!==null?' Indicator: '+fnd(ind1000,2)+' kg deseuri/1000 zile-pat'+((wR&&wR.part)||'')+'.':''));
+  else R.narrative.push(isEN?'Total medical waste '+A.year+': '+fnr(totD,2)+' kg.'+(ind1000!==null?' Indicator: '+fnd(ind1000,2)+' kg waste/1000 patient-days'+((wR&&wR.part)||'')+'.':''):'Total deseuri medicale '+A.year+': '+fnr(totD,2)+' kg.'+(ind1000!==null?' Indicator: '+fnd(ind1000,2)+' kg deseuri/1000 zile-pat'+((wR&&wR.part)||'')+'.':''));
   // 1.0 G5-f: alerta „Indicator deseuri … depaseste 1.500” (1,5 kg / zi-pacient, fara sursa) a iesit — decizia userului (o tinta fara sursa iese, ca S2 / S4)
   // v0.4 - codurile standard au category:'periculos', nu dangerous:true (acelasi test ca pagina Deseuri),
   // deci procentul iesea mereu 0,0 %.
@@ -206,6 +207,17 @@ async function collectAllData(year,opts){
   // v0.7 - anul in curs e incomplet: comparatiile cu anul anterior se fac pe ACEEASI perioada (pIaP/pAuP/pDeP);
   // pIa/pAu/pDe raman anul intreg, pentru linia de referinta din graficele lunare.
   const lm=yearLastMonth(year);
+  // 1.2 (verificarea de ansamblu): autocontrolul si deseurile se compara cu aceleasi luni din anul trecut pana la ultima luna CU DATE a anului (nu pana
+  // la luna de azi, 12 in decembrie si intr-un an incheiat): ian–sep fata de un an intreg arata o scadere care nu exista. dddR = perioada ratei
+  // DDD / 100 (dddPeriod: luni cu consum si zile-pacient) si rata ei; o singura sursa pentru analize, rapoarte si comparatii.
+  const _wasteQ=r=>(CFG.waste_codes||[]).some(w=>+r[w.id]>0);
+  const _ddd=async segs=>{const D={pd:null,months:[],out:[],rate:null};if(typeof dddPeriod!=='function')return D;let t=0;
+    for(const s of segs){const p=await dddPeriod(all.atb_consum,s.year,'',_cadRange(s.m1,s.m2)),q=dddRateOn(all.atb_consum.filter(r=>r.year===s.year),p);
+      if(p.pd){D.pd=(D.pd||0)+p.pd;t+=q*p.pd/100}D.months=D.months.concat(p.months);D.out=D.out.concat(p.out)}
+    D.rate=D.pd>0?t/D.pd*100:null;return D};
+  const _was=async(a,b)=>typeof wasteRates==='function'?wasteRates(all.deseuri,await getHospitalActivity(year),year,_cadRange(a,b)):null;   // 1.2: lunile cu cantitati si zile-pacient
+  // eticheta perioadei unei rate cand nu acopera toate lunile cu zile-pacient ale perioadei: ' (ian–sep)', altfel ''
+  const _part=(R,h)=>{if(R)R.part=(h&&!h.none&&R.months.length&&R.months.length<h.months.length)?' ('+haMonthsLabel(R.months)+')':'';return R};
   const _omz=async(y,a,b)=>{try{if(typeof getOmZileForPeriod==='function')return await getOmZileForPeriod(y,a,b)||0}catch(e){}return 0};
   if(P){
     // aceeasi perioada din anul trecut, pana la luna curenta in anul in curs (o perioada care n-a inceput inca: intreaga)
@@ -213,7 +225,8 @@ async function collectAllData(year,opts){
     const period=periodLabel(P.m1,me),prevLabel=period+' '+(year-1);
     // 1.0 G3 (N2 ii): IAAM pe lunile cu zile-pacient ale perioadei, in ambii ani (haPeriod); celelalte module pe perioada, ca pana acum
     const haP=(typeof haPeriod==='function')?await haPeriod(year,P.m1,P.m2):null;
-    const pIaP=_cadPick(all.iaam,'iaam',year-1,haP&&!haP.none?haP.months:same),pAuP=_cadPick(all.autocontrol,'autocontrol',year-1,same),pDeP=_cadPick(all.deseuri,'deseuri',year-1,same);
+    const pIaP=_cadPick(all.iaam,'iaam',year-1,haP&&!haP.none?haP.months:same),_upTo=(L,h)=>{const e=dataLastMonth(L,year,h);return e?_cadRange(P.m1,Math.min(me,e)):same},_ma=_upTo(au),_md=_upTo(de,_wasteQ),
+      pAuP=_cadPick(all.autocontrol,'autocontrol',year-1,_ma),pDeP=_cadPick(all.deseuri,'deseuri',year-1,_md);
     // perioada anterioara de aceeasi lungime: lunile de dinainte de m1, cu trecere in anul anterior
     const L=P.m2-P.m1+1,segs=[];
     for(let k=L;k>=1;k--){let m=P.m1-k,y=year;if(m<1){m+=12;y=year-1}
@@ -225,17 +238,19 @@ async function collectAllData(year,opts){
       Object.keys(PK).forEach(k=>{pPrev[k]=pPrev[k].concat(_cadPick(all[PK[k]],PK[k],s.year,_cadRange(s.m1,s.m2)))});
       pPrev.omZile+=await _omz(s.year,s.m1,s.m2);
     }
+    pPrev.dddR=await _ddd(segs);
     const omZile=await _omz(year,P.m1,P.m2);
-    return Object.assign({ia,au,de,bi,pps,audits,trainings,atb,objectives,outbreaks,pIa,pAu,pDe,omZile,lm,period,prevLabel,pIaP,pAuP,pDeP,m1:P.m1,m2:P.m2,pPrev,year},_haKeys(haP,ia,year));
+    return Object.assign({ia,au,de,bi,pps,audits,trainings,atb,objectives,outbreaks,pIa,pAu,pDe,omZile,lm,period,prevLabel,pIaP,pAuP,pDeP,pAuLabel:haMonthsLabel(_ma)+' '+(year-1),dddR:_part(await _ddd([{year,m1:P.m1,m2:P.m2}]),haP),wasteR:_part(await _was(P.m1,P.m2),haP),m1:P.m1,m2:P.m2,pPrev,year},_haKeys(haP,ia,year));
   }
   const _inP=r=>!(r.month>lm),period=lm<12?periodLabel(1,Math.max(lm,1)):'';
   // 1.0 G3 (N2 ii): comparatia IAAM pe lunile M(y) cu zile-pacient, in ambii ani (haPeriod); autocontrolul si deseurile ca pana acum
   const haP=(typeof haPeriod==='function')?await haPeriod(year,1,12):null;
-  const pIaP=(haP&&!haP.none)?haInMonths(pIa,haP.months).filter(_inP):(lm<12?pIa.filter(_inP):pIa),pAuP=lm<12?pAu.filter(_inP):pAu,pDeP=lm<12?pDe.filter(_inP):pDe;
+  const pIaP=(haP&&!haP.none)?haInMonths(pIa,haP.months).filter(_inP):(lm<12?pIa.filter(_inP):pIa),_eA=dataLastMonth(au,year)||lm,_eD=dataLastMonth(de,year,_wasteQ)||lm,
+    _to=(store,L,e)=>e<12?_cadPick(L,store,year-1,_cadRange(1,Math.max(e,1))):L,pAuP=_to('autocontrol',pAu,_eA),pDeP=_to('deseuri',pDe,_eD),_lab=e=>e<12?periodLabel(1,Math.max(e,1))+' '+(year-1):'';
   const prevLabel=period?period+' '+(year-1):'';
   // Numitorul comun al tuturor ratelor, din sursa unica (Statistici Spital).
   const omZile=await _omz(year,1,12);
-  return Object.assign({ia,au,de,bi,pps,audits,trainings,atb,objectives,outbreaks,pIa,pAu,pDe,omZile,lm,period,prevLabel,pIaP,pAuP,pDeP},_haKeys(haP,ia,year));
+  return Object.assign({ia,au,de,bi,pps,audits,trainings,atb,objectives,outbreaks,pIa,pAu,pDe,omZile,lm,period,prevLabel,pIaP,pAuP,pDeP,pAuLabel:_lab(_eA),dddR:_part(await _ddd([{year,m1:1,m2:12}]),haP),wasteR:_part(await _was(1,12),haP)},_haKeys(haP,ia,year));
 }
 // 1.0 G3 (N2 ii) - cheile perioadei ratei IAAM in collectAllData: haP (haPeriod), iaR = cazurile din lunile M (numaratorul ratei; ia ramane totalul),
 // iaPer = eticheta lunilor M cand nu sunt toate lunile anului / perioadei, iaOut = {n, missing, y} cazurile din lunile fara zile-pacient.
@@ -247,7 +262,7 @@ function _haKeys(haP,ia,year){
 }
 // 0.43 (T2) - cu perioada (collectAllData(an, {m1, m2})) analizele primesc P si scriu perioada; fara ea, apelurile de pana acum, neschimbate.
 function runAllAnalysis(d){var P=d.m1?_anPeriod(d.year||A.year,d.m1,d.m2):undefined;
-  return{iaam:analyzeIAAM(d.ia,d.pIaP||d.pIa,d.de,d.omZile,d.outbreaks,d.period,P,d),auto:analyzeAutocontrol(d.au,d.pAuP||d.pAu,P),deseuri:analyzeDeseuri(d.de,d.pDeP||d.pDe,d.omZile,P),biocide:analyzeBiocide(d.bi,P),audituri:analyzeAudituri(d.audits,P),instruiri:analyzeInstruiri(d.trainings,P),atb:analyzeATB(d.atb,d.de,d.omZile,P),obiective:analyzeObiective(d.objectives)}}
+  return{iaam:analyzeIAAM(d.ia,d.pIaP||d.pIa,d.de,d.omZile,d.outbreaks,d.period,P,d),auto:analyzeAutocontrol(d.au,d.pAuP||d.pAu,P),deseuri:analyzeDeseuri(d.de,d.pDeP||d.pDe,d.omZile,P,d.wasteR),biocide:analyzeBiocide(d.bi,P),audituri:analyzeAudituri(d.audits,P),instruiri:analyzeInstruiri(d.trainings,P),atb:analyzeATB(d.atb,d.de,d.omZile,P,d.dddR),obiective:analyzeObiective(d.objectives)}}
 
 // ═══ Analiza Audituri IPC ═══
 function analyzeAudituri(audits,P){
@@ -325,15 +340,17 @@ function _awareRec(r){
   // 1.0 G3-d: calea inregistrarii (consumul are `route`); o inregistrare fara cale e „cale necunoscuta” la codurile clasificate dupa cale ('U')
   return (typeof atbAWaRe==='function')?atbAWaRe(r.atc,r.atb_name||r.name,r.route==null?'':r.route):'X';
 }
-function analyzeATB(atb,deseuri,omZile,P){
+function analyzeATB(atb,deseuri,omZile,P,dR){
   var isEN=CFG.lang==='en';
   const R={narrative:[],alerts:[],recommendations:[],insights:[]};
   if((!atb||!atb.length)&&P){R.narrative.push(isEN?'No antibiotic consumption data were recorded in '+P.en+'.':'Nu au fost inregistrate date de consum antibiotice in '+P.ro+'.');return R}
   if(!atb||!atb.length){R.narrative.push((isEN?'No antibiotic consumption data were recorded in ':'Nu au fost inregistrate date de consum antibiotice in ')+A.year+'.');return R}
   const totalDDD=atb.reduce((s,r)=>s+_dddRec(r),0);
   const zileSpit=_zilePacient(omZile,deseuri);
-  const ddd100=zileSpit>0?(totalDDD/zileSpit*100):null;
-  R.narrative.push(isEN?'Total consumption: '+fnd(totalDDD,1)+' DDD.'+(ddd100!==null?' Consumption density: '+fnd(ddd100,2)+' DDD/100 patient-days.':''):'Consum total: '+fnd(totalDDD,1)+' DDD.'+(ddd100!==null?' Densitatea consumului: '+fnd(ddd100,2)+' DDD/100 zile-pacient.':''));   // 1.0 G0-c (N9): fnd
+  // 1.2: dR (collectAllData.dddR) = rata pe lunile cu consum si zile-pacient; fara el (apelurile vechi) sau fara zile-pacient in Statistici, ca inainte
+  const ddd100=(dR&&omZile>0)?dR.rate:(zileSpit>0?(totalDDD/zileSpit*100):null);
+  R.narrative.push(isEN?'Total consumption: '+fnd(totalDDD,1)+' DDD.'+(ddd100!==null?' Consumption density: '+fnd(ddd100,2)+' DDD/100 patient-days'+((dR&&dR.part)||'')+'.':''):'Consum total: '+fnd(totalDDD,1)+' DDD.'+(ddd100!==null?' Densitatea consumului: '+fnd(ddd100,2)+' DDD/100 zile-pacient'+((dR&&dR.part)||'')+'.':''));   // 1.0 G0-c (N9): fnd
+  const _do=(dR&&dR.rate!==null&&typeof dddOutsideNote==='function')?dddOutsideNote(dR,A.year,isEN):'';if(_do)R.narrative.push(_do);
   // AWaRe classification
   // AWaRe se deduce din ATC (atbAWaRe), la fel ca DDD-ul; r.aware nu exista in inregistrari.
   // Procentele se calculeaza pe numitorul ECDC (awareInScope: J01 + antimicrobienele AWaRe non-J01; 1.0 D6 b), ca in modulul Consum Antibiotice.
@@ -427,7 +444,7 @@ function analyzeIAAMRich(data,totalOmZile){
   R.kpis.prevTotal=prevIa.length;
   R.kpis.yoyDelta=(data.iaR?iaamRateCases(data.iaR).length:ia.length)-prevIa.length;   // 1.0 G3 (N2 ii): aceleasi luni in ambii ani
   R.kpis.mdr=ia.filter(function(r){return r.mdr}).length;
-  R.kpis.mdrPct=ia.length?Math.round(R.kpis.mdr/ia.length*1000)/10:0;
+  var _ms=iaamMdrStats(ia);R.kpis.mdrElig=_ms.elig;R.kpis.mdrPct=_ms.pct===null?0:Math.round(_ms.pct*10)/10;   // 1.2: din cazurile cu germeni care pot fi MDR
   R.kpis.rate=totalOmZile>0?((data.iaR?iaamRateCases(data.iaR).length:ia.length)/totalOmZile*1000):null;   // 1.0 G3 (N2 ii): numaratorul pe lunile cu zile-pacient
   R.trends.monthly=monthlyTrend(ia,_getM);
   R.trends.prevMonthly=monthlyTrend(prevIaAll,_getM);
@@ -441,10 +458,10 @@ function analyzeIAAMRich(data,totalOmZile){
   var rfAgg={};ia.forEach(function(r){(r.risk_factors||r.factors||[]).forEach(function(f){var n=typeof f==='string'?f:(f.name||f.id);if(!n)return;if(rfIsPrevAdm(n))n=RF_PREV_ADMISSION;rfAgg[n]=(rfAgg[n]||0)+1})});   // 0.40 M4: valoarea veche si cheia, un singur rand
   R.riskFactors=Object.keys(rfAgg).map(function(k){return{name:k,count:rfAgg[k],pct:ia.length?Math.round(rfAgg[k]/ia.length*100):0}}).sort(function(a,b){return b.count-a.count}).slice(0,10);
   if(R.kpis.rate!=null)R.benchmarks.push({label:isEN?'HAI rate /1000 patient-days':'Rata IAAM /1000 zile-pacient',userValue:Math.round(R.kpis.rate*100)/100,userUnit:'\u2030',bmKey:['iaam','rate_per_1000']});
-  R.benchmarks.push({label:isEN?'% MDR of all HAI':'% MDR din total IAAM',userValue:R.kpis.mdrPct,userUnit:'%',bmKey:['iaam','mdr_percent']});
+  R.benchmarks.push({label:isEN?'% MDR of all HAI':'% MDR din total IAAM',userValue:ia.length?Math.round(R.kpis.mdr/ia.length*1000)/10:0,userUnit:'%',bmKey:['iaam','mdr_percent']});
   if(R.kpis.yoyDelta>2&&pl)R.insights.push({sev:'high',title:isEN?'Significant YoY increase':'Crestere semnificativa YoY',text:isEN?'The number of HAI cases increased by '+R.kpis.yoyDelta+' compared with the same period of the previous year ('+pl+': '+prevIa.length+' \u2192 '+ia.length+'). Assess whether this reflects improved active case finding or deteriorating conditions.':'Numarul cazurilor IAAM a crescut cu '+R.kpis.yoyDelta+' fata de aceeasi perioada a anului anterior ('+pl+': '+prevIa.length+' \u2192 '+ia.length+'). Evaluati daca reflecta imbunatatirea depistarii active sau deteriorarea conditiilor.'});
   else if(R.kpis.yoyDelta>2)R.insights.push({sev:'high',title:isEN?'Significant YoY increase':'Crestere semnificativa YoY',text:isEN?'The number of HAI cases increased by '+R.kpis.yoyDelta+' compared with the previous year ('+prevIa.length+' \u2192 '+ia.length+'). Assess whether this reflects improved active case finding or deteriorating conditions.':'Numarul cazurilor IAAM a crescut cu '+R.kpis.yoyDelta+' fata de anul anterior ('+prevIa.length+' \u2192 '+ia.length+'). Evaluati daca reflecta imbunatatirea depistarii active sau deteriorarea conditiilor.'});
-  if(R.kpis.mdrPct>50)R.insights.push({sev:'high',title:'MDR dominant',text:R.kpis.mdrPct+(isEN?'% of HAI cases involve multidrug-resistant organisms — priority: Antibiotic Stewardship + screening on admission.':'% din cazurile IAAM implica germeni multirezistenti — prioritar Antibiotic Stewardship + screening la internare.')});
+  if(R.kpis.mdrPct>50)R.insights.push({sev:'high',title:'MDR dominant',text:R.kpis.mdrPct+(isEN?'% of the HAI cases with organisms that can be MDR are multidrug-resistant — priority: Antibiotic Stewardship + screening on admission.':'% din cazurile IAAM cu germeni care pot fi MDR sunt multirezistente — prioritar Antibiotic Stewardship + screening la internare.')});
   if(R.bySection[0]&&R.bySection[0].val>=Math.max(1,ia.length*0.5))R.insights.push({sev:'medium',title:isEN?'Concentration in one ward':'Concentrare pe o sectie',text:isEN?R.bySection[0].val+'/'+ia.length+' cases in '+R.bySection[0].key+' — potential outbreak or local operational risk.':R.bySection[0].val+'/'+roNum(ia.length,'cazuri','caz')+' in '+R.bySection[0].key+' — focar potential sau risc operational local.'});
   return R;
 }
@@ -452,7 +469,7 @@ function analyzeIAAMRich(data,totalOmZile){
 // Autocontrol rich
 function analyzeAutocontrolRich(data){
   var isEN=CFG.lang==='en';
-  var au=data.au||[],prevAu=data.pAuP||data.pAu||[];var atpAll=data.atp||[],uv=data.uv||[];var pl=data.prevLabel||''; // v0.7 - aceeasi perioada
+  var au=data.au||[],prevAu=data.pAuP||data.pAu||[];var atpAll=data.atp||[],uv=data.uv||[];var pl=data.pAuLabel!==undefined?data.pAuLabel:(data.prevLabel||''); // v0.7 - aceeasi perioada; 1.2: pana la ultima luna cu probe
   // v14.15 (CPIAAM, 0.37) - store-ul `atp` tine si testele de proteine: kpi-urile ATP raman DOAR ale ATP-ului (si referinta atp_conformity)
   var atp=atpAll.filter(function(r){return typeof atpTestType!=='function'||atpTestType(r)==='atp'});
   var R={kpis:{},trends:{},byType:[],bySection:[],benchmarks:[],insights:[]};

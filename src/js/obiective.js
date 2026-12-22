@@ -211,9 +211,8 @@ async function _calcAutoValue(obj,year){
       return totalDDD>0?Math.round(accessDDD/totalDDD*1000)/10:null;
     }
     // DDD/100 zile-pacient — acelasi numitor ca in Consum ATB si Raportul Anual (v13.62).
-    var omZile2=await getOmZileForPeriod(year,1,12);
-    var totalD=0;atbAll.forEach(function(r){totalD+=_dddRec(r)});
-    return ratePer100(totalD,omZile2);
+    // 1.2: pe lunile cu consum si zile-pacient (dddPeriod), ca pagina Consum si rapoartele
+    const dr=dddRateOn(atbAll,await dddPeriod(atbAll,year));return dr==null?null:+dr.toFixed(2);
   }
 
   if(sm==='trainings'){
@@ -291,6 +290,36 @@ async function _recordManualValue(objId,period,value,note){
 // ═══ PAGE RENDERER ═══
 // 1.0+ J7b (sistemul J) - pagina Obiective pe clase obj-* (styles.css, „J7b”), aceleasi valori; cardul plin „Grad conformitate” (aprobat de
 // user la 04.12.2026). Raman pe element culorile calculate (categoria, starea, sursa, latimea barei). Dialogul obiectivului nou ramane.
+// 1.2 (povestea pe pagini, 19.12.2026) - in locul cardurilor Active / Conforme / Atentie / Gradul de conformitate: cate obiective evaluate sunt
+// atinse (acelasi grad, conforme / evaluate), apoi cele neatinse, cele aproape de tinta si cele fara valoare, cate doua cu „si inca N”, legatura =
+// filtrul starii. Fara comparatie cu anul trecut: obiectivele si tintele unui an nu sunt ale celuilalt.
+function _objSetFilter(f){_objFilter=f;render()}
+function _objStoryHTML(act,isEN){
+  var E=isEN,y=A.year,by=function(k){return act.filter(function(o){return o._status===k})};
+  var ok=by('conform'),at=by('atentie'),nc=by('neconform'),nr=by('neinregistrat'),ev=act.length-nr.length;
+  var nm=function(o){return (o.code?o.code+' ':'')+(E?(o.title_en||o.title_ro):o.title_ro)};
+  var val=function(o){var u=_objUnitLabel(_objUnit(o));return o._currentValue!=null?fn(o._currentValue)+(u?' '+u:'')+' / '+(o.operator==='gte'?'≥ ':'≤ ')+fn(o.target)+(u?' '+u:''):''};
+  var lst=function(l,cls,f){return stList(l.map(function(o){return [nm(o),val(o)]}),cls,E,E?['objectives','objective']:['obiective','obiectiv'],'_objSetFilter(\''+f+'\')')};
+  var title=ev?(E?'Objectives '+y+': ':'Obiectivele '+y+': ')+stW(ok.length?'ok':'b',E?ok.length+' of '+ev+' evaluated are met':ok.length+' din '+ev+' evaluate sunt atinse')+' ('+stPct(ok.length,ev)+')'
+    :(E?'Objectives '+y+': none has a value yet':'Obiectivele '+y+': niciunul nu are inca o valoare');
+  var P=[];
+  // (1) toate starile dintr-o privire
+  P.push((E?'Of '+act.length+' active '+(act.length===1?'objective':'objectives')+': ':'Din '+roNum(act.length,'obiective active','obiectiv activ')+': ')+[
+    ok.length?stW('ok',E?ok.length+' met':ok.length+' atinse'):'',
+    at.length?stW('wn',E?at.length+' close to the target':at.length+' aproape de tinta'):'',
+    nc.length?stW('al',E?nc.length+' not met':nc.length+(nc.length===1?' neatins':' neatinse')):'',
+    nr.length?stW('m',E?nr.length+' without a value':nr.length+' fara valoare'):''].filter(Boolean).join(', ')+'.');
+  // (2) neatinse, (3) aproape de tinta, (4) fara valoare
+  if(nc.length)P.push((E?'Not met: ':'Neatinse: ')+lst(nc,'al','neconform')+'.');
+  if(at.length)P.push((E?'Close to the target: ':'Aproape de tinta: ')+lst(at,'wn','atentie')+'.');
+  if(nr.length)P.push((E?'Without a value (usually the denominator is missing): ':'Fara valoare (de obicei lipseste numitorul): ')+lst(nr,'b','neinregistrat')+'.');
+  return stBox({title:title,paras:P,figs:[
+    // gradul de conformitate ramane neutru (pagina nu are prag pe el, KPI_CARDS_0.32.md)
+    {v:ev?stPct(ok.length,ev):nd(),l:E?'compliance level':'grad de conformitate',sub:E?ev+' evaluated':ev+' evaluate'},
+    {v:ok.length,l:E?'met':'atinse',st:ok.length?'ok':'',on:"_objSetFilter('conform')"},
+    {v:at.length,l:E?'close to the target':'aproape de tinta',st:at.length?'wn':'',on:"_objSetFilter('atentie')"},
+    {v:nc.length,l:E?'not met':'neatinse',st:nc.length?'al':'',on:"_objSetFilter('neconform')"}]});
+}
 async function rObiective(el){
   var y=A.year;
   var objs=await _loadObjectives(y);
@@ -331,11 +360,6 @@ async function rObiective(el){
 
   // KPI calculations
   var activeObjs=objs.filter(function(o){return o.active});
-  var conforme=activeObjs.filter(function(o){return o._status==='conform'}).length;
-  var atentie=activeObjs.filter(function(o){return o._status==='atentie'}).length;
-  var neconf=activeObjs.filter(function(o){return o._status==='neconform'}).length;
-  var evaluated=activeObjs.filter(function(o){return o._status!=='neinregistrat'}).length;
-  var gradConf=evaluated>0?Math.round(conforme/evaluated*1000)/10:null;   // 0.20 (R2 §1.13; CPIAAM 14.12) null = „—”, nu un 0 % fals
 
   // Filter
   var filterMap={toate:null,conform:'conform',atentie:'atentie',neconform:'neconform',neinregistrat:'neinregistrat'};
@@ -353,15 +377,8 @@ async function rObiective(el){
         '<button class="btn bw" onclick="genObiectiveWord()">'+ico('file-text')+T('obj_export_word')+'</button>'+   /* v0.13 - exporturile sunt chihlimbarii peste tot */
       '</div></div>';
 
-    // ── KPIs ──
-    // 0.34 (R1; randurile din KPI_CARDS_0.32.md verificate de Fable) - cele 4 carduri in familia .kc: Active N, Conforme „in regula” > 0,
-    // Atentie / neconforme avertisment > 0, Gradul de conformitate neutru (pagina nu are prag pe el). Inainte: kpi-card cu culoarea modulului.
-    h+='<div class="kg">'+
-      '<div class="kc'+kcState('n')+'">'+kcIco('hash')+'<div class="kl">'+T('obj_total_active')+'</div><div class="kv">'+activeObjs.length+'</div></div>'+
-      '<div class="kc'+kcState(conforme>0?'ok':'n',conforme)+'">'+kcIco('circle-check')+'<div class="kl">'+T('obj_conforme')+'</div><div class="kv">'+conforme+'</div></div>'+
-      '<div class="kc'+kcState('av',atentie+neconf)+'">'+kcIco('bell')+'<div class="kl">'+T('obj_atentie_neconf')+'</div><div class="kv">'+(atentie+neconf)+'</div></div>'+
-      '<div class="kc'+kcState('n')+' k-main">'+kcIco('circle-check')+'<div class="kl">'+T('obj_grad_global')+'</div><div class="kv">'+(gradConf===null?nd():gradConf+' %')+'</div></div>'+
-    '</div>';
+    // ── Povestea (1.2, in locul celor patru carduri) ──
+    h+=_objStoryHTML(activeObjs,isEN);
 
     // ── FILTER TABS ──
     var filters=['toate','conform','atentie','neconform','neinregistrat'];
@@ -526,7 +543,7 @@ function _showAddObjModal(year){
     (isEN?'<div class="fg"><label>Unit</label><input id="obj-new-unit" value="%" class="objd-w60"></div></div>':'<div class="fg"><label>Unitate</label><input id="obj-new-unit" value="%" class="objd-w60"></div></div>')+
     '<div class="fr"><div class="fg"><label>'+T('obj_frecventa')+(isEN?'</label><select id="obj-new-freq"><option value="Lunar">Monthly</option><option value="Trimestrial">Quarterly</option><option value="Permanent">Continuous</option><option value="La fiecare eveniment">Each event</option></select></div>':'</label><select id="obj-new-freq"><option>Lunar</option><option>Trimestrial</option><option>Permanent</option><option>La fiecare eveniment</option></select></div>')+
     '<div class="fg"><label>'+T('obj_sursa')+'</label><select id="obj-new-src"><option value="auto">'+T('obj_auto')+'</option><option value="manual">'+T('obj_manual')+'</option></select></div></div>',
-    '<button class="btn bp" onclick="_saveNewObj('+year+')">'+T('btn_save')+'</button> <button class="btn bo" onclick="closeM()">'+T('btn_cancel')+'</button>'
+    '<button class="btn bp" onclick="_saveNewObj('+year+')">'+T('btn_save')+'</button> <button class="btn bo" onclick="safeCloseM()">'+T('btn_cancel')+'</button>'
   );
   attachDirtyTracking();
 }

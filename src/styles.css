@@ -67,6 +67,10 @@
 .dot{display:inline-block;width:.6em;height:.6em;border-radius:50%;margin-inline-end:.45em;vertical-align:.05em;flex-shrink:0;background:var(--c-nodata)}
 .dot.d-ok{background:var(--c-ok)}.dot.d-warn{background:var(--c-warn)}.dot.d-alarm{background:var(--c-alarm)}.dot.d-info{background:var(--c-info)}
 :root{--onAccent:#FFFFFF;
+/* 1.2 (temele, PLAN_TEME_2026-12-13.md) - --sb-mark: marcajul elementului ales din meniu (aceeasi valoare ca pana acum: --c-neutral-line, in .dark
+   --c-neutral); --mx-head / --mx-head-txt / --mx-head-line: capul matricei autocontrolului (aceleasi valori ca pana acum: --sb / --sb-txt-on / --sb-sel), ca sa nu
+   devina alb cand meniul e alb. Fara tema (atributele de pe <html>) raman valorile de pana la teme; temele le schimba in blocul TEME, la sfarsitul fisierului. */
+--sb-mark:var(--c-neutral-line);--mx-head:var(--sb);--mx-head-txt:var(--sb-txt-on);--mx-head-line:var(--sb-sel);
 /* 0.32 - suprafetele secundare, definite si in modul deschis (pana acum doar in .dark, cu rezerva scrisa in fiecare var(...,#hex) din JS) */
 --bg2:#EEF1F1;--bgAlt:#EEF1F1;--color-background-secondary:#EEF1F1;--color-text-secondary:#4C5C66;
 --bg:#F5F6F5;--card:#FFFFFF;--sb:#12354E;--txt:#0E2636;--txtL:#4C5C66;--brd:#DDE2E3;
@@ -86,12 +90,13 @@ body{font-family:var(--f);font-size:14px;line-height:1.5;background:var(--bg);co
 .sb-h h1{font-size:16px;font-weight:700;color:var(--sb-txt)}
 .sb-h small{font-size:12px;color:var(--sb-label);display:block;margin-top:3px}
 .sb-terms{color:var(--sb-label)}  /* 0.32: meniul e inchis in ambele teme, deci culoarea fixa (inainte inline in ui.js) */
-.sb-nav{flex:1;padding:10px 8px;overflow-y:auto}
+.sb-nav{flex:1;padding:6px 8px;overflow-y:auto}
+/* 1.2 (paginile incarcate) - meniul mai dens: randul de la 39 la 32 px (padding 6 px, cel putin 32 px), antetul grupului mai aproape;
+   pe ecranul de 768 px incap toate grupurile fara derulare. Sub 768 px raman tintele de 44 px (regulile de la telefon). */
 .ns{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--sb-label);padding:14px 12px 6px;font-weight:700}
-.ni{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:var(--r);cursor:pointer;font-size:14px;color:var(--sb-txt);text-decoration:none;transition:background-color .15s,color .15s}
+.ni{display:flex;align-items:center;gap:10px;padding:6px 12px;min-height:32px;border-radius:var(--r);cursor:pointer;font-size:14px;color:var(--sb-txt);text-decoration:none;transition:background-color .15s,color .15s}
 .ni:hover{background:var(--sb-hover);color:var(--sb-txt)}
-.ni.a{background:var(--sb-sel);border-left:3px solid var(--c-neutral-line);color:var(--sb-txt-on);font-weight:600}
-.dark .ni.a{border-left-color:var(--c-neutral)}
+.ni.a{background:var(--sb-sel);border-left:3px solid var(--sb-mark);color:var(--sb-txt-on);font-weight:600}
 /* 1.0+ J1b - linia de 1 px dintre meniu si pagina in tema inchisa (fundalurile sunt apropiate) */
 .dark .sb{box-shadow:inset -1px 0 0 var(--brd-soft)}
 .ni svg{width:18px;height:18px;flex-shrink:0}
@@ -103,7 +108,7 @@ body{font-family:var(--f);font-size:14px;line-height:1.5;background:var(--bg);co
    chevronul devine teal, iar cand grupul e pliat contorul apare ca pastila — se vede cate
    module s-au ascuns. Spatierea verticala rămâne aceeasi (10+5+5 = fostul 14+6). */
 .ns.nsg{display:flex;align-items:center;gap:7px;cursor:pointer;user-select:none;
-  margin:10px 2px 0;padding:5px 8px;border-radius:6px;
+  margin:6px 2px 0;padding:4px 8px;border-radius:6px;
   transition:color .15s,background .15s}
 .ns.nsg:hover{color:var(--sb-txt);background:var(--sb-hover-soft)}
 /* v0.11 - numele grupului pe un singur rand („HYGIENE & ENVIRONMENT” se rupea in engleza) */
@@ -259,6 +264,7 @@ body{font-family:var(--f);font-size:14px;line-height:1.5;background:var(--bg);co
 .dt-box{max-height:calc(100vh - var(--tbh,56px) - 48px);overflow:auto}
 .dt-box>table.dt thead th{position:sticky;top:0;z-index:2}
 .x-more{-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 36px),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 36px),transparent)}
+.x-more:has(details.mdd[open]){-webkit-mask-image:none;mask-image:none}   /* 1.2 - un meniu deschis in tabel nu se estompeaza */
 .dt .act button svg{display:block;pointer-events:none}.dt .act button .ico{width:16px;height:16px}
 .dt .act .act-del{margin-left:10px;color:var(--txtL)}
 .dt .act .act-del:hover,.dt .act .act-del:focus-visible{color:var(--c-alarm);background:var(--c-alarm-bg)}
@@ -279,7 +285,7 @@ body{font-family:var(--f);font-size:14px;line-height:1.5;background:var(--bg);co
 .tabbar .tab{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;cursor:pointer;font-family:var(--f);background:none;border:none;color:var(--txtL);transition:.15s}
 .tb-main{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;box-shadow:inset 0 -2px 0 var(--brd)}
 .tb-main .tab{padding:10px 20px;font-size:14px;font-weight:600;border-bottom:2px solid transparent}
-.tb-main.tb-dense .tab{padding:10px 14px}
+.tb-main.tb-dense .tab{padding:10px 12px}   /* 1.2: 12 px, ca fila XDR „De raportat” sa poata purta numarul pe acelasi rand */
 .tb-main .tab:hover{color:var(--c-neutral)}
 .tb-main .tab.act{color:var(--c-neutral);border-bottom-color:var(--c-neutral)}
 .tb-pill{gap:6px}
@@ -296,6 +302,14 @@ details.expl>summary{list-style-position:inside}
    principala (.bp). */
 .act-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:14px}
 .act-sp{flex:1 1 0}
+/* 1.2 (paginile incarcate) - meniul derulant (menuDD, helpers.js): actiunile rare ale unei pagini sau ale unui rand */
+.mdd{position:relative;display:inline-block}
+.mdd>summary{list-style:none;cursor:pointer}
+.mdd>summary::-webkit-details-marker{display:none}
+.mdd-list{position:absolute;right:0;top:calc(100% + 4px);min-width:200px;width:max-content;max-width:min(360px,calc(100vw - 16px));background:var(--card);border:1px solid var(--brd);border-radius:var(--r);box-shadow:var(--shL);z-index:30;padding:4px 0;display:flex;flex-direction:column}
+.mdd-it{display:flex;align-items:center;gap:8px;text-align:left;background:none;border:0;padding:8px 14px;font:inherit;font-size:13px;color:var(--txt);cursor:pointer;white-space:nowrap}
+.mdd-it:hover,.mdd-it:focus-visible{background:var(--c-neutral-bg)}
+@media(max-width:768px){.mdd-it{min-height:44px}}
 /* v0.13 - fiecare matrice: titlul grupului si filtrul lui (lista) pe acelasi rand */
 .ac-mfilt{display:flex;align-items:center;gap:8px;margin:16px 0 8px;flex-wrap:wrap}
 .ac-mfilt h4{margin-right:10px!important}
@@ -304,8 +318,8 @@ details.expl:not([open])>summary{margin-bottom:0!important}
 /* Matrix */
 .ac-matrix{overflow-x:auto;margin-bottom:14px;border:1px solid var(--brd);border-radius:8px}
 .ac-matrix table{border-collapse:separate;border-spacing:0;font-size:11px;table-layout:auto}
-.ac-matrix th{background:var(--sb);color:var(--sb-txt-on);padding:5px 4px;text-align:center;font-weight:600;white-space:nowrap;font-size:11px;letter-spacing:.2px;max-width:90px;overflow:hidden;text-overflow:ellipsis;border-bottom:1px solid var(--sb-sel)}
-.ac-matrix th:first-child{text-align:left;min-width:150px;max-width:200px;padding-left:8px;position:sticky;left:0;z-index:3;background:var(--sb)}
+.ac-matrix th{background:var(--mx-head);color:var(--mx-head-txt);padding:5px 4px;text-align:center;font-weight:600;white-space:nowrap;font-size:11px;letter-spacing:.2px;max-width:90px;overflow:hidden;text-overflow:ellipsis;border-bottom:1px solid var(--mx-head-line)}
+.ac-matrix th:first-child{text-align:left;min-width:150px;max-width:200px;padding-left:8px;position:sticky;left:0;z-index:3;background:var(--mx-head)}
 .ac-matrix td{padding:4px 3px;text-align:center;border:1px solid var(--brd);font-weight:700;font-size:11px;transition:.15s;min-width:32px}
 .ac-matrix td:first-child{text-align:left;font-weight:500;background:var(--bg2);cursor:default;white-space:nowrap;padding-left:8px;font-size:11px;position:sticky;left:0;z-index:1;box-shadow:2px 0 4px rgba(0,0,0,.06)}
 .ac-matrix td.ac-cell-c{cursor:pointer}.ac-matrix td.ac-cell-c:hover{opacity:.85;box-shadow:inset 0 0 0 2px rgba(0,0,0,.15)}
@@ -343,8 +357,35 @@ button.kc{font:inherit;color:inherit;text-align:left;width:100%;margin:0;border-
 .ac-mx2 td:first-child{overflow:hidden;text-overflow:ellipsis}
 .ac-mx2 tr.ac-mx-grp td{background:var(--bg);color:var(--txtL);font-weight:700;font-size:11px;text-transform:uppercase;letter-spacing:.4px;text-align:left;padding:6px 8px;box-shadow:none}
 .ac-mx2 td.ac-cell-sel{box-shadow:inset 0 0 0 2px var(--c-info)}
+.ac-mx2 th.ac-sortable:hover{background:var(--mx-head-line)}   /* 1.2 (A4c): antetul ordonabil al matricei e pe --mx-head (temele: pana atunci --sb); hover-ul comun (deschis) ar lasa textul deschis fara contrast */
 /* 0.38 (P6) - editia EU: pagina principala a Autocontrolului (subtitlul cu familia, randul perioadei cu uneltele, matricea pe familii) */
 .ac-sub{font-size:13px;color:var(--txtL);margin:-6px 0 10px}
+/* Probe 2026-12-13 (P2): randul vederilor Situatia / Lista; (P3) povestea modulului, forma C2: textul in stanga, patru cifre in dreapta */
+#app-mn .ac-view{margin:4px 0 12px}
+#app-mn .ac-st{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:28px;align-items:start;background:var(--card);border:1px solid var(--brd);border-radius:var(--rL);padding:20px 22px;margin-bottom:16px}
+#app-mn .ac-st-txt{min-width:0}
+#app-mn .ac-st h3{font-size:20px;line-height:1.3;font-weight:700;color:var(--txt);margin:0 0 10px}
+#app-mn .ac-st p{font-size:16px;line-height:1.6;color:var(--txt);margin:0 0 8px}
+#app-mn .ac-st p:last-child{margin-bottom:0}
+#app-mn .ac-st-ok{color:var(--c-ok);font-weight:700}
+#app-mn .ac-st-al{color:var(--c-alarm);font-weight:700}
+#app-mn .ac-st-wn{color:var(--c-warn-ink);font-weight:700}
+#app-mn .ac-st-b{font-weight:700}
+#app-mn .ac-st-m{color:var(--txtL)}
+#app-mn .ac-st-a{color:var(--c-info);font-weight:600;text-decoration:none}
+#app-mn .ac-st-a:hover,#app-mn .ac-st-a:focus-visible{text-decoration:underline}
+#app-mn .ac-st-big{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+/* cifrele: fundalul la jumatatea drumului intre --bg2 si --card (pe --bg2 verdele dadea 4,37:1, sub prag); la hover un contur, nu alt fundal */
+#app-mn .ac-st-f{display:block;background:color-mix(in srgb,var(--bg2) 50%,var(--card));border:0;border-radius:var(--r);padding:12px 14px;margin:0;font:inherit;color:var(--txt);text-align:left;width:100%}
+#app-mn button.ac-st-f{cursor:pointer}
+#app-mn button.ac-st-f:hover{box-shadow:inset 0 0 0 1px var(--c-neutral-line)}
+#app-mn .ac-st-f b{display:block;font-size:28px;font-weight:700;line-height:1.15;color:var(--txt)}
+#app-mn .ac-st-f-ok b{color:var(--c-ok)}
+#app-mn .ac-st-f-wn b{color:var(--c-warn-ink)}
+#app-mn .ac-st-f-al b{color:var(--c-alarm)}
+#app-mn .ac-st-f span{font-size:13px;color:var(--txtL)}
+#app-mn .ac-st-f i{font-style:normal;display:block;font-size:12px;color:var(--txtL);margin-top:2px}
+@media(max-width:900px){#app-mn .ac-st{grid-template-columns:1fr;gap:16px}}
 .ac-home-mx td:not(:first-child){white-space:nowrap}
 /* 0.38 (P6): „—” din celulele netestate ale matricelor editiei EU (.ac-mx2: pagina principala si cele patru module) pe textul secundar; pe --c-nodata
    avea sub 4,5:1 in modul luminos (gasit cand pagina principala a devenit vederea implicita; in editia RO .ac-cell-gr ramane cum e) */
@@ -418,8 +459,6 @@ button.kc{font:inherit;color:inherit;text-align:left;width:100%;margin:0;border-
 .ghid-badge-live{background:#97C459;color:#173404}
 .ghid-badge-snap{background:#85B7EB;color:#042C53}
 .ghid-warning{background:#FAEEDA;border:1px solid #FAC775;border-radius:8px;padding:10px 14px;margin-top:12px;font-size:13px;color:#412402}
-.ac-kpi-bar{height:6px;border-radius:3px;background:var(--brd-soft);overflow:hidden;margin-top:4px;width:100%}
-.ac-kpi-fill{height:100%;border-radius:3px;transition:width .3s}
 
 /* ── Empty State ── */
 .es{text-align:center;padding:40px 20px;color:var(--txtL)}
@@ -438,7 +477,6 @@ button.kc{font:inherit;color:inherit;text-align:left;width:100%;margin:0;border-
 .dash-up-next a{color:var(--c-info);font-weight:600;text-decoration:none}
 .dash-up-next a:hover{text-decoration:underline}
 /* 0.34 (51) - panoul „Perioada aceasta”: randuri eticheta · numar · vezi */
-.dp-panel .dash-period-tabs{margin-bottom:6px}
 .dp-rows{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));column-gap:24px}
 .dp-row{display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid var(--brd);font-size:13px;min-width:0}
 .dp-row.hidden{display:none}
@@ -449,6 +487,12 @@ button.kc{font:inherit;color:inherit;text-align:left;width:100%;margin:0;border-
 .dp-x{font-size:12px;color:var(--txtL)}
 .dp-go{font-size:12px;color:var(--c-info);text-decoration:none;flex:none}
 .dp-go:hover{text-decoration:underline}
+/* 15.12.2026 - panoul „De lucru” (Astazi) si vederea „Pe sectie”: randurile panoului de mai sus, cu o a doua linie mica */
+.dp-sub{display:block;font-size:12px;color:var(--txtL);margin-top:1px}.dp-sub-r{display:inline;flex:none;margin:0}
+.dp-hint{font-size:12px;color:var(--txtL);margin-left:auto}.dp-none{font-size:13px;color:var(--txtL);padding:4px 0}
+.dash-sec .ph{gap:12px}.dash-sec-sel{max-width:280px}
+.dash-sec-h{font-size:14px;font-weight:600;color:var(--txt);margin:18px 0 6px}
+.dash-sec-row{cursor:pointer}.dash-sec-row:hover td{background:var(--c-neutral-bg)}
 /* 0.43 (K1) - cardul „Autocontrol pe metode”: doua coloane ale grilei, randurile ca in „Perioada aceasta”, clic pe rand */
 .kc-acm{grid-column:span 2;cursor:default}.kc-acm.hidden{display:none}
 .acm-rows{margin-top:4px}.acm-row{cursor:pointer;padding:5px 0}.acm-row:last-child{border-bottom:none}.acm-row:hover .dp-l{text-decoration:underline}
@@ -568,7 +612,9 @@ button.kc{font:inherit;color:inherit;text-align:left;width:100%;margin:0;border-
 .ddd-warn{color:var(--c-alarm);font-weight:700}
 .ddd-bar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:14px 0}
 .ddd-sel{min-height:32px;padding:6px 10px;border:1px solid var(--brd);border-radius:var(--r);font-family:var(--f);background:var(--card);color:var(--txt)}
-@media(max-width:768px){.ddd-sel{min-height:44px}}
+/* 1.2 (pagini incarcate) - campul de cautare din fila Inregistrari */
+.ddd-q{margin:0 0 4px}.ddd-q input{width:100%;max-width:360px;min-height:32px;padding:6px 10px;border:1px solid var(--brd);border-radius:var(--r);font-family:var(--f);font-size:14px;background:var(--card);color:var(--txt)}
+@media(max-width:768px){.ddd-sel,.ddd-q input{min-height:44px}.ddd-q input{max-width:none}}
 /* 1.0+ J5d (sistemul J) - PPS: stilurile de pe pagina pe clase, cu aceleasi valori; randul TOTAL ramane plin, anul curent in multi-an ingrosat */
 .pps-scroll{overflow-x:auto}.pps-mt16{margin-top:16px}.pps-mb16,.pn.pps-mb16{margin-bottom:16px}.pps-mw160{min-width:160px}.pps-mw200{min-width:200px}.pps-f1{flex:1}
 .pps-sm,.fg textarea.pps-sm{font-size:12px}.pps-mut{color:var(--txtL)}tr.pps-cur{font-weight:700}
@@ -585,6 +631,8 @@ button.kc{font:inherit;color:inherit;text-align:left;width:100%;margin:0;border-
 .xdr-bar{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:8px}
 .xdr-leg{border:1px solid var(--brd);border-radius:var(--rL);padding:10px 12px;margin-bottom:14px;background:var(--card)}
 .xdr-leg-h{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;color:var(--txtL);margin-bottom:8px;cursor:pointer}
+/* 1.2 (pagini incarcate) - caseta „Ce face pagina” pliata deasupra cardurilor XDR */
+.xdr-intro{margin-bottom:12px}.xdr-intro>.ib{margin:8px 0 0}
 .xdr-leg-r{display:flex;gap:8px;align-items:baseline;margin-bottom:5px;flex-wrap:wrap}.xdr-leg-b{flex:none}
 .xdr-leg-t{flex:1;min-width:220px;font-size:12px;line-height:1.5;color:var(--txt)}
 .xdr-leg-n{font-size:11px;color:var(--txtL);line-height:1.5;margin-top:8px;padding-top:8px;border-top:1px dashed var(--brd)}
@@ -618,6 +666,14 @@ button.kc{font:inherit;color:inherit;text-align:left;width:100%;margin:0;border-
 .iaam-pat{font-size:13px}
 .dt .act button.iaam-edit{width:auto;padding:0 12px;margin-right:4px;border:1px solid var(--brd-strong);background:var(--card);color:var(--txt);font-size:13px;font-weight:600}
 .dt .act button.iaam-edit:hover{background:var(--c-neutral-bg)}
+/* 1.2 (paginile incarcate) - lista IAAM mai densa; meniul „Mai mult” de pe rand (menuDD): elementele lui nu sunt iconite de rand */
+.dt.iaam-dt td{padding-top:6px;padding-bottom:6px}
+.dt.iaam-dt .iaam-sub{white-space:nowrap}.dt.iaam-dt .iaam-cat{display:block;max-width:180px;overflow:hidden;text-overflow:ellipsis}
+.dt .act .mdd{vertical-align:middle}
+.dt .act .mdd-list .mdd-it{width:auto;height:auto;min-height:0;justify-content:flex-start;border-radius:0;color:var(--txt);font-size:13px;padding:8px 14px}
+.dt .act .mdd-list .mdd-it:hover,.dt .act .mdd-list .mdd-it:focus-visible{background:var(--c-neutral-bg)}
+.mdd-it svg,.mdd-it .ico{width:16px;height:16px;flex:none}
+@media(max-width:768px){.dt .act .mdd-list .mdd-it{min-height:44px}}
 .iaam-match-banner{background:var(--c-warn-bg);color:var(--txt);border-radius:var(--r);padding:10px 14px;margin-bottom:14px;font-size:13px;line-height:1.5}
 
 /* ── Form Groups ── */
@@ -667,7 +723,7 @@ button.kc{font:inherit;color:inherit;text-align:left;width:100%;margin:0;border-
 /* ── Wizard Overlay ── */
 /* J8b2 (sistemul J, schimbarea vizuala declarata, decizia userului): fundalul simplu --sb in locul gradientului, cardul --card si pista --brd in ambele
    teme; regula separata .dark .wiz-card a iesit. J8b3: pasii ramasi pe --brd-strong (3,55:1 luminos, 3,16:1 intunecat fata de card; --brd dadea 1,31 / 1,35). */
-.wiz-ov{position:fixed;inset:0;background:var(--sb);z-index:500;display:none;align-items:center;justify-content:center}
+.wiz-ov{position:fixed;inset:0;background:var(--mx-head);z-index:500;display:none;align-items:center;justify-content:center}
 .wiz-card{background:var(--card);border-radius:16px;box-shadow:0 20px 60px rgba(0,0,0,.3);width:720px;max-width:95vw;max-height:90vh;overflow-y:auto;padding:40px}
 .wiz-card h2{font-size:20px;color:var(--c-neutral);margin-bottom:6px}
 .wiz-card .wiz-sub{color:var(--txtL);font-size:13px;margin-bottom:24px;line-height:1.5}
@@ -680,6 +736,7 @@ button.kc{font:inherit;color:inherit;text-align:left;width:100%;margin:0;border-
 
 /* ── Dark Mode ── */
 .dark{--bg:#0D1B26;--card:#132533;--txt:#E6EEF2;--txtL:#A9B9C4;--brd:#263B4B;--sb:#091722;
+--sb-mark:var(--c-neutral);--mx-head:var(--sb);--mx-head-txt:var(--sb-txt-on);--mx-head-line:var(--sb-sel);
 --brd-soft:#1E3040;--brd-strong:#5C7383;--sb-txt:#D5E1E8;--sb-label:#8FB3BF;--sb-sel:#1B3A52;
 --onAccent:#0D1B26;
 --sh:0 1px 3px rgba(0,0,0,.3);--shL:0 4px 6px rgba(0,0,0,.25)}
@@ -952,9 +1009,6 @@ button.kc{font:inherit;color:inherit;text-align:left;width:100%;margin:0;border-
 .dash-cfg-toggle .dcts::before{content:'';position:absolute;left:2px;top:2px;width:14px;height:14px;border-radius:50%;background:var(--c-knob);transition:left .2s,box-shadow .2s;box-shadow:0 1px 3px rgba(0,0,0,.2)}
 .dash-cfg-toggle.on .dcts{background:var(--c-neutral)}
 .dash-cfg-toggle.on .dcts::before{left:16px;background:var(--onAccent)}   /* K4: pe pista pornita (--c-neutral) butonul are culoarea textului de pe accent: alb in deschis, inchis in intunecat */
-/* Period tabs (30/60/90 zile) */
-.dash-period-tabs{display:flex;align-items:center;gap:6px;padding:8px 12px;background:var(--bg2);border:1px solid var(--brd);border-radius:10px;margin-bottom:12px;flex-wrap:wrap}
-.dash-period-tabs .dash-period-label{font-size:11px;color:var(--txtL);font-weight:600;text-transform:uppercase;letter-spacing:.4px;margin-right:4px}
 .dash-section{transition:opacity .3s ease,max-height .3s ease;overflow:hidden}
 .dash-section.hidden{max-height:0!important;opacity:0;padding:0!important;margin:0!important}
 /* Activity feed */
@@ -1189,7 +1243,7 @@ body{display:block!important;background:#fff!important}
 .abg-matrix{border-collapse:collapse;font-size:11px;min-width:100%}
 .abg-matrix th,.abg-matrix td{padding:4px 6px;text-align:center;white-space:nowrap;border:1px solid var(--brd)}
 .abg-matrix thead th{background:var(--c-neutral);color:var(--onAccent);font-size:11px;font-weight:600;position:sticky;top:0;z-index:2}
-.abg-matrix thead th.abg-grp{background:var(--sb);color:var(--sb-txt-on);font-size:11px;text-transform:uppercase;letter-spacing:.5px}
+.abg-matrix thead th.abg-grp{background:var(--mx-head);color:var(--mx-head-txt);font-size:11px;text-transform:uppercase;letter-spacing:.5px}
 .abg-matrix tbody th{text-align:left;font-weight:600;background:var(--bg);position:sticky;left:0;z-index:1;font-size:11px}
 .abg-matrix tbody th .abg-n{display:block;font-size:11px;color:var(--txtL);font-weight:400}
 .abg-s{background:var(--c-ok-cell);color:var(--txt)}.abg-i{background:var(--c-warn-cell);color:var(--txt)}.abg-r{background:var(--c-alarm-cell);color:var(--txt)}.abg-na{background:var(--bg);color:var(--txtL)}
@@ -1353,6 +1407,9 @@ body{display:block!important;background:#fff!important}
 .m1c{background:var(--m1);color:var(--m1-on)}.m2c{background:var(--m2);color:var(--m2-on)}.m3c{background:var(--m3);color:var(--m3-on)}.m4c{background:var(--m4);color:var(--m4-on)}.m5c{background:var(--m5);color:var(--m5-on)}
 .m1c,.m2c,.m3c,.m4c,.m5c{display:inline-block;padding:2px 6px;border-radius:4px;font-size:11px;font-weight:600}
 .aud-type-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px;margin-bottom:20px}
+/* 1.2 (pagini incarcate) - cardurile de categorie sub butonul „+ Audit nou” */
+.aud-new-box{border:1px solid var(--brd);border-radius:var(--rL);background:var(--card);padding:12px 14px 2px;margin-bottom:14px}.aud-new-h{font-size:13px;font-weight:600;margin-bottom:10px}
+.aud-new-box .aud-type-grid{margin-bottom:12px}
 .aud-type-card{background:var(--card);border:1px solid var(--brd);border-radius:10px;padding:16px;cursor:pointer;transition:all .2s;text-align:center}
 .aud-type-card:hover{border-color:var(--brd-strong)}   /* K7 (D5, corectura 3 a lui Fable): fara ridicare si fara umbra; semnul de hover e chenarul, ca la .kc[onclick] */
 .aud-type-card .aud-tc-icon{margin-bottom:8px;line-height:0}
@@ -1536,6 +1593,14 @@ body{display:block!important;background:#fff!important}
 #app-mn .des-note{margin-top:8px;font-size:11px}#app-mn .des-mb10{margin-bottom:10px}#app-mn .des-unit{font-weight:400;color:inherit;opacity:.75;font-size:11px}
 #app-mn .des-warn{font-style:italic;color:var(--c-warn-ink);font-size:11px}#app-mn .des-warn2{font-size:11px;color:var(--c-warn-ink);font-style:italic}
 #app-mn .des-kg{font-size:11px;opacity:.7}#app-mn .des-intro{font-size:11px;margin-bottom:10px}#app-mn .des-hl{color:var(--c-neutral);font-weight:600}
+/* 1.2 (paginile incarcate) - grila de cantitati mai densa: denumirea codului pe un singur rand (intreaga in title), totalul pe un rand */
+#app-mn .des-gridwrap .dt td:first-child{min-width:170px;max-width:190px}
+#app-mn .des-gridwrap .dt td:first-child :is(.des-sub,.des-warn2){display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#app-mn .des-gridwrap .dt td:first-child br{display:none}
+#app-mn .des-gridwrap .dt :is(td,th){padding:6px 4px}
+#app-mn .des-gridwrap .dt :is(td,th):first-child{padding-left:10px}
+#app-mn .des-gridwrap .dt th.des-r65{min-width:56px}
+#app-mn .des-gridwrap .dt td:last-child{white-space:nowrap;padding-right:10px}
 #app-mn .des-in{width:100%;padding:4px 3px;border:1px solid var(--brd);border-radius:4px;font-size:11px;text-align:right;font-family:var(--f)}
 #app-mn .des-r80{text-align:right;min-width:80px}#app-mn .des-r65{text-align:right;min-width:65px}#app-mn .des-rmono{text-align:right;font-family:monospace}
 #app-mn .des-rbig{text-align:right;font-weight:700;color:var(--c-warn-ink);font-size:14px}
@@ -1547,7 +1612,9 @@ body{display:block!important;background:#fff!important}
 #app-mn .des-cat{display:inline-block;padding:2px 8px;border-radius:8px;font-size:11px;font-weight:600}
 
 /* 1.0+ J6c (sistemul J) - Statistici: stilurile de pe pagina pe clase, cu aceleasi valori, prefixul #app-mn ca la J6a */
-#app-mn .st-sm{font-size:12px}#app-mn .st-xs{font-size:11px}#app-mn .st-sub{font-size:11px;color:var(--txtL)}#app-mn .st-mut{color:var(--txtL)}
+#app-mn .st-pane .st-sumtbl th{white-space:normal;vertical-align:bottom}#app-mn .st-pane .st-sumtbl th:nth-child(2){min-width:170px}
+#app-mn .st-sumbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px;font-size:13px;color:var(--txtL)}#app-mn .st-sumbar>span{flex:1 1 320px}
+#app-mn .st-sm{font-size:12px}#app-mn .st-xs{font-size:11px}#app-mn .st-mut{color:var(--txtL)}#app-mn .st-part{color:var(--c-warn-ink)}
 #app-mn .st-lbl{font-size:11px;color:var(--txtL);font-weight:400}#app-mn .st-note{font-size:11px;color:var(--txtL);margin-top:6px}
 #app-mn .st-warn{font-size:11px;color:var(--c-warn);margin-top:6px}#app-mn .st-intro{margin-bottom:10px;font-size:11px}
 #app-mn .st-scroll{overflow-x:auto}#app-mn .st-scroll6{overflow-x:auto;margin-top:6px}
@@ -1734,6 +1801,11 @@ body{display:block!important;background:#fff!important}
 #app-mn .icd-taright-b700-w130{text-align:right;font-weight:700;width:130px}
 
 /* 1.0+ J7e (sistemul J) - Expuneri (AES): stilurile de pe pagina pe clase, cu aceleasi valori, prefixul #app-mn ca la J6a */
+#app-mn details.aes-find>summary{list-style:none;cursor:pointer}
+#app-mn details.aes-find>summary::-webkit-details-marker{display:none}
+#app-mn details.aes-find:not([open])>summary{border-bottom:0}
+#app-mn .aes-find-n{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--txtL)}
+#app-mn details.aes-find[open] .aes-find-n svg:last-child{transform:rotate(180deg)}
 #app-mn .aes-fs12-b600-ctxtL-curpointer-mb6{font-size:12px;font-weight:600;color:var(--txtL);cursor:pointer;margin-bottom:6px}
 #app-mn .aes-mb12{margin-bottom:12px}
 #app-mn .aes-mb14{margin-bottom:14px}
@@ -2534,3 +2606,134 @@ body small.hlp-dprev{color:var(--txtL);font-size:11px;display:block;margin-top:2
 #app-mn .chr-rel{position:relative}
 #user-pill{position:relative}
 #btn-save,#btn-bkp{font-size:14px}
+/* 1.2 - limba in primul pas al wizard-ului */
+:is(#wiz-ov,#postwiz-ov) .wz-lang{display:flex;align-items:center;justify-content:flex-end;gap:10px;margin:0 0 8px}
+:is(#wiz-ov,#postwiz-ov) .wz-lang-l{font-size:13px;font-weight:600;color:var(--txtL)}
+/* 1.2 - panoul „De facut” al paginii principale a Autocontrolului; perioada ca pastile (Prezentare, Planificare) */
+#app-mn .ac-todo .ph{align-items:baseline;justify-content:flex-start;gap:10px;flex-wrap:wrap}
+#app-mn .ac-todo-sub{font-size:13px;color:var(--txtL)}
+#app-mn .ac-todo .acm-row{padding:7px 0}
+#app-mn .ac-filters .fg.ac-per{flex:none;max-width:none;min-width:0}
+#app-mn .ac-per .tabbar{flex-wrap:nowrap}
+/* 1.2 - harta de risc legata de planificare: starea zonei in tabelul hartii, randul de sinteza din „De facut”, zonele din Planificare */
+#app-mn .acs-risk-late{font-size:11px;color:var(--c-alarm);display:flex;align-items:center;gap:4px;margin-top:2px}
+#app-mn .ac-todo-risk{font-size:13px;color:var(--txtL);margin-top:6px;padding-top:8px;border-top:1px solid var(--brd-soft)}
+#app-mn .ac-risk-item .ac-plan-sub{margin-left:0}
+/* 1.2 - Calendar: de unde vin raportarile nationale (fraza de sub randul de butoane) */
+#app-mn .cal-natnote{font-size:13px;color:var(--txtL);margin:-4px 0 14px;text-align:right}
+#app-mn .cal-natnote-a{font-weight:600}
+/* 1.2 (comparatia cu CPIAAM 14.27, grupul 4) - cardul „Cel putin MDR” de pe Antibiograma e buton; button.kc (0.38 P2, cardurile Autocontrolului)
+   scoate bordurile, deci aici se pun la loc ca la celelalte carduri din grila (dunga de sus neutra) */
+#app-mn button.kc.abg-mdr{border:1px solid var(--brd);border-top:3px solid var(--c-neutral)}
+#app-mn button.kc.abg-mdr:hover{border-left-color:var(--brd-strong);border-right-color:var(--brd-strong);border-bottom-color:var(--brd-strong)}
+/* Filtrele pe telefon (15.12.2026, cererea userului): sub 768 px .ac-filters trece pe coloana, dar pastra align-items:flex-end de pe desktop
+   (si center pe Instruire / Documente), deci campurile stateau lipite de dreapta, cu un gol in stanga. Acum campurile iau tot randul, iar
+   butoanele si etichetele raman la stanga; regula sta la sfarsit ca sa bata #app-mn .in-bar14 / .doc-dflex-… (aceeasi specificitate) */
+@media(max-width:768px){#app-mn .ac-filters{align-items:flex-start}#app-mn .ac-filters>.fg,#app-mn .ac-filters>select,#app-mn .ac-filters>input{align-self:stretch}}
+/* 1.2 (PLAN_TEME) - cardul „Aspect” din Configurare (config_page.js, _cfgAspectCard): grila temelor, cele trei mostre (culorile lor sunt in blocul TEME,
+   generat), etichetele randurilor. Butonul ales are chenarul de 2 px in culoarea temei. */
+.th-lbl{font-size:13px;font-weight:600;color:var(--txt);margin:14px 0 6px}
+.th-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.th-sw{display:flex;align-items:center;gap:8px;min-height:40px;padding:6px 10px;border:1px solid var(--brd-strong);border-radius:var(--r);background:var(--card);color:var(--txt);font:inherit;font-size:13px;text-align:left;cursor:pointer}
+.th-sw:hover{border-color:var(--c-neutral)}
+.th-sw.on{border-color:var(--c-neutral);box-shadow:inset 0 0 0 2px var(--c-neutral);font-weight:600}
+.th-dots{display:inline-flex;gap:3px;flex:none}
+.th-dots i{display:block;width:14px;height:14px;border-radius:50%;border:1px solid var(--brd-strong)}
+.th-note{font-size:12px;color:var(--txtL);margin-top:8px}
+/* 1.2 (PLAN_TEME) - anuntul despre teme de pe dashboard (dashboard.js, dashThemeHintHTML): textul ia randul, butoanele raman in dreapta; pe telefon trec dedesubt */
+.ib.th-hint{align-items:center;flex-wrap:wrap;margin-bottom:14px}
+.th-hint-t{flex:1 1 320px}
+.th-hint-act{display:flex;gap:8px;flex:none;flex-wrap:wrap}
+/* TEME (generat de dev-tools/eu-tools/teme_css.js din dev-tools/eu-tools/ref/teme/culori-teme.json; nu se editeaza) */
+/* Bleumarin */
+html[data-theme="bleumarin"]{--bg:#F0F3F7;--card:#FFFFFF;--bg2:#DFE5EE;--bgAlt:#DFE5EE;--color-background-secondary:#DFE5EE;--txt:#0B1A36;--txtL:#545F72;--color-text-secondary:#545F72;--brd:#C4CEE0;--brd-soft:#E2E7F0;--brd-strong:#7B8493;--c-neutral:#1C4286;--onAccent:#FFFFFF;--c-neutral-bg:#DFE5EE;--c-neutral-line:#A3AEC1;--c-chart-text:#545F72;--c-chart-grid:rgba(11,26,54,0.08);--c-ok:#187456;--c-warn-ink:#8B5C11;--c-alarm:#B53E0F;--mx-head:#1C4286;--mx-head-txt:#FFFFFF;--mx-head-line:#45649C}
+html[data-theme="bleumarin"][data-menu="alb"]{--sb:#FFFFFF;--sb-txt:#0B1A36;--sb-label:#545F72;--sb-sel:#E8ECF3;--sb-txt-on:#1C4286;--sb-line:#C4CEE0;--sb-hover:#F1F4F8;--sb-hover-soft:#F1F4F8;--sb-tint:transparent;--sb-count:#DFE5EE;--sb-count-hover:#CDD5E4;--sb-dim:#6F7784;--sb-mark:#1C4286}
+html[data-theme="bleumarin"][data-menu="nuantat"]{--sb:#EDF0F5;--sb-txt:#0B1A36;--sb-label:#545F72;--sb-sel:#D2D9E7;--sb-txt-on:#1C4286;--sb-line:#C4CEE0;--sb-hover:#DFE5EE;--sb-hover-soft:#DFE5EE;--sb-tint:transparent;--sb-count:#DFE5EE;--sb-count-hover:#CDD5E4;--sb-dim:#666E7A;--sb-mark:#1C4286}
+html[data-theme="bleumarin"][data-menu="colorat"]{--sb:#1C4286;--sb-txt:#FFFFFF;--sb-label:#C6D0E1;--sb-sel:#45649C;--sb-txt-on:#FFFFFF;--sb-line:rgba(255,255,255,.14);--sb-hover:rgba(255,255,255,.10);--sb-hover-soft:rgba(255,255,255,.08);--sb-tint:rgba(255,255,255,.05);--sb-count:rgba(255,255,255,.14);--sb-count-hover:rgba(255,255,255,.2);--sb-dim:#A4B3CF;--sb-mark:#FFFFFF}
+html[data-theme="bleumarin"] .dark{--bg:#0F1B2F;--card:#1B2639;--bg2:#1D293B;--bgAlt:#1D293B;--color-background-secondary:#1D293B;--txt:#EFF2F7;--txtL:#A5ACB5;--color-text-secondary:#A5ACB5;--brd:#384252;--brd-soft:#2A3446;--brd-strong:#68707E;--c-neutral:#9EAFCC;--onAccent:#0B1423;--c-neutral-bg:#1D293D;--c-neutral-line:#596270;--c-chart-text:#A5ACB5;--c-chart-grid:rgba(239,242,247,0.16);--mx-head:#193972;--mx-head-txt:#FFFFFF;--mx-head-line:#425D8B;--sb:#0B1321;--sb-txt:#EFF2F7;--sb-label:#9EA5AF;--sb-sel:#2B374B;--sb-txt-on:#EFF2F7;--sb-line:rgba(255,255,255,.08);--sb-hover:rgba(255,255,255,.08);--sb-hover-soft:rgba(255,255,255,.07);--sb-tint:rgba(255,255,255,.04);--sb-count:rgba(255,255,255,.1);--sb-count-hover:rgba(255,255,255,.14);--sb-dim:#9499A1;--sb-mark:#98A9C8}
+html[data-theme="bleumarin"][data-menu="colorat"] .dark{--sb:#193972;--sb-txt:#FFFFFF;--sb-label:#C6CEDC;--sb-sel:#425D8B;--sb-txt-on:#FFFFFF;--sb-line:rgba(255,255,255,.14);--sb-hover:rgba(255,255,255,.10);--sb-hover-soft:rgba(255,255,255,.08);--sb-tint:rgba(255,255,255,.05);--sb-count:rgba(255,255,255,.14);--sb-count-hover:rgba(255,255,255,.2);--sb-dim:#A3B0C7;--sb-mark:#FFFFFF}
+/* Mare */
+html[data-theme="mare"]{--bg:#ECF6F9;--card:#FFFFFF;--bg2:#DCEAEF;--bgAlt:#DCEAEF;--color-background-secondary:#DCEAEF;--txt:#02202C;--txtL:#4E636B;--color-text-secondary:#4E636B;--brd:#BED5DD;--brd-soft:#DFEAEE;--brd-strong:#76888F;--c-neutral:#064F6E;--onAccent:#FFFFFF;--c-neutral-bg:#DCEAEF;--c-neutral-line:#9CB4BD;--c-chart-text:#4E636B;--c-chart-grid:rgba(2,32,44,0.08);--c-ok:#187656;--c-warn-ink:#8E5E10;--c-alarm:#B83F0E;--mx-head:#064F6E;--mx-head-txt:#FFFFFF;--mx-head-line:#336F88}
+html[data-theme="mare"][data-menu="alb"]{--sb:#FFFFFF;--sb-txt:#02202C;--sb-label:#4E636B;--sb-sel:#E6EDF1;--sb-txt-on:#064F6E;--sb-line:#BED5DD;--sb-hover:#F0F4F6;--sb-hover-soft:#F0F4F6;--sb-tint:transparent;--sb-count:#DCE6EB;--sb-count-hover:#C8D8DF;--sb-dim:#69797F;--sb-mark:#064F6E}
+html[data-theme="mare"][data-menu="nuantat"]{--sb:#EBF1F3;--sb-txt:#02202C;--sb-label:#4E636B;--sb-sel:#CDDCE2;--sb-txt-on:#064F6E;--sb-line:#BED5DD;--sb-hover:#DCE6EB;--sb-hover-soft:#DCE6EB;--sb-tint:transparent;--sb-count:#DCE6EB;--sb-count-hover:#C8D8DF;--sb-dim:#617075;--sb-mark:#064F6E}
+html[data-theme="mare"][data-menu="colorat"]{--sb:#064F6E;--sb-txt:#FFFFFF;--sb-label:#C1D3DB;--sb-sel:#336F88;--sb-txt-on:#FFFFFF;--sb-line:rgba(255,255,255,.14);--sb-hover:rgba(255,255,255,.10);--sb-hover-soft:rgba(255,255,255,.08);--sb-tint:rgba(255,255,255,.05);--sb-count:rgba(255,255,255,.14);--sb-count-hover:rgba(255,255,255,.2);--sb-dim:#A0BDC8;--sb-mark:#FFFFFF}
+html[data-theme="mare"] .dark{--bg:#0A1E28;--card:#162933;--bg2:#192C35;--bgAlt:#192C35;--color-background-secondary:#192C35;--txt:#EEF3F5;--txtL:#A4AEB2;--color-text-secondary:#A4AEB2;--brd:#34444D;--brd-soft:#253740;--brd-strong:#647279;--c-neutral:#94B3C1;--onAccent:#07151C;--c-neutral-bg:#182C36;--c-neutral-line:#55646B;--c-chart-text:#A4AEB2;--c-chart-grid:rgba(238,243,245,0.16);--mx-head:#06435E;--mx-head-txt:#FFFFFF;--mx-head-line:#33657B;--sb:#07151C;--sb-txt:#EEF3F5;--sb-label:#9CA6AB;--sb-sel:#263B45;--sb-txt-on:#EEF3F5;--sb-line:rgba(255,255,255,.08);--sb-hover:rgba(255,255,255,.08);--sb-hover-soft:rgba(255,255,255,.07);--sb-tint:rgba(255,255,255,.04);--sb-count:rgba(255,255,255,.1);--sb-count-hover:rgba(255,255,255,.14);--sb-dim:#929A9E;--sb-mark:#8DAEBD}
+html[data-theme="mare"][data-menu="colorat"] .dark{--sb:#06435E;--sb-txt:#FFFFFF;--sb-label:#C1D0D7;--sb-sel:#33657B;--sb-txt-on:#FFFFFF;--sb-line:rgba(255,255,255,.14);--sb-hover:rgba(255,255,255,.10);--sb-hover-soft:rgba(255,255,255,.08);--sb-tint:rgba(255,255,255,.05);--sb-count:rgba(255,255,255,.14);--sb-count-hover:rgba(255,255,255,.2);--sb-dim:#9BB4BF;--sb-mark:#FFFFFF}
+/* Padure */
+html[data-theme="padure"]{--bg:#EFF4EF;--card:#FFFFFF;--bg2:#DBE6E0;--bgAlt:#DBE6E0;--color-background-secondary:#DBE6E0;--txt:#00201C;--txtL:#4D6360;--color-text-secondary:#4D6360;--brd:#BDD1CB;--brd-soft:#DEE8E5;--brd-strong:#758783;--c-neutral:#004F46;--onAccent:#FFFFFF;--c-neutral-bg:#DBE6E0;--c-neutral-line:#9BB1AC;--c-chart-text:#4D6360;--c-chart-grid:rgba(0,32,28,0.08);--c-ok:#177352;--c-warn-ink:#895C10;--c-alarm:#B23E0D;--mx-head:#004F46;--mx-head-txt:#FFFFFF;--mx-head-line:#2E6F67}
+html[data-theme="padure"][data-menu="alb"]{--sb:#FFFFFF;--sb-txt:#00201C;--sb-label:#4D6360;--sb-sel:#E6EDED;--sb-txt-on:#004F46;--sb-line:#BDD1CB;--sb-hover:#F0F4F4;--sb-hover-soft:#F0F4F4;--sb-tint:transparent;--sb-count:#DBE6E5;--sb-count-hover:#C7D8D6;--sb-dim:#697A76;--sb-mark:#004F46}
+html[data-theme="padure"][data-menu="nuantat"]{--sb:#EBF1F0;--sb-txt:#00201C;--sb-label:#4D6360;--sb-sel:#CCDCDA;--sb-txt-on:#004F46;--sb-line:#BDD1CB;--sb-hover:#DBE6E5;--sb-hover-soft:#DBE6E5;--sb-tint:transparent;--sb-count:#DBE6E5;--sb-count-hover:#C7D8D6;--sb-dim:#61706D;--sb-mark:#004F46}
+html[data-theme="padure"][data-menu="colorat"]{--sb:#004F46;--sb-txt:#FFFFFF;--sb-label:#BFD3D1;--sb-sel:#2E6F67;--sb-txt-on:#FFFFFF;--sb-line:rgba(255,255,255,.14);--sb-hover:rgba(255,255,255,.10);--sb-hover-soft:rgba(255,255,255,.08);--sb-tint:rgba(255,255,255,.05);--sb-count:rgba(255,255,255,.14);--sb-count-hover:rgba(255,255,255,.2);--sb-dim:#99B9B5;--sb-mark:#FFFFFF}
+html[data-theme="padure"] .dark{--bg:#081E1E;--card:#142929;--bg2:#172C2C;--bgAlt:#172C2C;--color-background-secondary:#172C2C;--txt:#EDF3F2;--txtL:#A2ADAD;--color-text-secondary:#A2ADAD;--brd:#324444;--brd-soft:#233737;--brd-strong:#637271;--c-neutral:#94B5B1;--onAccent:#061717;--c-neutral-bg:#162C2C;--c-neutral-line:#546463;--c-chart-text:#A2ADAD;--c-chart-grid:rgba(237,243,242,0.16);--mx-head:#01433C;--mx-head-txt:#FFFFFF;--mx-head-line:#2F655F;--sb:#061515;--sb-txt:#EDF3F2;--sb-label:#9BA6A6;--sb-sel:#243B3A;--sb-txt-on:#EDF3F2;--sb-line:rgba(255,255,255,.08);--sb-hover:rgba(255,255,255,.08);--sb-hover-soft:rgba(255,255,255,.07);--sb-tint:rgba(255,255,255,.04);--sb-count:rgba(255,255,255,.1);--sb-count-hover:rgba(255,255,255,.14);--sb-dim:#919A9A;--sb-mark:#8BAFAB}
+html[data-theme="padure"][data-menu="colorat"] .dark{--sb:#01433C;--sb-txt:#FFFFFF;--sb-label:#C0D0CE;--sb-sel:#2F655F;--sb-txt-on:#FFFFFF;--sb-line:rgba(255,255,255,.14);--sb-hover:rgba(255,255,255,.10);--sb-hover-soft:rgba(255,255,255,.08);--sb-tint:rgba(255,255,255,.05);--sb-count:rgba(255,255,255,.14);--sb-count-hover:rgba(255,255,255,.2);--sb-dim:#99B4B1;--sb-mark:#FFFFFF}
+/* Maslin */
+html[data-theme="maslin"]{--bg:#FFF9E0;--card:#FFFFFF;--bg2:#F3EED4;--bgAlt:#F3EED4;--color-background-secondary:#F3EED4;--txt:#222314;--txtL:#64655B;--color-text-secondary:#64655B;--brd:#DDD9BD;--brd-soft:#EEECDE;--brd-strong:#8B8A7C;--c-neutral:#555832;--onAccent:#FFFFFF;--c-neutral-bg:#F3EED4;--c-neutral-line:#BBB89F;--c-chart-text:#64655B;--c-chart-grid:rgba(34,35,20,0.08);--c-ok:#1A7A57;--c-alarm:#BF400C;--mx-head:#555832;--mx-head-txt:#FFFFFF;--mx-head-line:#747657}
+html[data-theme="maslin"][data-menu="alb"]{--sb:#FFFFFF;--sb-txt:#222314;--sb-label:#64655B;--sb-sel:#EEEEEB;--sb-txt-on:#555832;--sb-line:#DDD9BD;--sb-hover:#F5F5F3;--sb-hover-soft:#F5F5F3;--sb-tint:transparent;--sb-count:#E7E8E2;--sb-count-hover:#DADAD2;--sb-dim:#78776B;--sb-mark:#555832}
+html[data-theme="maslin"][data-menu="nuantat"]{--sb:#F1F2EF;--sb-txt:#222314;--sb-label:#64655B;--sb-sel:#DDDED6;--sb-txt-on:#555832;--sb-line:#DDD9BD;--sb-hover:#E7E8E2;--sb-hover-soft:#E7E8E2;--sb-tint:transparent;--sb-count:#E7E8E2;--sb-count-hover:#DADAD2;--sb-dim:#6F6E63;--sb-mark:#555832}
+html[data-theme="maslin"][data-menu="colorat"]{--sb:#555832;--sb-txt:#FFFFFF;--sb-label:#D5D5CC;--sb-sel:#747657;--sb-txt-on:#FFFFFF;--sb-line:rgba(255,255,255,.14);--sb-hover:rgba(255,255,255,.10);--sb-hover-soft:rgba(255,255,255,.08);--sb-tint:rgba(255,255,255,.05);--sb-count:rgba(255,255,255,.14);--sb-count-hover:rgba(255,255,255,.2);--sb-dim:#CACBBF;--sb-mark:#FFFFFF}
+html[data-theme="maslin"] .dark{--bg:#1E2119;--card:#292C25;--bg2:#2C2E27;--bgAlt:#2C2E27;--color-background-secondary:#2C2E27;--txt:#F3F3F1;--txtL:#B0B1AD;--color-text-secondary:#B0B1AD;--brd:#444740;--brd-soft:#373A33;--brd-strong:#747670;--c-neutral:#AEB09D;--onAccent:#141510;--c-neutral-bg:#2A2C24;--c-neutral-line:#646660;--c-chart-text:#B0B1AD;--c-chart-grid:rgba(243,243,241,0.16);--mx-head:#484B2C;--mx-head-txt:#FFFFFF;--mx-head-line:#696B52;--sb:#151712;--sb-txt:#F3F3F1;--sb-label:#A6A7A3;--sb-sel:#3B3D35;--sb-txt-on:#F3F3F1;--sb-line:rgba(255,255,255,.08);--sb-hover:rgba(255,255,255,.08);--sb-hover-soft:rgba(255,255,255,.07);--sb-tint:rgba(255,255,255,.04);--sb-count:rgba(255,255,255,.1);--sb-count-hover:rgba(255,255,255,.14);--sb-dim:#9A9B98;--sb-mark:#AEB09D}
+html[data-theme="maslin"][data-menu="colorat"] .dark{--sb:#484B2C;--sb-txt:#FFFFFF;--sb-label:#D1D2CA;--sb-sel:#696B52;--sb-txt-on:#FFFFFF;--sb-line:rgba(255,255,255,.14);--sb-hover:rgba(255,255,255,.10);--sb-hover-soft:rgba(255,255,255,.08);--sb-tint:rgba(255,255,255,.05);--sb-count:rgba(255,255,255,.14);--sb-count-hover:rgba(255,255,255,.2);--sb-dim:#B7B8AC;--sb-mark:#FFFFFF}
+/* Pamant */
+html[data-theme="pamant"]{--bg:#F6F2EE;--card:#FFFFFF;--bg2:#EAE2DB;--bgAlt:#EAE2DB;--color-background-secondary:#EAE2DB;--txt:#301410;--txtL:#6E5B58;--color-text-secondary:#6E5B58;--brd:#DBC9C2;--brd-soft:#EDE4E1;--brd-strong:#8F807C;--c-neutral:#793327;--onAccent:#FFFFFF;--c-neutral-bg:#EAE2DB;--c-neutral-line:#BCA8A2;--c-chart-text:#6E5B58;--c-chart-grid:rgba(48,20,16,0.08);--c-ok:#1C7352;--c-warn-ink:#8C5B0F;--c-alarm:#B53D0C;--mx-head:#793327;--mx-head-txt:#FFFFFF;--mx-head-line:#91584E}
+html[data-theme="pamant"][data-menu="alb"]{--sb:#FFFFFF;--sb-txt:#301410;--sb-label:#6E5B58;--sb-sel:#F2EBE9;--sb-txt-on:#793327;--sb-line:#DBC9C2;--sb-hover:#F7F3F2;--sb-hover-soft:#F7F3F2;--sb-tint:transparent;--sb-count:#ECE2E1;--sb-count-hover:#E2D2CF;--sb-dim:#817370;--sb-mark:#793327}
+html[data-theme="pamant"][data-menu="nuantat"]{--sb:#F4EFEE;--sb-txt:#301410;--sb-label:#6E5B58;--sb-sel:#E4D6D4;--sb-txt-on:#793327;--sb-line:#DBC9C2;--sb-hover:#ECE2E1;--sb-hover-soft:#ECE2E1;--sb-tint:transparent;--sb-count:#ECE2E1;--sb-count-hover:#E2D2CF;--sb-dim:#776A67;--sb-mark:#793327}
+html[data-theme="pamant"][data-menu="colorat"]{--sb:#793327;--sb-txt:#FFFFFF;--sb-label:#DECCC9;--sb-sel:#91584E;--sb-txt-on:#FFFFFF;--sb-line:rgba(255,255,255,.14);--sb-hover:rgba(255,255,255,.10);--sb-hover-soft:rgba(255,255,255,.08);--sb-tint:rgba(255,255,255,.05);--sb-count:rgba(255,255,255,.14);--sb-count-hover:rgba(255,255,255,.2);--sb-dim:#CCB1AD;--sb-mark:#FFFFFF}
+html[data-theme="pamant"] .dark{--bg:#281716;--card:#332322;--bg2:#352524;--bgAlt:#352524;--color-background-secondary:#352524;--txt:#F6F1F0;--txtL:#B3AAA9;--color-text-secondary:#B3AAA9;--brd:#4D3E3E;--brd-soft:#403130;--brd-strong:#796D6D;--c-neutral:#C6A8A3;--onAccent:#1E1111;--c-neutral-bg:#372524;--c-neutral-line:#6B5E5E;--c-chart-text:#B3AAA9;--c-chart-grid:rgba(246,241,240,0.16);--mx-head:#662C22;--mx-head-txt:#FFFFFF;--mx-head-line:#82524A;--sb:#1C100F;--sb-txt:#F6F1F0;--sb-label:#ACA3A2;--sb-sel:#453331;--sb-txt-on:#F6F1F0;--sb-line:rgba(255,255,255,.08);--sb-hover:rgba(255,255,255,.08);--sb-hover-soft:rgba(255,255,255,.07);--sb-tint:rgba(255,255,255,.04);--sb-count:rgba(255,255,255,.1);--sb-count-hover:rgba(255,255,255,.14);--sb-dim:#9F9796;--sb-mark:#C2A29C}
+html[data-theme="pamant"][data-menu="colorat"] .dark{--sb:#662C22;--sb-txt:#FFFFFF;--sb-label:#D9CAC8;--sb-sel:#82524A;--sb-txt-on:#FFFFFF;--sb-line:rgba(255,255,255,.14);--sb-hover:rgba(255,255,255,.10);--sb-hover-soft:rgba(255,255,255,.08);--sb-tint:rgba(255,255,255,.05);--sb-count:rgba(255,255,255,.14);--sb-count-hover:rgba(255,255,255,.2);--sb-dim:#C2ABA7;--sb-mark:#FFFFFF}
+/* Visina */
+html[data-theme="visina"]{--bg:#FEF0F3;--card:#FFFFFF;--bg2:#F5E1E6;--bgAlt:#F5E1E6;--color-background-secondary:#F5E1E6;--txt:#320817;--txtL:#70525D;--color-text-secondary:#70525D;--brd:#E4C4CE;--brd-soft:#F2E2E7;--brd-strong:#947A83;--c-neutral:#7D133A;--onAccent:#FFFFFF;--c-neutral-bg:#F5E1E6;--c-neutral-line:#C4A2AD;--c-chart-text:#70525D;--c-chart-grid:rgba(50,8,23,0.08);--c-ok:#1C7555;--c-warn-ink:#8E5C0F;--c-alarm:#B83D0D;--mx-head:#7D133A;--mx-head-txt:#FFFFFF;--mx-head-line:#943D5D}
+html[data-theme="visina"][data-menu="alb"]{--sb:#FFFFFF;--sb-txt:#320817;--sb-label:#70525D;--sb-sel:#F2E7EB;--sb-txt-on:#7D133A;--sb-line:#E4C4CE;--sb-hover:#F7F1F3;--sb-hover-soft:#F7F1F3;--sb-tint:transparent;--sb-count:#EDDEE3;--sb-count-hover:#E2CBD4;--sb-dim:#887079;--sb-mark:#7D133A}
+html[data-theme="visina"][data-menu="nuantat"]{--sb:#F5ECEF;--sb-txt:#320817;--sb-label:#70525D;--sb-sel:#E5D0D8;--sb-txt-on:#7D133A;--sb-line:#E4C4CE;--sb-hover:#EDDEE3;--sb-hover-soft:#EDDEE3;--sb-tint:transparent;--sb-count:#EDDEE3;--sb-count-hover:#E2CBD4;--sb-dim:#7C666E;--sb-mark:#7D133A}
+html[data-theme="visina"][data-menu="colorat"]{--sb:#7D133A;--sb-txt:#FFFFFF;--sb-label:#DFC4CE;--sb-sel:#943D5D;--sb-txt-on:#FFFFFF;--sb-line:rgba(255,255,255,.14);--sb-hover:rgba(255,255,255,.10);--sb-hover-soft:rgba(255,255,255,.08);--sb-tint:rgba(255,255,255,.05);--sb-count:rgba(255,255,255,.14);--sb-count-hover:rgba(255,255,255,.2);--sb-dim:#CBA1B0;--sb-mark:#FFFFFF}
+html[data-theme="visina"] .dark{--bg:#290F1B;--card:#341B26;--bg2:#361D29;--bgAlt:#361D29;--color-background-secondary:#361D29;--txt:#F6EEF1;--txtL:#B1A4A9;--color-text-secondary:#B1A4A9;--brd:#4D3842;--brd-soft:#412A34;--brd-strong:#796870;--c-neutral:#CDA3B3;--onAccent:#240D18;--c-neutral-bg:#381D2A;--c-neutral-line:#6B5962;--c-chart-text:#B1A4A9;--c-chart-grid:rgba(246,238,241,0.16);--mx-head:#6A1132;--mx-head-txt:#FFFFFF;--mx-head-line:#853C57;--sb:#1D0B13;--sb-txt:#F6EEF1;--sb-label:#AC9EA4;--sb-sel:#462A37;--sb-txt-on:#F6EEF1;--sb-line:rgba(255,255,255,.08);--sb-hover:rgba(255,255,255,.08);--sb-hover-soft:rgba(255,255,255,.07);--sb-tint:rgba(255,255,255,.04);--sb-count:rgba(255,255,255,.1);--sb-count-hover:rgba(255,255,255,.14);--sb-dim:#9F9398;--sb-mark:#C698AA}
+html[data-theme="visina"][data-menu="colorat"] .dark{--sb:#6A1132;--sb-txt:#FFFFFF;--sb-label:#DAC4CC;--sb-sel:#853C57;--sb-txt-on:#FFFFFF;--sb-line:rgba(255,255,255,.14);--sb-hover:rgba(255,255,255,.10);--sb-hover-soft:rgba(255,255,255,.08);--sb-tint:rgba(255,255,255,.05);--sb-count:rgba(255,255,255,.14);--sb-count-hover:rgba(255,255,255,.2);--sb-dim:#C3A0AD;--sb-mark:#FFFFFF}
+/* Liliac */
+html[data-theme="liliac"]{--bg:#F3F2F6;--card:#FFFFFF;--bg2:#E4E2EC;--bgAlt:#E4E2EC;--color-background-secondary:#E4E2EC;--txt:#201A36;--txtL:#635F72;--color-text-secondary:#635F72;--brd:#CFCBDE;--brd-soft:#E7E5EF;--brd-strong:#868393;--c-neutral:#4F4086;--onAccent:#FFFFFF;--c-neutral-bg:#E4E2EC;--c-neutral-line:#B0ABC0;--c-chart-text:#635F72;--c-chart-grid:rgba(32,26,54,0.08);--c-ok:#1B7356;--c-warn-ink:#8B5C11;--c-alarm:#B33D10;--mx-head:#4F4086;--mx-head-txt:#FFFFFF;--mx-head-line:#6F629C}
+html[data-theme="liliac"][data-menu="alb"]{--sb:#FFFFFF;--sb-txt:#201A36;--sb-label:#635F72;--sb-sel:#EDECF3;--sb-txt-on:#4F4086;--sb-line:#CFCBDE;--sb-hover:#F4F4F8;--sb-hover-soft:#F4F4F8;--sb-tint:transparent;--sb-count:#E6E4EE;--sb-count-hover:#D8D5E4;--sb-dim:#777583;--sb-mark:#4F4086}
+html[data-theme="liliac"][data-menu="nuantat"]{--sb:#F1F0F5;--sb-txt:#201A36;--sb-label:#635F72;--sb-sel:#DCD9E7;--sb-txt-on:#4F4086;--sb-line:#CFCBDE;--sb-hover:#E6E4EE;--sb-hover-soft:#E6E4EE;--sb-tint:transparent;--sb-count:#E6E4EE;--sb-count-hover:#D8D5E4;--sb-dim:#6E6B79;--sb-mark:#4F4086}
+html[data-theme="liliac"][data-menu="colorat"]{--sb:#4F4086;--sb-txt:#FFFFFF;--sb-label:#D3CFE1;--sb-sel:#6F629C;--sb-txt-on:#FFFFFF;--sb-line:rgba(255,255,255,.14);--sb-hover:rgba(255,255,255,.10);--sb-hover-soft:rgba(255,255,255,.08);--sb-tint:rgba(255,255,255,.05);--sb-count:rgba(255,255,255,.14);--sb-count-hover:rgba(255,255,255,.2);--sb-dim:#BDB7D1;--sb-mark:#FFFFFF}
+html[data-theme="liliac"] .dark{--bg:#1D1A2F;--card:#282539;--bg2:#2B283B;--bgAlt:#2B283B;--color-background-secondary:#2B283B;--txt:#F3F2F7;--txtL:#AEACB6;--color-text-secondary:#AEACB6;--brd:#434152;--brd-soft:#363346;--brd-strong:#71707E;--c-neutral:#B1ABCA;--onAccent:#151323;--c-neutral-bg:#2B283D;--c-neutral-line:#636170;--c-chart-text:#AEACB6;--c-chart-grid:rgba(243,242,247,0.16);--mx-head:#433772;--mx-head-txt:#FFFFFF;--mx-head-line:#655B8B;--sb:#141221;--sb-txt:#F3F2F7;--sb-label:#A6A4AF;--sb-sel:#3A364B;--sb-txt-on:#F3F2F7;--sb-line:rgba(255,255,255,.08);--sb-hover:rgba(255,255,255,.08);--sb-hover-soft:rgba(255,255,255,.07);--sb-tint:rgba(255,255,255,.04);--sb-count:rgba(255,255,255,.1);--sb-count-hover:rgba(255,255,255,.14);--sb-dim:#9A98A1;--sb-mark:#ACA6C7}
+html[data-theme="liliac"][data-menu="colorat"] .dark{--sb:#433772;--sb-txt:#FFFFFF;--sb-label:#D0CDDC;--sb-sel:#655B8B;--sb-txt-on:#FFFFFF;--sb-line:rgba(255,255,255,.14);--sb-hover:rgba(255,255,255,.10);--sb-hover-soft:rgba(255,255,255,.08);--sb-tint:rgba(255,255,255,.05);--sb-count:rgba(255,255,255,.14);--sb-count-hover:rgba(255,255,255,.2);--sb-dim:#B4AFC7;--sb-mark:#FFFFFF}
+/* Ardezie */
+html[data-theme="ardezie"]{--bg:#F2F3F3;--card:#FFFFFF;--bg2:#E4E6E6;--bgAlt:#E4E6E6;--color-background-secondary:#E4E6E6;--txt:#151C1E;--txtL:#5B6062;--color-text-secondary:#5B6062;--brd:#CBCFD1;--brd-soft:#E5E7E8;--brd-strong:#818586;--c-neutral:#34454C;--onAccent:#FFFFFF;--c-neutral-bg:#E4E6E6;--c-neutral-line:#AAAFB1;--c-chart-text:#5B6062;--c-chart-grid:rgba(21,28,30,0.08);--c-ok:#1A7554;--c-warn-ink:#8D5D10;--c-alarm:#B63E0D;--mx-head:#34454C;--mx-head-txt:#FFFFFF;--mx-head-line:#59666C}
+html[data-theme="ardezie"][data-menu="alb"]{--sb:#FFFFFF;--sb-txt:#151C1E;--sb-label:#5B6062;--sb-sel:#EBECED;--sb-txt-on:#34454C;--sb-line:#CBCFD1;--sb-hover:#F3F4F4;--sb-hover-soft:#F3F4F4;--sb-tint:transparent;--sb-count:#E3E5E6;--sb-count-hover:#D2D6D8;--sb-dim:#737677;--sb-mark:#34454C}
+html[data-theme="ardezie"][data-menu="nuantat"]{--sb:#EFF0F1;--sb-txt:#151C1E;--sb-label:#5B6062;--sb-sel:#D6DADB;--sb-txt-on:#34454C;--sb-line:#CBCFD1;--sb-hover:#E3E5E6;--sb-hover-soft:#E3E5E6;--sb-tint:transparent;--sb-count:#E3E5E6;--sb-count-hover:#D2D6D8;--sb-dim:#6B6E6F;--sb-mark:#34454C}
+html[data-theme="ardezie"][data-menu="colorat"]{--sb:#34454C;--sb-txt:#FFFFFF;--sb-label:#CCD1D2;--sb-sel:#59666C;--sb-txt-on:#FFFFFF;--sb-line:rgba(255,255,255,.14);--sb-hover:rgba(255,255,255,.10);--sb-hover-soft:rgba(255,255,255,.08);--sb-tint:rgba(255,255,255,.05);--sb-count:rgba(255,255,255,.14);--sb-count-hover:rgba(255,255,255,.2);--sb-dim:#AEB5B7;--sb-mark:#FFFFFF}
+html[data-theme="ardezie"] .dark{--bg:#161C20;--card:#22272B;--bg2:#242A2D;--bgAlt:#242A2D;--color-background-secondary:#242A2D;--txt:#F1F2F2;--txtL:#A9ACAD;--color-text-secondary:#A9ACAD;--brd:#3E4346;--brd-soft:#303539;--brd-strong:#6B7072;--c-neutral:#A9B0B3;--onAccent:#111518;--c-neutral-bg:#242A2E;--c-neutral-line:#5E6365;--c-chart-text:#A9ACAD;--c-chart-grid:rgba(241,242,242,0.16);--mx-head:#2D3B41;--mx-head-txt:#FFFFFF;--mx-head-line:#535E63;--sb:#0F1416;--sb-txt:#F1F2F2;--sb-label:#A2A5A6;--sb-sel:#32383C;--sb-txt-on:#F1F2F2;--sb-line:rgba(255,255,255,.08);--sb-hover:rgba(255,255,255,.08);--sb-hover-soft:rgba(255,255,255,.07);--sb-tint:rgba(255,255,255,.04);--sb-count:rgba(255,255,255,.1);--sb-count-hover:rgba(255,255,255,.14);--sb-dim:#97999A;--sb-mark:#A3AAAE}
+html[data-theme="ardezie"][data-menu="colorat"] .dark{--sb:#2D3B41;--sb-txt:#FFFFFF;--sb-label:#CBCED0;--sb-sel:#535E63;--sb-txt-on:#FFFFFF;--sb-line:rgba(255,255,255,.14);--sb-hover:rgba(255,255,255,.10);--sb-hover-soft:rgba(255,255,255,.08);--sb-tint:rgba(255,255,255,.05);--sb-count:rgba(255,255,255,.14);--sb-count-hover:rgba(255,255,255,.2);--sb-dim:#ABB1B3;--sb-mark:#FFFFFF}
+/* Contrast */
+html[data-theme="contrast"]{--bg:#FFFFFF;--card:#FFFFFF;--bg2:#EFEFEF;--bgAlt:#EFEFEF;--color-background-secondary:#EFEFEF;--txt:#000000;--txtL:#3A3A3A;--color-text-secondary:#3A3A3A;--brd:#8A8A8A;--brd-soft:#C5C5C5;--brd-strong:#6B6B6B;--c-neutral:#000000;--onAccent:#FFFFFF;--c-neutral-bg:#EFEFEF;--c-neutral-line:#717171;--c-chart-text:#3A3A3A;--c-chart-grid:rgba(0,0,0,0.08);--c-ok:#197B57;--mx-head:#000000;--mx-head-txt:#FFFFFF;--mx-head-line:#2E2E2E}
+html[data-theme="contrast"][data-menu="alb"]{--sb:#FFFFFF;--sb-txt:#000000;--sb-label:#3A3A3A;--sb-sel:#E6E6E6;--sb-txt-on:#000000;--sb-line:#8A8A8A;--sb-hover:#F0F0F0;--sb-hover-soft:#F0F0F0;--sb-tint:transparent;--sb-count:#DBDBDB;--sb-count-hover:#C7C7C7;--sb-dim:#6B6B6B;--sb-mark:#000000}
+html[data-theme="contrast"][data-menu="nuantat"]{--sb:#EBEBEB;--sb-txt:#000000;--sb-label:#3A3A3A;--sb-sel:#CCCCCC;--sb-txt-on:#000000;--sb-line:#8A8A8A;--sb-hover:#DBDBDB;--sb-hover-soft:#DBDBDB;--sb-tint:transparent;--sb-count:#DBDBDB;--sb-count-hover:#C7C7C7;--sb-dim:#6A6A6A;--sb-mark:#000000}
+html[data-theme="contrast"][data-menu="colorat"]{--sb:#000000;--sb-txt:#FFFFFF;--sb-label:#BFBFBF;--sb-sel:#2E2E2E;--sb-txt-on:#FFFFFF;--sb-line:rgba(255,255,255,.14);--sb-hover:rgba(255,255,255,.10);--sb-hover-soft:rgba(255,255,255,.08);--sb-tint:rgba(255,255,255,.05);--sb-count:rgba(255,255,255,.14);--sb-count-hover:rgba(255,255,255,.2);--sb-dim:#999999;--sb-mark:#FFFFFF}
+html[data-theme="contrast"] .dark{--bg:#000000;--card:#161616;--bg2:#161616;--bgAlt:#161616;--color-background-secondary:#161616;--txt:#FFFFFF;--txtL:#D6D6D6;--color-text-secondary:#D6D6D6;--brd:#5F5F5F;--brd-soft:#484848;--brd-strong:#929292;--c-neutral:#FFFFFF;--onAccent:#000000;--c-neutral-bg:#323232;--c-neutral-line:#929292;--c-chart-text:#D6D6D6;--c-chart-grid:rgba(255,255,255,0.16);--mx-head:#000000;--mx-head-txt:#FFFFFF;--mx-head-line:#2E2E2E;--sb:#000000;--sb-txt:#FFFFFF;--sb-label:#D6D6D6;--sb-sel:#323232;--sb-txt-on:#FFFFFF;--sb-line:rgba(255,255,255,.08);--sb-hover:rgba(255,255,255,.08);--sb-hover-soft:rgba(255,255,255,.07);--sb-tint:rgba(255,255,255,.04);--sb-count:rgba(255,255,255,.1);--sb-count-hover:rgba(255,255,255,.14);--sb-dim:#999999;--sb-mark:#FFFFFF}
+html[data-theme="contrast"][data-menu="colorat"] .dark{--sb:#000000;--sb-txt:#FFFFFF;--sb-label:#BFBFBF;--sb-sel:#2E2E2E;--sb-txt-on:#FFFFFF;--sb-line:rgba(255,255,255,.14);--sb-hover:rgba(255,255,255,.10);--sb-hover-soft:rgba(255,255,255,.08);--sb-tint:rgba(255,255,255,.05);--sb-count:rgba(255,255,255,.14);--sb-count-hover:rgba(255,255,255,.2);--sb-dim:#999999;--sb-mark:#FFFFFF}
+/* mostrele cardului Aspect */
+.th-dots[data-th="bleumarin"] i:nth-child(1){background:#EEF1F6}
+.th-dots[data-th="bleumarin"] i:nth-child(2){background:#1C4286}
+.th-dots[data-th="bleumarin"] i:nth-child(3){background:#0F1B2F}
+.th-dots[data-th="mare"] i:nth-child(1){background:#ECF6F9}
+.th-dots[data-th="mare"] i:nth-child(2){background:#064F6E}
+.th-dots[data-th="mare"] i:nth-child(3){background:#0A1E28}
+.th-dots[data-th="padure"] i:nth-child(1){background:#ECF1EC}
+.th-dots[data-th="padure"] i:nth-child(2){background:#004F46}
+.th-dots[data-th="padure"] i:nth-child(3){background:#081E1E}
+.th-dots[data-th="maslin"] i:nth-child(1){background:#FFF9E0}
+.th-dots[data-th="maslin"] i:nth-child(2){background:#555832}
+.th-dots[data-th="maslin"] i:nth-child(3){background:#1E2119}
+.th-dots[data-th="pamant"] i:nth-child(1){background:#F3EFE9}
+.th-dots[data-th="pamant"] i:nth-child(2){background:#793327}
+.th-dots[data-th="pamant"] i:nth-child(3){background:#281716}
+.th-dots[data-th="visina"] i:nth-child(1){background:#FEF0F3}
+.th-dots[data-th="visina"] i:nth-child(2){background:#7D133A}
+.th-dots[data-th="visina"] i:nth-child(3){background:#290F1B}
+.th-dots[data-th="liliac"] i:nth-child(1){background:#EFEEF4}
+.th-dots[data-th="liliac"] i:nth-child(2){background:#4F4086}
+.th-dots[data-th="liliac"] i:nth-child(3){background:#1D1A2F}
+.th-dots[data-th="ardezie"] i:nth-child(1){background:#F1F2F2}
+.th-dots[data-th="ardezie"] i:nth-child(2){background:#34454C}
+.th-dots[data-th="ardezie"] i:nth-child(3){background:#161C20}
+.th-dots[data-th="contrast"] i:nth-child(1){background:#FFFFFF}
+.th-dots[data-th="contrast"] i:nth-child(2){background:#000000}
+.th-dots[data-th="contrast"] i:nth-child(3){background:#000000}
+/* /TEME */

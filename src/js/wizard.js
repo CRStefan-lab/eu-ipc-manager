@@ -9,10 +9,23 @@
 var WZ={hospital_name:'',cpiaam_name:COUNTRY.app.unitName,sections:[],personnel:[],author_name:'',file_location:'browser',_filePicked:false,_filePickedName:'',_attDirPicked:false,_attDirName:''};
 
 function showWizard(){
+  // 1.2 - ce s-a scris in primul pas inainte de alegerea limbii (wizSetLang reincarca pagina)
+  try{var _d=JSON.parse(sessionStorage.getItem(LSP+'wz_draft')||'null');if(_d){WZ.hospital_name=_d.h||'';WZ.cpiaam_name=_d.c||WZ.cpiaam_name}sessionStorage.removeItem(LSP+'wz_draft')}catch(e){}
   document.getElementById('wiz-ov').style.display='flex';
   document.getElementById('app-sb').style.display='none';
   document.getElementById('app-mn').style.display='none';
   renderWizStep(1);
+}
+// 1.2 - limba aleasa in primul pas. Nicio configurare nu e inca salvata (wizard-ul o scrie la sfarsit), deci pagina se reincarca si
+// CFG se construieste de la inceput in limba aleasa, cu listele implicite in limba ei. Ce s-a scris deja in pas trece prin sessionStorage.
+function wizSetLang(l){
+  if(l===CFG.lang)return;
+  var h0=document.getElementById('wz-hosp'),c0=document.getElementById('wz-cpiaam');
+  // wizard-ul rulat din nou (configurare deja salvata): doar limba interfetei, listele existente raman ale spitalului
+  if(CFG.setup_complete){if(h0)WZ.hospital_name=h0.value;if(c0)WZ.cpiaam_name=c0.value;CFG.lang=l;updateMO();saveCfg();updateLangUI();renderWizStep(1);return}
+  try{localStorage.setItem(LSP+'boot_lang',l);
+    sessionStorage.setItem(LSP+'wz_draft',JSON.stringify({h:h0?h0.value:WZ.hospital_name,c:c0?c0.value:WZ.cpiaam_name}))}catch(e){}
+  location.reload();
 }
 function hideWizard(){
   document.getElementById('wiz-ov').style.display='none';
@@ -42,10 +55,13 @@ async function wizSkipImport(){
         // 1.0 G0-d (N4): fisierul demo nu devine fisier de sincronizare (dupa reincarcare browserul ar cere permisiunea de scriere in el,
         // iar aplicatia ar scrie in fisierul demo). Un backup real se leaga ca pana acum.
         const _im=importMarks(d);
-        if(!_im.demo){_fileHandle=fh;CFG.sync_file_name=fh.name;await saveCfg();await saveFileHandle(fh)}else await saveCfg();
+        // G0 (13.12.2026) - fisierul altei aplicatii (backup-ul sau fisierul de sincronizare CPIAAM Management: calea de trecere, Securitate §10) se
+        // incarca, dar nu devine fisier de sincronizare, ca demo-ul: altfel IPC Manager ar scrie in el, iar calculatoarele celeilalte aplicatii ar lua datele.
+        var _wOwn=(typeof syncFileOwner==='function'&&typeof _raw!=='undefined')?syncFileOwner(_raw):'unknown',_wForeign=_wOwn==='other'||_wOwn==='newer';
+        if(!_im.demo&&!_wForeign){_fileHandle=fh;CFG.sync_file_name=fh.name;await saveCfg();await saveFileHandle(fh)}else await saveCfg();
         localStorage.setItem(LSP+'had_data','true');
         localStorage.setItem(LSP+'setup_complete','true');
-        alert(_M('Date importate cu succes!')+(_keyIn?'\n\n'+aiKeyIgnoredNote(CFG.lang==='en'):''));location.reload();
+        alert(_M('Date importate cu succes!')+(_wForeign?'\n\n'+wizForeignNote(_raw,CFG.lang==='en'):'')+(_keyIn?'\n\n'+aiKeyIgnoredNote(CFG.lang==='en'):''));location.reload();
       }catch(e){errAlert(e,'Importul nu a reusit. Datele existente nu au fost modificate.','The import failed. Existing data was left unchanged.')}
     }).catch(e=>{if(e.name!=='AbortError')errAlert(e,'Nu am putut citi fisierul.','Could not read the file.')});
   }else{
@@ -81,6 +97,9 @@ function renderWizStep(step){
 
   if(step===1){
     c.innerHTML=bar+
+      // 1.2 (comparatia cu CPIAAM 14.27) - limba se alege inainte de orice: listele implicite se creeaza in limba ei (_bootLang, config.js)
+      '<div class="wz-lang"><span class="wz-lang-l">'+(isEN?'Language':'Limba')+'</span>'+
+        tabBar([{id:'en',label:'English',onclick:"wizSetLang('en')"},{id:'ro',label:'Rom\u00e2n\u0103',onclick:"wizSetLang('ro')"}],CFG.lang,'pill','tb-inline')+'</div>'+
       (isEN?'<h2>Welcome!</h2><p class="wiz-sub">Set up your hospital to start working with '+esc(COUNTRY.app.name)+'.</p>':'<h2>Bun venit!</h2><p class="wiz-sub">Configureaza-ti spitalul pentru a incepe lucrul cu '+esc(COUNTRY.app.name)+'.</p>')+
       '<div class="wz-bginfobg-bd2_solid_varcin-r8-p14-mb16">'+
         (location.protocol==='https:'?

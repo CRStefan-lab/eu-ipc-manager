@@ -119,8 +119,8 @@ const X = [
   ['audits_pct', 'DOC Raport Anual tabel', doc('genRaportAnualWord'), /Total audits: \d+ \| Mean compliance: ([\d.]+)%/],
   ['audits_pct', 'DOC Raport Anual concluzie', doc('genRaportAnualWord'), /IPC audits were carried out\. Mean compliance: ([\d.]+)%/],
   ['trainings_n', 'dashboard', unit('dashboard'), /TRAININGS\n(\d+)\n/],
-  ['hai_mdr', 'DOC Raport Anual', doc('genRaportAnualWord'), /Of all cases, (\d+) \([\d.]+%\) involve multidrug/],
-  ['hai_mdr', 'DOC Analiza IAAM', doc('genAnalizaIAAMWord'), /Of all cases, (\d+) \([\d.]+%\) involve multidrug/],
+  ['hai_mdr', 'DOC Raport Anual', doc('genRaportAnualWord'), /Multidrug-resistant organisms \(MDR\): (\d+) cases?/],
+  ['hai_mdr', 'DOC Analiza IAAM', doc('genAnalizaIAAMWord'), /Multidrug-resistant organisms \(MDR\): (\d+) cases?/],
 ];
 const out = { capture: capF, year: Y, quarter: Q, lastMonthWithData: lastData, raw: RAW, indicators: {} };
 let bad = 0, miss = 0;

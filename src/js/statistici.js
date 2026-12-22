@@ -309,18 +309,17 @@ async function rStatistici(el){
   // 3 infirmate, 40.000 om-zile → 0,50 sus si 0,43 jos). Cazurile infirmate nu sunt IAAM.
   var iaamCount=iaamData.filter(function(r){return r.year===year&&r.classification!=='infirmat'}).length;
   var deseuri=await ga('deseuri');
-  var deseuriKg=0;
-  deseuri.forEach(function(r){if(r.year===year)(CFG.waste_codes||[]).forEach(function(w){if(w.active===false)return;deseuriKg+=(+r[w.id]||0)})});   // v13.96 - codurile dezactivate nu intra, ca in Deseuri si dashboard
   // Fara numitor rata e null si se afiseaza „—", niciodata 0: un zero fals nu se distinge de o
   // performanta reala si ajunge asa intr-un raport oficial. Regula e deja respectata in restul
   // fisierului prin rate1000/ratePer100/indFmt — doar aceste trei carduri o incalcau.
   // 1.0 G3 (N2 ii): numaratorul pe lunile cu zile-pacient (haPeriod), ca rata din tabelul de indicatori
   var _hpS=await haPeriod(year,1,12),iaamCountR=_hpS.none?iaamCount:haInMonths(iaamData.filter(function(r){return r.year===year&&r.classification!=='infirmat'}),_hpS.months).length;
   var iaamRate=rate1000(iaamCountR,totalOmZile);
-  var desKgOmZile=totalOmZile>0?Math.round(deseuriKg/totalOmZile*1000*100)/100:null;
+  var _wr=wasteRates(deseuri,ha,year,null,true);   // 1.2: lunile cu cantitati si cu numitor
+  var desKgOmZile=_wr.perDay===null?null:Math.round(_wr.perDay*1000*100)/100;
   // v13.94 (G-15) - cardul e „kg / PACIENT externat", nu la 100 de externati: ratePer100 dadea de 100
   // de ori valoarea de pe pagina Deseuri.
-  var desKgExt=totalExternati>0?Math.round(deseuriKg/totalExternati*100)/100:null;
+  var desKgExt=_wr.perExt===null?null:Math.round(_wr.perExt*100)/100;
 
   // v0.10 - titlul paginii e deja in bara de sus; repetat aici impingea continutul in jos (anul e in titlul panoului)
   var h='';
@@ -331,6 +330,7 @@ async function rStatistici(el){
   if(!ha.months.some(function(mo){return +mo.omzile||+mo.externati}))
     h+='<div class="pn"><div class="pb">'+emptyState((isEN?'No patient-days or discharges recorded for '+year+'. Enter them by month in the table below: the rates on every page are calculated from them.'
       :'Nu exista om-zile si externati pentru '+year+'. Completeaza-i pe luni in tabelul de mai jos: din ei se calculeaza ratele de pe toate paginile.'),null,'statistici',null,'es-sm')+'</div></div>';
+  var _hEmpty=h;h='';
   h+='<div class="pn"><div class="ph"><h3>'+(isEN?'Calculated Indicators':'Indicatori Calculati')+' '+year+'</h3></div><div class="pb">';
   h+='<div class="kg">';
   h+=(isEN?'<div class="kc'+kcState('n')+' k-main">'+kcIco('bed')+'<div class="kl">TOTAL PATIENT-DAYS</div><div class="kv">':'<div class="kc'+kcState('n')+' k-main">'+kcIco('bed')+'<div class="kl">TOTAL OM-ZILE</div><div class="kv">')+fn(totalOmZile)+'</div></div>';
@@ -341,6 +341,7 @@ async function rStatistici(el){
   h+=(isEN?'<div class="kc'+kcState('n')+'">'+kcIco('activity')+'<div class="kl">KG WASTE / DISCHARGED PATIENT</div><div class="kv">':'<div class="kc'+kcState('n')+'">'+kcIco('activity')+'<div class="kl">KG DESEURI / PACIENT EXTERNAT</div><div class="kv">')+indFmt(desKgExt)+'</div></div>';
   h+='</div>';
   h+='</div></div>';
+  var _hInd1=h;h='';
 
   // ── SECTION A: Date Totale Spital ──
   h+='<div class="pn"><div class="ph"><h3>'+(isEN?'Hospital Total Data':'Date Totale Spital')+'</h3></div><div class="pb">';
@@ -352,17 +353,22 @@ async function rStatistici(el){
   //   „Exclude day cases: • patients undergoing same day treatment or surgery; • patients seen at outpatient department; • patients in the emergency
   //   room; • dialysis patients (outpatients).”)
   // Totalul il scrie userul; aplicatia nu-l calculeaza si nu scade nimic din el (un comutator ar scadea de doua ori ce userul a lasat deja afara).
-  h+=(isEN?'<th>Month</th><th>Patient-days, inpatient stays (excluding day cases)</th><th>Admissions</th><th>Discharges</th><th>Average beds</th>':'<th>Luna</th><th>Om-zile spitalizare continua (fara spitalizare de zi)</th><th>Pacienti internati</th><th>Pacienti externati</th><th>Paturi medii</th>');
+  // 1.2 (paginile incarcate) - suma sectiilor sta intr-o coloana langa om-zile (nu intr-un rand sub fiecare luna), iar un singur buton
+  // „Preia suma sectiilor”, deasupra tabelului, o scrie in casutele lunilor unde difera (fara salvare). Coloana apare doar cand exista
+  // date pe sectii.
+  var _hsum=_haSumInfo(ha);
+  h=h.replace(/<div class="st-scroll"><table class="dt st-sm"><thead><tr>$/,_haSumBar(_hsum,isEN)+'<div class="st-scroll"><table class="dt st-sm st-sumtbl"><thead><tr>');
+  h+=(isEN?'<th>Month</th><th>Patient-days, inpatient stays (excluding day cases)</th>':'<th>Luna</th><th>Om-zile spitalizare continua (fara spitalizare de zi)</th>')+(_hsum.any?'<th>'+(isEN?'Ward sum':'Suma sectiilor')+'</th>':'')+(isEN?'<th>Admissions</th><th>Discharges</th><th>Average beds</th>':'<th>Pacienti internati</th><th>Pacienti externati</th><th>Paturi medii</th>');
   h+='</tr></thead><tbody>';
   for(var m=0;m<12;m++){
     var mo=ha.months[m]||{};
     h+='<tr><td class="st-name">'+MO[m]+'</td>';
     h+='<td><input type="number" class="ha-inp st-w100" data-m="'+m+'" data-f="omzile" value="'+_haVal(mo.omzile)+'" min="0"></td>';
+    if(_hsum.any)h+=_haSumCell(_hsum.months[m],isEN);
     h+='<td><input type="number" class="ha-inp st-w100" data-m="'+m+'" data-f="internati" value="'+_haVal(mo.internati)+'" min="0"></td>';
     h+='<td><input type="number" class="ha-inp st-w100" data-m="'+m+'" data-f="externati" value="'+_haVal(mo.externati)+'" min="0"></td>';
     h+='<td><input type="number" class="ha-inp st-w100" data-m="'+m+'" data-f="paturi_medii" value="'+_haVal(mo.paturi_medii)+'" min="0" step="0.1"></td>';
     h+='</tr>';
-    h+=_haSumRow(m,mo,isEN);
   }
   h+='</tbody></table></div>';
   h+='<div class="st-acts">';
@@ -404,6 +410,8 @@ async function rStatistici(el){
     }
     h+='</div>';
   }
+
+  var _hDate1=h;h='';
 
   // ── v13.53 — INDICATORI (setul cerut de noul OMS) ──
   var iaAll=(await ga('iaam')).filter(function(r){return r.year===year});
@@ -456,6 +464,7 @@ async function rStatistici(el){
     h+='</tbody></table></div></div>';
   }
   h+='</div></div>';
+  var _hInd2=h;h='';
 
   // ── SECTION B: Date per Sectie (colapsabil) — doar sectii si compartimente ──
   var allSecs=CFG.sections||[];
@@ -490,6 +499,8 @@ async function rStatistici(el){
     }
     h+='</div>';
   }
+
+  var _hDate2=h;h='';
 
   // ── SECTION D: Ambulatoriu — total + per cabinet (colapsabil) ──
   h+='<div class="pn"><div class="ph"><h3>'+(isEN?'Outpatient — Total Consultations':'Ambulatoriu — Total Consultatii/Luna')+'</h3></div><div class="pb">';
@@ -532,8 +543,26 @@ async function rStatistici(el){
     }
     h+='</div>';
   }
+  var _hAmb=h;
 
+  // 1.2 (paginile incarcate) - trei file: datele lunare ale spitalului (ce se introduce), indicatorii (ce se calculeaza din ele) si
+  // ambulatoriul. Filele doar ascund panourile (setHaTab, fara render): casutele raman in pagina, deci ce s-a scris si nu s-a salvat
+  // nu se pierde la schimbarea filei, iar saveHA le gaseste pe toate.
+  var _pane=function(id,x){return '<div class="st-pane" data-hatab="'+id+'"'+(_haTab===id?'':' hidden')+'>'+x+'</div>'};
+  h=_haTabsHTML(isEN)+_pane('date',_hEmpty+_hDate1+_hDate2)+_pane('ind',_hInd1+_hInd2)+_pane('amb',_hAmb);
   el.innerHTML=h;
+}
+var _haTab='date';
+function _haTabsHTML(isEN){
+  return tabBar([{id:'date',label:isEN?'Monthly data':'Date pe luni',onclick:"setHaTab('date')"},
+    {id:'ind',label:isEN?'Indicators':'Indicatori',onclick:"setHaTab('ind')"},
+    {id:'amb',label:isEN?'Outpatient':'Ambulatoriu',onclick:"setHaTab('amb')"}],_haTab,'main','st-tabs');
+}
+function setHaTab(t){
+  _haTab=t;
+  document.querySelectorAll('#app-mn .st-pane').forEach(function(p){p.hidden=p.getAttribute('data-hatab')!==t});
+  var tb=document.querySelector('#app-mn .st-tabs');if(tb)tb.outerHTML=_haTabsHTML(CFG.lang==='en');
+  var b=document.querySelector('#app-mn .st-tabs .tab.act');if(b)b.focus();
 }
 
 // 0.43 (Z1 ii) - sub luna cu date pe sectii (Detalii per sectie, salvate): suma sectiilor cu spitalizare continua (orice tip in afara de
@@ -541,23 +570,50 @@ async function rStatistici(el){
 // spitalizarii de zi. Nimic nu se scrie singur in total.
 function _haSecSums(mo){
   var ty={};(CFG.sections||[]).forEach(function(s){ty[s.id]=s.type});
-  var r={cont:0,contN:0,day:0,dayN:0};
+  var r={cont:0,contN:0,day:0,dayN:0,ids:[]};
   ((mo&&mo.sections)||[]).forEach(function(sd){if(!_haEntered(sd.omzile))return;
-    if(ty[sd.section_id]==='spitalizare_zi'){r.day+=+sd.omzile;r.dayN++}else if(Object.prototype.hasOwnProperty.call(ty,sd.section_id)){r.cont+=+sd.omzile;r.contN++}});   // o sectie stearsa din configurare nu intra
+    if(ty[sd.section_id]==='spitalizare_zi'){r.day+=+sd.omzile;r.dayN++}else if(Object.prototype.hasOwnProperty.call(ty,sd.section_id)){r.cont+=+sd.omzile;r.contN++;r.ids.push(sd.section_id)}});   // o sectie stearsa din configurare nu intra
   return r;
 }
-function _haSumRow(m,mo,isEN){
-  var s=_haSecSums(mo);if(!s.contN&&!s.dayN)return '';
-  var tot=_haEntered(mo.omzile)?+mo.omzile:null,h='<tr class="ha-sum"><td></td><td class="st-sub" colspan="4">';
-  if(s.contN)h+=(isEN?'Sum of the inpatient wards (per-ward detail): ':'Suma sectiilor cu spitalizare continua (detalii per sectie): ')+fn(s.cont)+
-    (tot===s.cont?(isEN?' (equal to the total entered)':' (egala cu totalul scris)'):'')+' <button class="btn bo bsm" onclick="_haTakeSum('+m+','+s.cont+')">'+(isEN?'Use the ward sum':'Preia suma sectiilor')+'</button>';
-  if(s.dayN)h+=(s.contN?' · ':'')+(isEN?'Day hospital: ':'Spitalizare de zi: ')+fn(s.day)+(isEN?' patient-days (for information, not part of the total)':' om-zile (informativ, nu intra in total)');
-  return h+'</td></tr>';
+// 1.2 (paginile incarcate) - sumele pe luni (din _haSecSums) si cate luni difera de totalul scris; spitalizarea de zi adunata pe an.
+function _haSumInfo(ha){
+  var r={any:false,months:[],diff:0,day:0,dayN:0};
+  for(var m=0;m<12;m++){var mo=(ha&&ha.months&&ha.months[m])||{},x=_haSecSums(mo),tot=_haEntered(mo.omzile)?+mo.omzile:null;
+    x.m=m;x.tot=tot;x.eq=x.contN>0&&tot===x.cont;r.months.push(x);
+    if(x.contN){r.any=true;if(!x.eq)r.diff++}
+    if(x.dayN){r.day+=x.day;r.dayN++}}
+  // 1.2: sectiile cu om-zile in alte luni ale anului, dar nu in luna asta: suma lunii e doar o parte, deci nu se propune ca total
+  var all={};r.months.forEach(function(x){x.ids.forEach(function(i){all[i]=1})});r.part=0;
+  r.months.forEach(function(x){x.miss=x.contN?Object.keys(all).filter(function(i){return x.ids.indexOf(i)<0}):[];if(x.miss.length)r.part++});
+  r.take=r.months.filter(function(x){return x.contN&&!x.eq&&!x.miss.length}).length;
+  return r;
 }
-function _haTakeSum(m,v){
-  var inp=document.querySelector('.ha-inp[data-m="'+m+'"][data-f="omzile"]');if(!inp)return;
-  inp.value=v;inp.focus();
-  showToast(CFG.lang==='en'?'Ward sum copied into the box. Press Save to keep it.':'Suma sectiilor a fost scrisa in casuta. Apasa Salveaza ca s-o pastrezi.');
+function _haSumCell(x,isEN){
+  if(!x||!x.contN)return '<td class="st-mut">—</td>';
+  if(x.miss&&x.miss.length)return '<td class="st-part" title="'+esc((isEN?'partial sum, wards without data in this month: ':'suma partiala, sectii fara date in luna asta: ')+x.miss.map(function(i){return rSec(i)}).join(', '))+'">'+fn(x.cont)+' *</td>';
+  return '<td title="'+(x.eq?(isEN?'equal to the total entered':'egala cu totalul scris'):(isEN?'differs from the total entered':'difera de totalul scris'))+'"'+(x.eq?' class="st-mut"':'')+'>'+fn(x.cont)+'</td>';
+}
+function _haSumBar(s,isEN){
+  if(!s.any&&!s.dayN)return '';
+  var h='<div class="st-sumbar"><span>';
+  if(s.any)h+=(isEN?'Column “Ward sum”: the sum of the inpatient wards (per-ward detail). ':'Coloana „Suma sectiilor”: suma sectiilor cu spitalizare continua (detalii per sectie). ')+
+    (s.diff?(isEN?'It differs from the total entered in '+s.diff+' '+enPl(s.diff,'month','months')+'.':'Difera de totalul scris in '+(s.diff===1?'o luna':roNum(s.diff,'luni'))+'.')
+      :(isEN?'It equals the total entered in every month with ward data.':'E egala cu totalul scris in toate lunile cu date pe sectii.'));
+  if(s.part)h+=' '+(isEN?'* = partial sum: some wards have no data in that month (their names on hover); it is not copied into the total.':'* = suma partiala: unele sectii nu au date in luna aceea (numele lor la mouse); nu se scrie in total.');
+  if(s.dayN)h+=(s.any?' ':'')+(isEN?'Day hospital: ':'Spitalizare de zi: ')+fn(s.day)+(isEN?' patient-days (for information, not part of the total)':' om-zile (informativ, nu intra in total)');
+  h+='</span>';
+  if(s.take)h+='<button class="btn bo bsm" onclick="_haTakeSumAll()">'+(isEN?'Use the ward sum':'Preia suma sectiilor')+'</button>';
+  return h+'</div>';
+}
+// Scrie suma sectiilor in casutele lunilor unde difera de ce e scris acum in casuta (fara salvare: userul apasa Salveaza).
+async function _haTakeSumAll(){
+  var E=CFG.lang==='en',s=_haSumInfo(await getHospitalActivity(A.year)),n=0,first=null,ms=[];
+  s.months.forEach(function(x){if(!x.contN||x.miss.length)return;var inp=document.querySelector('.ha-inp[data-m="'+x.m+'"][data-f="omzile"]');if(!inp)return;
+    if(inp.value!==String(x.cont)){ms.push(MO[x.m]+' '+(inp.value===''?'—':fn(+inp.value))+' → '+fn(x.cont));inp.value=x.cont;n++;if(!first)first=inp}});
+  var _ch=ms.length?' ('+ms.slice(0,4).join('; ')+(ms.length>4?(E?'; and '+(ms.length-4)+' more':'; si inca '+(ms.length-4)):'')+')':'';   // 1.2: ce s-a schimbat, pe luni
+  if(first)first.focus();
+  showToast(n?(CFG.lang==='en'?'Ward sum copied into '+n+' '+enPl(n,'box','boxes')+_ch+'. Press Save to keep it.':'Suma sectiilor a fost scrisa in '+(n===1?'o casuta':roNum(n,'casute'))+_ch+'. Apasa Salveaza ca s-o pastrezi.')
+    :(CFG.lang==='en'?'The boxes already hold the ward sum.':'Casutele au deja suma sectiilor.'));
 }
 
 // ═══ SAVE / CLEAR ═══

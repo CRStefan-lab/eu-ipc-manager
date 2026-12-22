@@ -71,7 +71,12 @@ const ok = (name, got, want) => { const g = JSON.stringify(got), w = JSON.string
   await p.click('#app-mn .iaam-dt tbody tr >> nth=0 >> .iaam-edit'); await p.waitForTimeout(600);
   ok('W2: „Edit” cu text deschide fisa cazului', await p.evaluate(() => !!document.getElementById('iw-nav')), true);
   await p.evaluate(async () => { if (typeof closeM === 'function') closeM(); nav('iaam'); await render() }); await p.waitForTimeout(400);
-  ok('cardul plin: unul singur, „Total cases”, fara stare', await p.$$eval('#app-mn .kc.k-main', e => e.map(k => k.querySelector('.kl').textContent + (/\bk-(ok|av|al)\b/.test(k.className) ? ' +stare' : ''))), ['Total Cases']);
+  // 1.2: cardurile au devenit povestea paginii (PR 47); cifra MDR = cazurile MDR din cele cu germeni care pot fi MDR (iaamMdrStats)
+  const ms = await p.evaluate(() => ga('iaam').then(a => iaamMdrStats(iaamRateCases(a.filter(r => r.year === A.year)))));
+  ok('povestea in locul cardurilor: niciun card KPI, patru cifre, MDR pe numitorul iaamMdrStats', await p.evaluate(() => {
+    const f = [...document.querySelectorAll('#app-mn .ac-st-f')];
+    return [document.querySelectorAll('#app-mn .kc').length, f.length, f[2] ? f[2].innerText.replace(/\s+/g, ' ').trim() : ''] }),
+    [0, 4, ms.mdr + ' with MDR organisms ' + Math.round(ms.mdr / ms.elig * 1000) / 10 + '% of ' + ms.elig + ' that can be MDR']);
   // W4 - formularul
   const cid = await p.evaluate(() => ga('iaam').then(a => (a.filter(r => r.year === A.year && r.completion < 100)[0] || a[0]).id));
   for (const st of [0, 4, 9]) {

@@ -32,6 +32,9 @@ const COUNTRY = {
     homeUrl: 'https://crstefan-lab.github.io/eu-ipc-manager/',   // aplicatia construita de GitHub Actions din repo-ul public (0.44, D1 = V3)
     sourceUrl: 'https://github.com/crstefan-lab/eu-ipc-manager',   // 0.44 (P3, D1 = V3): sursa publica (EUPL-1.2 art. 5); About, termenii, antetul dist
     contactEmail: 'cpiaam.app@gmail.com',
+    // G0 (13.12.2026) - identitatea scrisa in fisierul de sincronizare si in backup-uri (campul `app`, sync.js: syncFileStamp / syncFileOwner).
+    // Nu se schimba niciodata: dupa ea un calculator recunoaste fisierul ca fiind al acestei aplicatii.
+    fileAppId: 'ipc-manager',
     dbName: 'IPCM1',
     fileHandleDbName: 'IPCM_FH',
     storagePrefix: 'ipcm_',

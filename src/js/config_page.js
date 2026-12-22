@@ -124,7 +124,7 @@ async function rCfg(el){
   var _cpWasOpen=!!document.getElementById('cfg-tara');
   // ── Tab navigation ──
   var h=tabBar(   // 0.33 (60): taburi subliniate, handlerul de azi
-    [['spital',ico('hospital')+(isEN?'Hospital':'Spital')],['tara',ico('globe')+(isEN?'Country':'Tara')]].concat([['dateintro',ico('clipboard-list')+(isEN?'Data Entry':'Introducere date')],['date',ico('save')+(isEN?'Data & Backup':'Date & Backup')],['ai',ico('sparkles')+'AI']]).map(t=>
+    [['spital',ico('hospital')+(isEN?'Hospital':'Spital')],['tara',ico('globe')+(isEN?'Country':'Tara')]].concat([['dateintro',ico('clipboard-list')+(isEN?'Data Entry':'Introducere date')],['date',ico('save')+(isEN?'Files & Backup':'Fisiere si backup')],['ai',ico('sparkles')+'AI'],['pref',ico('palette')+(isEN?'Preferences':'Preferinte')]]).map(t=>
       ({id:t[0],label:t[1],onclick:"_cfgTab='"+t[0]+"';render()"})),_cfgTab,'main');
 
   // Quick-jump navigation per tab
@@ -136,7 +136,8 @@ async function rCfg(el){
       g.items.forEach(function(it){acc.push(it)});
       return acc;
     },[]),
-    date:[['cfg-lang',isEN?'Format/Language':'Format/Limba'],['cfg-sync',isEN?'Sync':'Sincronizare'],['cfg-bkp','Backup'],['cfg-loc',isEN?'File Location':'Locatie fisier'],['cfg-att',isEN?'Attachments':'Atasamente']],
+    pref:[['cfg-aspect',isEN?'Appearance':'Aspect'],['cfg-lang',isEN?'Format/Language':'Format/Limba']],   // 1.2: fila Preferinte (2 carduri, fara bara de salt)
+    date:[['cfg-sync',isEN?'Sync':'Sincronizare'],['cfg-bkp','Backup'],['cfg-loc',isEN?'File Location':'Locatie fisier'],['cfg-att',isEN?'Attachments':'Atasamente']],
     ai:[['cfg-ai',isEN?'AI Configuration':'Configurare AI']],
     tara:PROFILE_SCHEMA.map(function(g){return ['cp-g-'+g.id,g.label[isEN?1:0]]})
   };
@@ -508,8 +509,8 @@ async function rCfg(el){
     '<button class="btn bp cfg-mt10" onclick="saveCfg();alert(\''+_M('Salvat!')+(isEN?'\')">Save</button>':'\')">Salveaza</button>')+
   '</div></div>';
 
-  } else if(_cfgTab==='date'){
-  h+=
+  } else if(_cfgTab==='pref'){   // 1.2 (PLAN_TEME): fila Preferinte, despartita din „Date & Backup” la cererea userului (15.12.2026)
+  h+=_cfgAspectCard(isEN)+   // 1.2 (PLAN_TEME): tema de culori, meniul, modul
   // ── Format Data & Limba ──
   (isEN?'<div class="pn" id="cfg-lang"><div class="ph"><h3>Date Format and Language</h3></div><div class="pb">':'<div class="pn" id="cfg-lang"><div class="ph"><h3>Format Data si Limba</h3></div><div class="pb">')+
     (isEN?'<div class="fr"><div class="fg"><label>Date format</label><select id="c-datefmt"><option value="dd.mm.yyyy"':'<div class="fr"><div class="fg"><label>Format data</label><select id="c-datefmt"><option value="dd.mm.yyyy"')+((CFG.dateFormat||'dd.mm.yyyy')==='dd.mm.yyyy'?' selected':'')+'>dd.mm.yyyy (RO)</option><option value="dd/mm/yyyy"'+((CFG.dateFormat)==='dd/mm/yyyy'?' selected':'')+'>dd/mm/yyyy</option><option value="mm/dd/yyyy"'+((CFG.dateFormat)==='mm/dd/yyyy'?' selected':'')+'>mm/dd/yyyy (US)</option><option value="yyyy-mm-dd"'+((CFG.dateFormat)==='yyyy-mm-dd'?' selected':'')+'>yyyy-mm-dd (ISO)</option></select></div>'+
@@ -520,7 +521,10 @@ async function rCfg(el){
     (isEN?'<strong>Calendar fields</strong> (date picker) in forms show the format set by the browser/operating system — it cannot be controlled from the app.<br><br>':'<strong>Campurile de tip calendar</strong> (date picker) din formulare afiseaza formatul setat de browser/sistemul de operare — nu poate fi controlat din aplicatie.<br><br>')+
     (isEN?'<strong>Method 1 — Chrome:</strong> Settings \u2192 Languages \u2192 Add English (United Kingdom) for DD/MM/YYYY or English (United States) for MM/DD/YYYY \u2192 Display Google Chrome in this language.<br>':'<strong>Metoda 1 — Chrome:</strong> Setari \u2192 Limbi \u2192 Adauga English (United Kingdom) pentru DD/MM/YYYY sau English (United States) pentru MM/DD/YYYY \u2192 Afiseaza Chrome in aceasta limba.<br>')+
     (isEN?'<strong>Method 2 — Windows:</strong> Settings \u2192 Time &amp; Language \u2192 Region \u2192 Regional format \u2192 choose the format you want.</span></div></details>':'<strong>Metoda 2 — Windows:</strong> Settings \u2192 Time &amp; Language \u2192 Region \u2192 Regional format \u2192 alege formatul dorit.</span></div></details>')+
-  '</div></div>'+
+  '</div></div>';
+
+  } else if(_cfgTab==='date'){   // Fisiere si backup: sincronizarea, backup-ul, locatia fisierului, atasamentele, stergerea
+  h+=
   // ── Sincronizare ──
   (isEN?'<div class="pn" id="cfg-sync"><div class="ph"><h3>JSON File Sync</h3></div><div class="pb">':'<div class="pn" id="cfg-sync"><div class="ph"><h3>Sincronizare Fisier JSON</h3></div><div class="pb">')+
     '<div class="ib '+(_fileHandle?'suc':'wrn')+' cfg-mb12-fs13"><span>'+
@@ -634,7 +638,7 @@ function _setupCfgIntroCollapse(){
   pns.forEach(function(pn){
     var id=pn.id;
     // Skip cele din alt tab (cfg-info, cfg-pers, cfg-sec-* sunt in tab "spital", cfg-lang/sync/bkp/loc/att in "date", cfg-ai in "ai")
-    if(['cfg-info','cfg-pers','cfg-sec-sp','cfg-sec-spzi','cfg-sec-am','cfg-lang','cfg-sync','cfg-bkp','cfg-loc','cfg-att','cfg-ai'].indexOf(id)>=0)return;
+    if(['cfg-info','cfg-pers','cfg-sec-sp','cfg-sec-spzi','cfg-sec-am','cfg-aspect','cfg-lang','cfg-sync','cfg-bkp','cfg-loc','cfg-att','cfg-ai'].indexOf(id)>=0)return;
     if(!window._cfgIntroOpen[id])pn.classList.add('pn-collapsed');
     var h3=pn.querySelector(':scope > .ph > h3');
     if(h3 && !h3.dataset.collapseWired){
@@ -802,6 +806,31 @@ function editAuthorName(){
   render();
 }
 
+// ═══ 1.2 (PLAN_TEME_2026-12-13.md) - CARDUL „ASPECT” (cfg-aspect) ═══
+// Tema de culori (cele 9 din THEMES, palette.js), meniul (alb / nuantat / colorat) si modul (deschis / inchis). Alegerea e a calculatorului
+// (localStorage + CFG.theme / CFG.theme_menu in protectedKeys, ca dark_mode) si se aplica pe loc (setTheme / setMenuStyle / setDarkMode, ui.js),
+// fara buton de salvare si fara render(): applyDark redeseneaza doar corpul cardului (_themeCardRefresh). Mostrele sunt clase (blocul TEME din
+// styles.css), nu culori scrise aici.
+function _themeCardBody(isEN){
+  var th=THEMES.map(function(t){var on=t.id===A.theme;
+    return '<button type="button" class="th-sw'+(on?' on':'')+'" aria-pressed="'+on+'" onclick="setTheme('+_jsArg(t.id)+')">'+
+      '<span class="th-dots" data-th="'+t.id+'" aria-hidden="true"><i></i><i></i><i></i></span><span>'+(isEN?t.en:t.ro)+'</span></button>'}).join('');
+  var mn=[['alb',isEN?'White':'Alb'],['nuantat',isEN?'Tinted':'Nuantat'],['colorat',isEN?'Coloured':'Colorat']].map(function(m){
+    return {id:m[0],label:m[1],onclick:'setMenuStyle('+_jsArg(m[0])+')'}});
+  var md=[{id:'d',label:isEN?'Light':'Deschis',onclick:'setDarkMode(false)'},{id:'n',label:isEN?'Dark':'Inchis',onclick:'setDarkMode(true)'}];
+  return '<div class="th-lbl">'+(isEN?'Colour theme':'Tema de culori')+'</div><div class="th-grid">'+th+'</div>'+
+    '<div class="th-lbl">'+(isEN?'Menu':'Meniul')+'</div>'+tabBar(mn,A.menuTheme,'pill')+
+    '<div class="th-lbl">'+(isEN?'Mode':'Modul')+'</div>'+tabBar(md,A.darkMode?'n':'d','pill')+
+    '<div class="th-note">'+(isEN?'In Dark mode the white and the tinted menu become the dark menu.':'In modul Inchis, meniul alb si cel nuantat devin meniul inchis.')+'</div>';
+}
+function _themeCardRefresh(){var el=document.getElementById('cfg-aspect-body');if(el)el.innerHTML=_themeCardBody(CFG.lang==='en')}
+function _cfgAspectCard(isEN){
+  return '<div class="pn" id="cfg-aspect"><div class="ph"><h3>'+(isEN?'Appearance':'Aspect')+'</h3></div><div class="pb">'+
+    '<div class="ib inf"><span>'+(isEN?'The colours of the application on this computer. Each colleague chooses their own theme. The colours that show a state (red, amber, green), the charts and the Word documents stay the same in every theme.'
+      :'Culorile aplicatiei pe acest calculator. Fiecare coleg isi alege tema lui. Culorile care arata starea (rosu, galben, verde), graficele si documentele Word raman la fel in toate temele.')+'</span></div>'+
+    '<div id="cfg-aspect-body">'+_themeCardBody(isEN)+'</div></div></div>';
+}
+
 // ═══ 0.26 (2) - CARDUL „PROTECTIA DATELOR” (cfg-dp) ═══
 // Doua bife, fiecare cu efectul ei scris langa. Valorile vin din dpUseFo() / dpHbv() (config.js): alegerea salvata sau
 // implicitul din profilul de tara. Bifele nu se salveaza singure: butonul cardului (saveCfgDP), deci _cfgDirtyInit marcheaza
@@ -831,6 +860,8 @@ async function saveCfgDP(){
   await saveCfg();toastSaved();render();
 }
 // cardul, dintr-un link (pagina „Securitate si date”): functie cu nume propriu, nu un onclick cu „tab” (capcana capturii, v0.9)
+// 1.2 - fila Tara deschisa dintr-un link (fraza din Calendar); functie cu nume propriu, ca _goCfgDP
+function _goCfgTara(){_cfgTab='tara';nav('config')}
 function _goCfgDP(){_cfgTab='spital';nav('config');setTimeout(function(){var e=document.getElementById('cfg-dp');if(e&&e.scrollIntoView)e.scrollIntoView({block:'start'})},60)}
 
 // ═══════════════════════════════════════════════════════════════
@@ -1018,11 +1049,12 @@ function renderBPModal(si){
       '<td><input id="bp-s-'+i+'" value="'+(p.start||'')+'" placeholder="01.01" class="bpd-w70-p4-bd1_solid_varbrd-r4-fs12-tace"></td>'+
       '<td><input id="bp-e-'+i+'" value="'+(p.end||'')+'" placeholder="31.12" class="bpd-w70-p4-bd1_solid_varbrd-r4-fs12-tace"></td>'+
       '<td><input type="number" id="bp-b-'+i+'" value="'+(p.beds||0)+'" min="0" class="bpd-w60-p4-bd1_solid_varbrd-r4-fs12-tari"></td>'+
-      '<td><button onclick="collectBPValues();window._tmpBP.splice('+i+',1);renderBPModal('+si+')" title="'+T('btn_delete')+'" class="bpd-bgnone-bdnone-curpointer-fs14">'+ico('trash-2','solo')+'</button></td></tr>').join('')+
+      '<td><button onclick="collectBPValues();window._tmpBP.splice('+i+',1);renderBPModal('+si+');markFormDirty()" title="'+T('btn_delete')+'" class="bpd-bgnone-bdnone-curpointer-fs14">'+ico('trash-2','solo')+'</button></td></tr>').join('')+
     '</tbody></table>'+
-    '<button class="btn bo bsm" onclick="collectBPValues();window._tmpBP.push({start:\'01.01\',end:\'31.12\',beds:0});renderBPModal('+si+(isEN?')" style="margin-top:8px">+ Add period</button>':')" style="margin-top:8px">+ Adauga perioada</button>');
+    '<button class="btn bo bsm" onclick="collectBPValues();window._tmpBP.push({start:\'01.01\',end:\'31.12\',beds:0});renderBPModal('+si+(isEN?');markFormDirty()" style="margin-top:8px">+ Add period</button>':');markFormDirty()" style="margin-top:8px">+ Adauga perioada</button>');
   openM((isEN?'Bed periods — ':'Perioade Paturi — ')+sec.name,body,
-    (isEN?'<button class="btn bo" onclick="closeM()">Cancel</button><button class="btn bp" onclick="saveBedPeriods(':'<button class="btn bo" onclick="closeM()">Anuleaza</button><button class="btn bp" onclick="saveBedPeriods(')+si+(isEN?')">Save</button>':')">Salveaza</button>'));
+    (isEN?'<button class="btn bo" onclick="safeCloseM()">Cancel</button><button class="btn bp" onclick="saveBedPeriods(':'<button class="btn bo" onclick="safeCloseM()">Anuleaza</button><button class="btn bp" onclick="saveBedPeriods(')+si+(isEN?')">Save</button>':')">Salveaza</button>'));
+  attachDirtyTracking();
 }
 function saveBedPeriods(si){
   collectBPValues();
@@ -1060,6 +1092,7 @@ const AI_PROVIDERS={
 
 function showAiFields(){
   var isEN=CFG.lang==='en';
+  if(!document.getElementById('c-aiprov'))return;   // 1.2: chemata cu intarziere (setTimeout), pagina poate fi deja alta
   const prov=document.getElementById('c-aiprov').value;
   const el=document.getElementById('ai-fields');
   if(!prov){el.innerHTML='';return}

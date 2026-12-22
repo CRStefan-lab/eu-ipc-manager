@@ -239,7 +239,7 @@ function showUpgradeNotice(fromVer,atcMig,tombMig,seedMig,dddIv){
   d.className='inb-upgrade';   // D5a: regula #upgrade-notice.inb-upgrade din styles.css
   var isEN=CFG.lang==='en';
   d.innerHTML=(isEN?'<div class="iun-f1"><strong>'+ico('check')+'Upgrade successful: v'+esc(fromVer)+' &#8594; v'+esc(APP_VERSION)+'</strong>':'<div class="iun-f1"><strong>'+ico('check')+'Upgrade reusit: v'+esc(fromVer)+' &#8594; v'+esc(APP_VERSION)+'</strong>')+
-    (isEN?' — An automatic backup of your data was created (Settings &#8594; Data &amp; Backup &#8594; automatic backups). ':' — Un backup automat al datelor tale a fost creat (Configurare &#8594; Date &amp; Backup &#8594; backup-uri automate). ')+
+    (isEN?' — An automatic backup of your data was created (Settings &#8594; Files &amp; Backup &#8594; automatic backups). ':' — Un backup automat al datelor tale a fost creat (Configurare &#8594; Fisiere si backup &#8594; backup-uri automate). ')+
     (isEN?'<span class="iun-fs12-op8">We recommend also saving a manual backup (Settings &#8594; Backup).</span></div>':'<span class="iun-fs12-op8">Recomandam sa salvezi si un backup manual (Configurare &#8594; Backup).</span></div>')+
     '<button class="btn bo bsm" onclick="document.getElementById(\'upgrade-notice\').remove()">&times;</button>';
   // 0.24 - numarul inregistrarilor cu coduri ATC corectate (backup.js, atcMigNote), o singura data: aici, la actualizare
@@ -259,6 +259,10 @@ function showUpgradeNotice(fromVer,atcMig,tombMig,seedMig,dddIv){
 }
 
 (async()=>{
+  // 1.2 (PLAN_TEME) - tema si meniul se pun pe <html> inainte de orice: ecranul de incarcare si wizard-ul (prima pornire) au deja culorile
+  // alese pe acest calculator sau implicitele (fara asta ar aparea valorile de pana la teme, din :root). Dupa incarcarea configurarii, mai jos.
+  try{var _th0=localStorage.getItem(LSP+'theme'),_mn0=localStorage.getItem(LSP+'theme_menu');A.theme=themeId(_th0);A.menuTheme=themeMenu(_mn0);
+    document.documentElement.setAttribute('data-theme',A.theme);document.documentElement.setAttribute('data-menu',A.menuTheme)}catch(e){}
   // 0.29 (5) - singura conexiune care ramane deschisa: santinela ferestrei. Celelalte se inchid dupa tranzactia lor (_txClose, core.js);
   // fara una deschisa, o fereastra n-ar mai afla de stergerea bazei (resetul complet facut din alta fereastra: onversionchange -> _dbGone,
   // 0.27) si ar recrea-o goala la urmatoarea scriere. O conexiune in plus nu incetineste nimic (miile de conexiuni o faceau).
@@ -289,6 +293,9 @@ function showUpgradeNotice(fromVer,atcMig,tombMig,seedMig,dddIv){
     // Dark mode: prefer localStorage (per-browser) over CFG (synced)
     var lsDark=localStorage.getItem(LSP+'dark_mode');
     A.darkMode=lsDark!==null?lsDark==='true':!!CFG.dark_mode;
+    // 1.2 (PLAN_TEME) - tema si meniul, la fel: localStorage (pe browser), altfel CFG, altfel implicitele; applyDark le pune pe <html>
+    var lsTh=localStorage.getItem(LSP+'theme'),lsMn=localStorage.getItem(LSP+'theme_menu');
+    A.theme=themeId(lsTh!==null?lsTh:CFG.theme);A.menuTheme=themeMenu(lsMn!==null?lsMn:CFG.theme_menu);
     applyDark();
     updateMO();
     document.getElementById('btn-lang').textContent=CFG.lang==='en'?'EN':'RO';

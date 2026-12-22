@@ -13,7 +13,7 @@
 //   7. campul „Formulation” apare doar la amfotericina B, fara forma aleasa; fara forma DDD „—” si dozele OMS pe forma; forma lipidica: 0,21 g;
 //      salvata fara forma: randul „(formulation not chosen)” si fraza ei; la ceftriaxona campul e ascuns.
 // 1.0 D5: 8. tobramicina pe calea inhalatorie: previzualizarea spune forma inhalatorie, cu dozele indexului; pe calea IV 0,24 g.
-// 1.0 D6: 9. metronidazol J01XD01 cu calea orala: previzualizarea 2 g; salvat cu J01XD01, pe pagina randul „Metronidazole (oral)” P01AB01;
+// 1.0 D6: 9. metronidazol J01XD01 cu calea orala: previzualizarea 2 g; salvat cu J01XD01, pe pagina randul „Metronidazole (oral)” P01AB01 (1.2: lista inregistrarilor pe fila ei);
 //      indicatorii-cheie ai dashboard-ului (dashKeyIndicators, vederea „Situatia”) au eticheta „% Access (DDD J01 and AWaRe non-J01)”.
 // Uz: node dev-tools/eu-tools/consum_click.js <dist> <port>     (iesire 1 daca pica ceva)
 'use strict';
@@ -100,7 +100,9 @@ const ok = (name, got, want) => { const g = JSON.stringify(got), w = JSON.string
   const p9 = await pg.evaluate(() => document.getElementById('ddd-preview').innerText);
   await pg.click('button[onclick^="saveConsumATB"]'); await pg.waitForTimeout(900);
   const s9 = await pg.evaluate(async () => { const r = (await ga('atb_consum')).filter(x => x.atc === 'J01XD01'); const mn = document.getElementById('app-mn').innerText;
-    return [r.length, r[0] && r[0].route, /Metronidazole \(oral\)\tP01AB01\tA\t4\.0g\t2\.0/.test(mn), /\tP01AB01\t4\.0g\tPO\t2\.0/.test(mn)]; });
+    // 1.2 C1: lista inregistrarilor e pe fila „Inregistrari”, cautata dupa cod (pagini de 50).
+    const m1 = /Metronidazole \(oral\)\tP01AB01\tA\t4\.0g\t2\.0/.test(mn); await setDddTab('inreg'); dddSearch('P01AB01'); const ml = document.getElementById('app-mn').innerText; await setDddTab('sumar');
+    return [r.length, r[0] && r[0].route, m1, /\tP01AB01\t4\.0g\tPO\t2\.0/.test(ml)]; });
   ok('9. metronidazol J01XD01 oral: previzualizarea 2 g / 2 DDD; salvat J01XD01; randul „Metronidazole (oral)” P01AB01 si lista inregistrarilor pe P01AB01', [/Unit DDD: 2g/.test(p9), /2\.00/.test(p9)].concat(s9), [true, true, 1, 'PO', true, true]);
   // baza e goala (panoul „Primii pasi” in locul indicatorilor): indicatorii-cheie se scriu prin functia vederii „Situatia”, in pagina
   const d9 = await pg.evaluate(async () => { const h = await dashKeyIndicators(A.year, true); const hr = await dashKeyIndicators(A.year, false); return [/% Access \(DDD J01 and AWaRe non-J01\)/.test(h), /% Access \(DDD J01 si AWaRe non-J01\)/.test(hr), /DDD J01\)/.test(h + hr)]; });

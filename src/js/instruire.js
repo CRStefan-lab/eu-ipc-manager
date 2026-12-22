@@ -82,11 +82,60 @@ async function _instrSetStaffTotal(inp){
     toastSaved();
     var el=document.getElementById('instr-cov');
     if(el&&A.year===y)el.innerHTML=_instrCovHTML(await trainingCoverage(y));
+    // 1.2 (povestea pe pagini) - si povestea, care spune procentul (fara render: campul isi pastreaza focusul)
+    var stEl=document.getElementById('instr-story');
+    if(stEl&&A.year===y){var ad=(await ga('trainings')).filter(function(r){return trainingYear(r)===y});if(ad.length)stEl.outerHTML=await _instrStoryHTML(ad,await trainingCoverage(y),CFG.lang==='en')}
   }catch(e){errAlert(e,'Nu am putut salva numarul de persoane.','Could not save the number of staff.')}
 }
 
 // 1.0+ J6d (sistemul J) - pagina Instruire pe clase in-* (styles.css, „J6d”), aceleasi valori; cardul plin „Total instruiri” (aprobat de user
 // la 04.12.2026). Dialogul instruirii (editTraining, participantii, testul) ramane pentru trecerea prin dialoguri.
+// 1.2 (povestea pe pagini, 19.12.2026) - in locul cardurilor Total instruiri / Participanti / Sesiuni / Promovati: personalul instruit
+// (trainingCoverage, ca Dashboard-ul si obiectivul 17), sesiunile si participantii fata de aceleasi luni din anul trecut (luna din data,
+// trainingYear), minimul de doua sesiuni pe an, testul (_instrTestStats) si sectiile fara nicio instruire in an.
+function _instrStaffFocus(){var i=document.getElementById('instr-staff');if(i){i.scrollIntoView({block:'center'});i.focus()}}
+async function _instrStoryHTML(allData,cov,isEN){
+  var E=isEN,y=A.year,MIN=2,mx=0,mo=function(r){return +(String(r.date||'').slice(5,7))||0};
+  allData.forEach(function(r){var m=mo(r);if(m>mx)mx=m});mx=mx||12;
+  var prevAll=(await ga('trainings')).filter(function(r){return trainingYear(r)===y-1}),prev=prevAll.filter(function(r){var m=mo(r);return m>=1&&m<=mx});
+  var per=periodLabel(1,mx)+' '+y,perP=periodLabel(1,mx)+' '+(y-1);
+  var parts=function(l){return l.reduce(function(s,r){return s+(Array.isArray(r.participants)?r.participants.length:(+r.participants||0))},0)};
+  var tt=0,tp=0;allData.forEach(function(r){if(!Array.isArray(r.participants))return;var x=_instrTestStats(r.participants,r.test_pass);tt+=x.testati;tp+=x.promovati});
+  var st=function(x,n){var k=kcState(x>=90?'ok':x>=70?'av':'al',x,n);return k===' k-ok'?'ok':k===' k-av'?'wn':k===' k-al'?'al':'b'};
+  var pc=function(x){return fnd(x,Math.round(x*10)%10?1:0)+'%'};
+  var ses=function(n){return E?n+' '+(n===1?'session':'sessions'):roNum(n,'sesiuni','sesiune')};
+  var n=allData.length,np=parts(allData);
+  var title=cov.target?(E?'Staff trained in '+y+': ':'Personalul instruit in '+y+': ')+stW('b',pc(cov.pct))+(E?' ('+cov.trained+' of '+cov.target+')':' ('+cov.trained+' din '+cov.target+')')
+    :(E?'Training in '+y+': ':'Instruirea in '+y+': ')+ses(n)+(E?', '+np+' participants':', '+roNum(np,'participanti','participant'));
+  var P=[];
+  // (1) sesiunile si participantii, fata de aceleasi luni din anul trecut, si minimul pe an
+  var minOk=n>=MIN,yrDone=y<new Date().getFullYear();
+  P.push((E?'<b>'+ses(n)+'</b> held, with '+np+' participants':'S-au tinut <b>'+ses(n)+'</b>, cu '+roNum(np,'participanti','participant'))+
+    (prevAll.length?' ('+ses(prev.length)+(E?' and '+parts(prev)+' participants':' si '+roNum(parts(prev),'participanti','participant'))+' in '+perP+')':'')+'; '+
+    (minOk?stW('ok',E?'the minimum of '+MIN+' per year is met':'minimul de '+MIN+' pe an e atins'):stW(yrDone?'wn':'b',E?'below the minimum of '+MIN+' per year':'sub minimul de '+MIN+' pe an'))+'.');
+  // (2) testul
+  if(tt)P.push((E?'In the test, ':'La test, ')+stW(st(tp/tt*100,tt),(E?tp+' of '+tt+' passed':tp+' din '+tt+' au promovat'))+' ('+pc(tp/tt*100)+')'+
+    (tt-tp?(E?'; '+(tt-tp)+' did not pass.':'; '+(tt-tp)+(tt-tp===1?' nu a promovat.':' nu au promovat.')):'.'));
+  // (3) sectiile fara nicio instruire in an (doar cand anul are instruiri pe sectii)
+  var withSec={};allData.forEach(function(r){if(r.section)withSec[r.section]=1});
+  var none=(CFG.sections||[]).filter(function(s){return s.active!==false&&!withSec[s.id]});
+  // 1.2: o sesiune fara sectie e pentru tot spitalul, deci atunci nicio sectie nu e „fara instruire”
+  var gen=allData.filter(function(r){return !r.section}).length;
+  if(gen)P.push(E?'<b>'+gen+'</b> '+(gen===1?'session was':'sessions were')+' held for the whole hospital, with no ward chosen'+(Object.keys(withSec).length?'; '+Object.keys(withSec).length+' of '+(CFG.sections||[]).filter(function(s){return s.active!==false}).length+' wards also had their own':'')+'.'
+    :'<b>'+roNum(gen,'sesiuni','sesiune')+'</b> '+(gen===1?'a fost':'au fost')+' pentru tot spitalul, fara sectie aleasa'+(Object.keys(withSec).length?'; sesiuni proprii au avut '+Object.keys(withSec).length+' din '+roNum((CFG.sections||[]).filter(function(s){return s.active!==false}).length,'sectii','sectie'):'')+'.');
+  else if(Object.keys(withSec).length)P.push(none.length?stList(none.map(function(s){return [rSec(s.id),'']}),'wn',E,E?['wards','ward']:['sectii','sectie'])+
+    (E?' had no training in '+y+'.':(none.length===1?' nu a avut':' nu au avut')+' nicio instruire in '+y+'.')
+    :stW('ok',E?'Every ward had at least one training.':'Toate sectiile au avut cel putin o instruire.'));
+  // (4) fara numarul personalului de instruit, procentul nu se poate calcula: unde se scrie
+  if(!cov.target)P.push(stW('wn',E?'The share of staff trained cannot be calculated':'Procentul personalului instruit nu se poate calcula')+(E?': ':': ')+
+    stA('_instrStaffFocus()',E?'enter the number of staff to be trained':'scrie numarul personalului de instruit')+'.');
+  // procentul personalului instruit e neutru: pagina nu are un prag pentru el (pana acum doar text, fara culoare)
+  return stBox({id:'instr-story',title:title,paras:P,figs:[
+    {v:cov.target?pc(cov.pct):nd(),l:E?'staff trained':'personal instruit',sub:cov.target?(E?cov.trained+' of '+cov.target:cov.trained+' din '+cov.target):''},
+    {v:n,l:E?'sessions':'sesiuni',st:minOk?'ok':'',sub:prevAll.length?prev.length+' in '+perP:(E?'minimum '+MIN+' per year':'minim '+MIN+' pe an')},
+    {v:np,l:E?'participants':'participanti',sub:prevAll.length?parts(prev)+' in '+perP:''},
+    {v:tt?pc(tp/tt*100):nd(),l:E?'passed the test':'promovati la test',st:tt?st(tp/tt*100,tt):'',sub:tt?(E?tp+' of '+tt+' tested':tp+' din '+tt+' testati'):(E?'no test recorded':'fara test inregistrat')}]});
+}
 async function rInstr(el){
   var isEN=CFG.lang==='en';
   const allData=(await ga('trainings')).filter(r=>trainingYear(r)===A.year);   // 0.43 (T3): anul datei
@@ -101,34 +150,11 @@ async function rInstr(el){
     return true;
   }).sort((a,b)=>(b.date||'').localeCompare(a.date||''));
 
-  const total=allData.length;
-  const totalPart=allData.reduce((s,r)=>s+(Array.isArray(r.participants)?r.participants.length:(+r.participants||0)),0);
-
-  // v13.56 - noul ordin cere minim 2 sesiuni de instruire pe an si evaluarea cunostintelor.
-  const MIN_SESIUNI=2;
-  let tTestati=0,tPromovati=0,tSuma=0;
-  allData.forEach(function(r){
-    if(!Array.isArray(r.participants))return;
-    var st=_instrTestStats(r.participants,r.test_pass);
-    tTestati+=st.testati;tPromovati+=st.promovati;
-    if(st.medie!==null)tSuma+=st.medie*st.testati;
-  });
-  const pctPromo=tTestati?Math.round(tPromovati/tTestati*1000)/10:null;
-  // 0.32 (36) - anul in curs nu e un an intreg: sub minim cardul e neutru; „in regula” cand minimul e atins, avertisment doar la an incheiat
-
-  let h='<div class="kg">'+
-    (isEN?'<div class="kc'+kcState('n')+' k-main">'+kcIco('hash')+'<div class="kl">Total Trainings</div><div class="kv">':'<div class="kc'+kcState('n')+' k-main">'+kcIco('hash')+'<div class="kl">Total Instruiri</div><div class="kv">')+total+'</div></div>'+
-    (isEN?'<div class="kc'+kcState('n')+'">'+kcIco('users')+'<div class="kl">Total Participants</div><div class="kv">':'<div class="kc'+kcState('n')+'">'+kcIco('users')+'<div class="kl">Total Participanti</div><div class="kv">')+totalPart+'</div></div>'+
-    '<div class="kc'+kcState(total>=MIN_SESIUNI?'ok':(A.year<new Date().getFullYear()?'av':'n'),total)+'">'+kcIco('hash')+'<div class="kl">'+(isEN?'Sessions ':'Sesiuni ')+A.year+'</div><div class="kv">'+total+'</div>'+
-      // 0.34 (53, D2): cifra ramane (0 e o numaratoare reala); bifa cand minimul e atins in orice an, avertismentul doar la an incheiat sub minim,
-      // altfel (anul in curs, sub minim) fara insigna — ca regula de culoare de la 0.32 (sub minim cardul e neutru)
-      (total>=MIN_SESIUNI||A.year<new Date().getFullYear()?'<div class="ks">'+(isEN?(total>=MIN_SESIUNI?ico('circle-check')+'minimum '+MIN_SESIUNI+'/year':ico('triangle-alert')+'minimum '+MIN_SESIUNI+'/year'):(total>=MIN_SESIUNI?ico('circle-check')+'minim '+MIN_SESIUNI+'/an':ico('triangle-alert')+'minim '+MIN_SESIUNI+'/an'))+'</div>':'')+'</div>'+
-    '<div class="kc'+kcState(pctPromo>=90?'ok':pctPromo>=70?'av':'al',pctPromo,tTestati)+'">'+kcIco('percent')+'<div class="kl">'+(isEN?'Passed the test':'Promovati la test')+'</div><div class="kv">'+(pctPromo===null?'—':pctPromo+'%')+'</div>'+
-      '<div class="ks">'+(isEN?(tTestati?tPromovati+'/'+tTestati+' tested':'no test recorded'):(tTestati?tPromovati+'/'+tTestati+' testati':'fara test inregistrat'))+'</div></div>'+
-  '</div>';
+  // 1.2 (povestea pe pagini) - povestea in locul cardurilor; fara nicio instruire in an, ecranul gol al listei
+  const cov=await trainingCoverage(A.year);
+  let h=allData.length?await _instrStoryHTML(allData,cov,isEN):'';
 
   // v0.5 - personalul care trebuie instruit in anul din bara de sus (numitorul acoperirii)
-  const cov=await trainingCoverage(A.year);
   const haY=await getHospitalActivity(A.year);if(haY&&haY.id)_editRemember('hospital_activity',haY);
   h+='<div class="in-bar10">'+
     '<label class="in-lbl" for="instr-staff">'+(isEN?'Staff who must be trained in ':'Personal care trebuie instruit in ')+A.year+'</label>'+

@@ -52,7 +52,7 @@ async function expAll(){const d={};for(const s of ST){if(s==='config')continue;d
   }
   // v13.94 (G-47) - `last_backup` se marca INAINTE de dialogul de salvare: un Cancel reducea la
   // tacere reminder-ul de backup fara sa se fi salvat nimic. Acum se marcheaza dupa scriere.
-  const out={version:APP_VERSION,exported:new Date().toISOString(),config:cfgForExport(),...d};
+  const out={app:syncFileStamp(),version:APP_VERSION,exported:new Date().toISOString(),config:cfgForExport(),...d};
   const fname=_lastBackupName||(COUNTRY.app.filePrefix+'_Backup_'+A.year+'_'+todayISO()+'.json');
   const blob=new Blob([JSON.stringify(out,null,2)],{type:'application/json'});
   // Use File System Access API (remembers last folder) with fallback

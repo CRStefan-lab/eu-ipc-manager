@@ -316,6 +316,10 @@ Optiuni: `--poll 3` (sondajul, secunde), `--port 4800` (doua porturi pe scenariu
 | `nobase` | merge-ul de la pornire esueaza (JSON taiat, ca un fisier adus pe jumatate de OneDrive / Drive), apoi o editare locala: nicio scriere cat fisierul e ilizibil; cand devine lizibil, A il imbina, apoi scrie, iar inregistrarea lui B ramane (verificarea 0.29, corectia 2) | pica si pe 0.29 de dinainte de corectie: A scrie peste fisierul ilizibil |
 | `devdays` | (1.0 G5-c, K7) A si B creeaza fiecare tipul de zile-dispozitiv „Cateter X” (id-uri diferite); A introduce 100 de zile in ianuarie, B, dupa ce a primit inregistrarea, 50 in februarie: pe fiecare calculator tipul lui local are 150 de zile si un singur „Cateter X” | pe 0.28 si pana la c5c5a55: pica (cheile din `device_days` nu se remapau) |
 | `secdays` | (1.0 G5) ca `devdays`, pentru sectii: A si B creeaza fiecare „Sectie X” (id-uri diferite); A introduce 300 de zile-pacient pe sectie in ianuarie, B, dupa ce a primit inregistrarea, 200 in februarie: pe fiecare calculator sectia lui locala are 500 de zile in doua randuri si o singura „Sectie X” | pana la cf8d276: pica (`section_id` din `months[].sections` nu se remapa) |
+| `foreign` | (G0) A legat la un fisier scris de cealalta aplicatie (CPIAAM Management: `version` 14.27 fara camp, sau campul `app` al ei) si la doua fisiere ale acestei aplicatii (cu camp; fara camp, `version` 1.1). PASS: cele CPIAAM refuzate (0 inregistrari intrate, 0 scrieri, legatura scoasa), cele IPC Manager imbinate | pe 1.1: pica, 3 269 de inregistrari intrate si fisierul CPIAAM rescris cu datele lui A (`PLAN_G0_2026-12-13.md` §1). Plus: formatul mai nou (refuzat, numele fisierului pastrat) si fisierul legat rescris de CPIAAM in timpul lucrului (sondajul refuza, legatura scoasa, 0 scrieri, un mesaj) |
+
+Imaginile G0 pentru user, inainte / dupa (pagina Securitate §5, capitolul de sincronizare din manual, previzualizarea fisierului, refuzul):
+`node dev-tools/eu-tools/g0_shots.js <dist> <dir> <port> [ro|en]`, cate o data pe build-ul vechi si pe cel nou.
 
 Inainte de fiecare scenariu cu doi calculatori, `pair()` asteapta ca fisierul sa nu mai fie scris 5 s si abia apoi porneste sondajul:
 pe 0.28 importul lui B scrie fisierul inapoi, iar un scenariu pornit in mijlocul acelui du-te-vino da rezultate intamplatoare (asa a trecut
@@ -866,6 +870,29 @@ Din probele lui Fable si ale mele, fiecare cu un caz in care s-a gresit:
   ca `cfg_toggle_click.js` de la D5b.
 - **O masuratoare de grafic pe canvas poate iesi gresita o data** (canvas nedesenat inca la 390 px): se reia, si o data cu build-urile in ordine inversa,
   inainte de a o declara diferenta.
+
+## Macheta temelor de culori (13.12.2026, PLAN_TEME)
+
+```bash
+node dev-tools/eu-tools/teme_macheta.js dist <out> [port] [demo.json] [--pages dashboard,autocontrol]
+```
+Aplica cele 9 teme din `ref/teme/culori-teme.json` peste jetoanele aplicatiei DOAR in captura (o foaie de stil injectata pe `html[data-tm]`;
+`src/` nu se atinge), pe demo-ul romanesc implicit, si face o captura pe tema, in ambele moduri (`<pagina>_<mod>_<nn>-<tema>.png`, `00-actual` =
+aplicatia de azi), pe fiecare fel de meniu (`-meniu-alb|nuantat|colorat` in Deschis, `-meniu-inchis|colorat` in Inchis; plan §4b). Scrie `contrast.json`: perechile de
+baza (text, text secundar, buton plin, accent ca text, bordura campului, culorile de stare; meniul pe fiecare fel: text, grupuri, elementul ales) pe fiecare tema, cu pragurile aplicatiei, si
+tipareste ce e sub prag. Nu inlocuieste `contrast.js` (toate paginile, elementele reale): e masurarea jetoanelor, pentru plan.
+
+## Temele de culori in aplicatie (15.12.2026, PLAN_TEME)
+
+```bash
+node dev-tools/eu-tools/teme_css.js            # scrie blocul TEME din src/styles.css si din src/js/palette.js
+node dev-tools/eu-tools/teme_css.js --check    # 0 = la zi si nicio pereche sub prag (in suita)
+node dev-tools/eu-tools/contrast.js dist <out.json> [port] [demo.json] --theme=<id> --menu=<alb|nuantat|colorat>
+```
+Maparea si ajustarile de contrast stau intr-un singur loc, `teme_map.js` (o folosesc generatorul si suita). Blocurile generate nu se editeaza de
+mana; o schimbare de culoare intr-o tema se face in `ref/teme/culori-teme.json` (copia sursei din Resurse) sau in `teme_map.js`, apoi generatorul.
+`colors.js` nu numara blocul TEME (e paleta, ca PALETA). `contrast.js` cu `--theme` / `--menu` alege tema ca din cardul „Aspect”; verificarea
+completa a unei schimbari de tema e `contrast.js` pe fiecare tema x meniu (27 de rulari; Inchis e masurat in fiecare), 0 sub prag.
 
 ## Instantaneul public si poarta (0.44, P4)
 

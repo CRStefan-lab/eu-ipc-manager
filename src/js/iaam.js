@@ -422,19 +422,25 @@ function openAbgModal(gIdx){
   const ov=document.createElement('div');ov.id='abg-ov';
   // D1b: asezarea suprafetei e regula #abg-ov din styles.css (pana la D1b era scrisa din cod pe element)
   ov.innerHTML='<div class="abgd-bgcard-r12-w90p-xw700-xh85vh-dflex">'+
-    '<div class="abgd-p12_16-bb1_solid_varbrd-dflex-jcspa"><strong>'+T('abg_btn_abg')+'</strong><button onclick="closeAbgModal()" class="btn bo bsm" aria-label="'+(CFG.lang==='en'?'Close':'Inchide')+'">'+ico('x','solo')+'</button></div>'+
+    '<div class="abgd-p12_16-bb1_solid_varbrd-dflex-jcspa"><strong>'+T('abg_btn_abg')+'</strong><button onclick="safeCloseAbg()" class="btn bo bsm" aria-label="'+(CFG.lang==='en'?'Close':'Inchide')+'">'+ico('x','solo')+'</button></div>'+
     '<div class="abgd-f1-overauto">'+h+'</div>'+
-    '<div class="abgd-p10_16-bt1_solid_varbrd-dflex-jcfle"><button class="btn bo" onclick="closeAbgModal()">'+T('btn_cancel')+'</button><button class="btn bp" onclick="saveAbgModal()">'+T('btn_save')+'</button></div>'+
+    '<div class="abgd-p10_16-bt1_solid_varbrd-dflex-jcfle"><button class="btn bo" onclick="safeCloseAbg()">'+T('btn_cancel')+'</button><button class="btn bp" onclick="saveAbgModal()">'+T('btn_save')+'</button></div>'+
   '</div>';
+  _abgDirty=false;ov.addEventListener('change',function(e){if(e.target&&e.target.matches('.abg-chk,input[type=radio]'))_abgDirty=true});
+  ov.addEventListener('click',function(e){if(e.target===ov)safeCloseAbg()});
   document.body.appendChild(ov);
 }
 function closeAbgModal(){const ov=document.getElementById('abg-ov');if(ov)ov.remove();_abgIdx=-1}
+// 1.2: X, Anuleaza, Escape si click pe fundal intreaba cand s-a schimbat ceva (cautarea nu conteaza); pana acum o antibiograma scrisa se pierdea tacut
+let _abgDirty=false;
+function safeCloseAbg(){if(_abgDirty)showUnsavedWarning(closeAbgModal);else closeAbgModal()}
 function abgToggleAtb(chk){
   const atc=chk.dataset.atc;const row=chk.closest('.abg-atb-grid');if(!row)return;
   row.querySelectorAll('input[name="abg_'+atc+'"]').forEach(r=>{r.disabled=!chk.checked;if(!chk.checked)r.checked=false});
 }
 function abgQuickFill(type){
   const ov=document.getElementById('abg-ov');if(!ov)return;
+  _abgDirty=true;
   const codes=type==='neg'?ABG_COMMON_GRAM_NEG:type==='poz'?ABG_COMMON_GRAM_POZ:[];
   ov.querySelectorAll('.abg-chk').forEach(chk=>{
     const shouldCheck=type==='clear'?false:codes.includes(chk.dataset.atc);
@@ -480,7 +486,7 @@ function abgFilterAtb(q){
   });
 }
 
-function renderAtbRows(){var isEN=CFG.lang==='en';if(_iaamAtb.length===0)return (isEN?'<div class="iaamd-ctxtL-fs12">No antibiotic added.</div>':'<div class="iaamd-ctxtL-fs12">Niciun antibiotic adaugat.</div>');let h=(isEN?'<table class="dt iaamd-fs12"><thead><tr><th>Antibiotic</th><th>Route</th><th>Start</th><th>Stop</th><th>Days</th><th class="iaamd-w30"></th></tr></thead><tbody>':'<table class="dt iaamd-fs12"><thead><tr><th>Antibiotic</th><th>Cale</th><th>Start</th><th>Stop</th><th>Zile</th><th class="iaamd-w30"></th></tr></thead><tbody>');_iaamAtb.forEach((a,i)=>{const days=calcDays(a.date_start,a.date_stop);h+='<tr><td><strong>'+atbLabel(a.atc,a.name)+'</strong><br><span class="iaamd-fs11-ctxtL">'+a.atc+'</span></td><td>'+a.route+'</td><td><input type="date" value="'+(a.date_start||'')+'" onblur="_iaamAtb['+i+'].date_start=this.value;_refreshAtbDays()" class="iaamd-fs11-p2-bd1_solid_varbrd-r4"></td><td><input type="date" value="'+(a.date_stop||'')+'" onblur="_iaamAtb['+i+'].date_stop=this.value;_refreshAtbDays()" class="iaamd-fs11-p2-bd1_solid_varbrd-r4"></td><td class="atb-days-'+i+'">'+(days||'—')+'</td><td><button onclick="removeIaamAtb('+i+')" class="btn bo bsm" aria-label="'+(isEN?'Remove':'Elimina')+'">'+ico('x','solo')+'</button></td></tr>'});h+='</tbody></table>';return h}
+function renderAtbRows(){var isEN=CFG.lang==='en';if(_iaamAtb.length===0)return (isEN?'<div class="iaamd-ctxtL-fs12">No antibiotic added.</div>':'<div class="iaamd-ctxtL-fs12">Niciun antibiotic adaugat.</div>');let h=(isEN?'<table class="dt iaamd-fs12"><thead><tr><th>Antibiotic</th><th>Route</th><th>Start</th><th>Stop</th><th>Days</th><th class="iaamd-w30"></th></tr></thead><tbody>':'<table class="dt iaamd-fs12"><thead><tr><th>Antibiotic</th><th>Cale</th><th>Start</th><th>Stop</th><th>Zile</th><th class="iaamd-w30"></th></tr></thead><tbody>');_iaamAtb.forEach((a,i)=>{const days=calcDays(a.date_start,a.date_stop);h+='<tr><td><strong>'+atbLabel(a.atc,a.name)+'</strong><br><span class="iaamd-fs11-ctxtL">'+a.atc+'</span></td><td>'+a.route+'</td><td><input type="date" value="'+(a.date_start||'')+'" onblur="if(_iaamAtb['+i+'])_iaamAtb['+i+'].date_start=this.value;_refreshAtbDays()" class="iaamd-fs11-p2-bd1_solid_varbrd-r4"></td><td><input type="date" value="'+(a.date_stop||'')+'" onblur="if(_iaamAtb['+i+'])_iaamAtb['+i+'].date_stop=this.value;_refreshAtbDays()" class="iaamd-fs11-p2-bd1_solid_varbrd-r4"></td><td class="atb-days-'+i+'">'+(days||'—')+'</td><td><button onclick="removeIaamAtb('+i+')" class="btn bo bsm" aria-label="'+(isEN?'Remove':'Elimina')+'">'+ico('x','solo')+'</button></td></tr>'});h+='</tbody></table>';return h}
 function _refreshAtbDays(){_iaamAtb.forEach(function(a,i){var el=document.querySelector('.atb-days-'+i);if(el)el.textContent=calcDays(a.date_start,a.date_stop)||'\u2014'})}
 function addIaamAtb(){const sel=document.getElementById('f-atb-sel'),route=document.getElementById('f-atb-route');if(!sel||!sel.value)return;const opt=sel.options[sel.selectedIndex];_iaamAtb.push({atc:sel.value,name:CFG.lang==='en'?atbName(sel.value):opt.text.split(' (')[0],route:route?route.value:'IV',date_start:'',date_stop:''});sel.value='';document.getElementById('f-atb-rows').innerHTML=renderAtbRows()}
 function removeIaamAtb(i){_iaamAtb.splice(i,1);document.getElementById('f-atb-rows').innerHTML=renderAtbRows()}
@@ -508,6 +514,8 @@ var _tlOpen=false,_tlChecked=new Set(),_tlShowOnly=false,_tlActiveCluster=null,_
 
 // 1.0+ J4a (W2) - o pastila Completare / MDR (fara „tab” / „view” in nume: capture.js apasa acele onclick-uri)
 function _iaamSetF(k,v){_iaamFilters[k]=v;render()}
+// 1.2 (verificarea de ansamblu) - legaturile povestii: cifrele ei sunt ale anului intreg, deci filtrele ramase se golesc intai (lista = cifra)
+function _iaamStF(k,v){_iaamFilters={search:'',sec:'',mdr:'',compl:'',month:''};_iaamSetF(k,v)}
 // J4f (hotararea userului, 03.12.2026, dupa verificarea J4): „Completare medie” cu o zecimala, TRUNCHIATA, nu rotunjita, ca 100 % sa apara
 // doar cand toate cazurile sunt complete (pana acum Math.round la intreg: 36 complete + 3 incomplete dadeau „100%”; si rotunjita la o zecimala,
 // 100 de cazuri cu unul la 95 % ar da 99,95 -> 100,0). Pragurile cardului (>= 80 ok, >= 50 avertisment) se aplica pe aceeasi valoare. Fara cazuri: null.
@@ -517,7 +525,64 @@ function iaamAvgCompletion(list){
   return Math.floor(avg*10+1e-9)/10;
 }
 var _iaamSort={col:'month',dir:'asc'};
+// 1.2 (paginile incarcate) - lista cazurilor pe pagini de AC_PAGE_SIZE (50, ca listele din Autocontrol, Consum si XDR), paginarea sus si jos
+// (_acPagHTML); pagina revine la 1 cand se schimba anul, un filtru, sortarea sau numarul cazurilor.
+var _iaamPage=0,_iaamPageSig='';
+function setIaamPage(p){_iaamPage=p;render()}
 function toggleIaamSort(col){if(_iaamSort.col===col){_iaamSort.dir=_iaamSort.dir==='asc'?'desc':'asc'}else{_iaamSort.col=col;_iaamSort.dir='asc'}render()}
+// 1.2 (povestea pe pagini, 19.12.2026) - in locul cardurilor Total cazuri / MDR / Completare medie: rata pe lunile cu zile-pacient (haPeriod,
+// aceleasi luni in ambii ani, ca Statistici si Dashboard), cazurile, unde au fost si ce infectii, MDR, fisele incomplete, cazurile din afara ratei.
+function _iaamClearF(){_iaamFilters={search:'',sec:'',mdr:'',compl:'',month:''};render()}
+async function _iaamStoryHTML(allData,isEN){
+  var E=isEN,y=A.year,rc=iaamRateCases(allData),hp=await haPeriod(y,1,12),ms=hp.months;
+  var haC=await getHospitalActivity(y),haP=await getHospitalActivity(y-1);
+  // 1.2 (verificarea de ansamblu): rata anului trecut doar pe lunile in care si el are zile-pacient (cazurile altor luni i-ar umfla rata), si doar
+  // cand anul trecut are cazuri inregistrate (un registru gol nu inseamna rata 0); toate lunile = in titlu, o parte = fraza yoyPartNote
+  var omz=function(ha,L){var t=0,any=false;L.forEach(function(m){var mo=ha.months[m-1];if(mo&&_haEntered(mo.omzile)){t+=+mo.omzile;any=true}});return any?t:null};
+  var msP=hp.none?[]:ms.filter(function(m){var mo=haP.months[m-1];return mo&&_haEntered(mo.omzile)});
+  var omzC=hp.none?null:omz(haC,ms),omzP=omz(haP,msP);
+  var cur=hp.none?rc:haInMonths(rc,ms);
+  var prevAll=iaamRateCases((await ga('iaam')).filter(function(r){return r.year===y-1})),prev=haInMonths(prevAll,ms);
+  var hasP=prevAll.length>0,same=msP.length===ms.length;
+  var rate=omzC>0?cur.length/omzC*1000:null,rateP=hasP&&same&&omzP>0?prev.length/omzP*1000:null;
+  var per=hp.label+' '+y,perP=hp.label+' '+(y-1),tr=stTrend(rate,rateP,'rel','down',E,2);
+  var cases=function(n){return E?n+' '+(n===1?'case':'cases'):roNum(n,'cazuri','caz')};
+  var title;
+  if(rate!=null)title=(E?'HAI rate in '+per+': ':'Rata IAAM in '+per+': ')+stW(tr?tr.cls:'b',fnd(rate,2))+(E?' per 1000 patient-days':' la 1000 zile-pacient')+
+    (tr?', '+tr.word+(tr.d?' ('+fnd(rateP,2)+')':''):'');
+  else title=E?'HAI rate in '+y+': cannot be calculated':'Rata IAAM in '+y+': nu se poate calcula';
+  var P=[];
+  // (1) cate cazuri, fata de aceleasi luni din anul trecut; fara zile-pacient, unde se introduc
+  var ruled=allData.length-rc.length;
+  P.push((E?'<b>'+cases(cur.length)+'</b> recorded in '+per:'S-au inregistrat <b>'+cases(cur.length)+'</b> in '+per)+
+    (hasP?' ('+prev.length+' in '+perP+')':'')+(omzC>0?(E?', over '+fn(omzC)+' patient-days':', la '+fn(omzC)+' zile-pacient'):'')+'.'+
+    (rate==null?(E?' Patient-days are missing: enter them in ':' Lipsesc zilele-pacient: se introduc in ')+stA("nav('statistici')",E?'Hospital Statistics':'Statistici Spital')+'.':'')+
+    (ruled?(E?' Ruled-out cases ('+ruled+') are not counted.':' Cazurile infirmate ('+ruled+') nu se numara.'):''));
+  // (2) unde: sectiile (legatura = filtrul sectiei) si infectiile cele mai frecvente, cate doua
+  var secs=stTop(rc,function(r){return r.section}),infs=stTop(rc,function(r){return iaamCatCode(r)});
+  if(secs.length)P.push((E?'Most cases were in ':'Cele mai multe cazuri au fost in ')+
+    stList(secs.map(function(s){return [rSec(s[0]),s[1],'_iaamStF(\'sec\','+_jsArg(s[0])+')']}),'b',E,E?['wards','ward']:['sectii','sectie'])+
+    (infs.length?(E?'; the most frequent infections: ':'; cele mai frecvente infectii: ')+stList(infs.map(function(s){return [s[0],s[1]]}),'b',E,E?['types','type']:['tipuri','tip']):'')+'.');
+  // (3) MDR, din cazurile cu germeni care pot fi MDR (iaamMdrStats, 1.2)
+  var ms_=iaamMdrStats(rc),mdr=ms_.mdr;
+  P.push(mdr?stW('al',cases(mdr))+(E?' had multidrug-resistant organisms (MDR), '+stPct(mdr,ms_.elig)+' of the '+ms_.elig+' with organisms that can be MDR. ':(mdr===1?' a avut':' au avut')+' germeni multirezistenti (MDR), '+stPct(mdr,ms_.elig)+' din '+(ms_.elig===1?'singurul':'cele '+ms_.elig)+' cu germeni care pot fi MDR. ')+
+    stA('_iaamStF(\'mdr\',\'da\')',E?'Show them':'Arata-le')+'.'
+    :stW('ok',E?'No case with multidrug-resistant organisms (MDR).':'Niciun caz cu germeni multirezistenti (MDR).'));
+  // (4) fisele incomplete
+  var inc=allData.filter(function(r){return r.completion<100}).length,avg=iaamAvgCompletion(allData);
+  P.push(inc?stW('wn',E?inc+' '+(inc===1?'form is':'forms are')+' incomplete':roNum(inc,'fise','fisa')+(inc===1?' nu este completa':' nu sunt complete'))+
+    (E?' (average completion '+fnd(avg,1)+'%). ':' (completarea medie '+fnd(avg,1)+'%). ')+stA('_iaamStF(\'compl\',\'incomplete\')',E?'Show them':'Arata-le')+'.'
+    :stW('ok',E?'All forms are complete.':'Toate fisele sunt complete.'));
+  // (5) cazurile din lunile fara zile-pacient (in afara ratei si a comparatiei)
+  if(!hp.none&&hp.missing.length){var mm={};hp.missing.forEach(function(m){mm[m]=1});P.push(haOutsideNote(rc.filter(function(r){return !!mm[+r.month]}).length,hp.missing,y,E))}
+  if(hasP&&!same&&msP.length&&omzP>0){var oc=omz(haC,msP),nt=yoyPartNote(msP,y,fnd(haInMonths(rc,msP).length/oc*1000,2),fnd(haInMonths(prevAll,msP).length/omzP*1000,2),E);
+    if(oc>0){if(P[4])P[4]+=' '+nt;else P[4]=nt}}
+  return stBox({title:title,paras:P,figs:[
+    {v:rate!=null?fnd(rate,2):nd(),l:E?'per 1000 patient-days':'la 1000 zile-pacient',st:tr?tr.cls:'',sub:rateP!=null?fnd(rateP,2)+' in '+perP:''},
+    {v:cur.length,l:E?'HAI cases':'cazuri IAAM',sub:hasP?prev.length+' in '+perP:'',on:'_iaamClearF()'},
+    {v:mdr,l:E?'with MDR organisms':'cu germeni MDR',st:mdr?'al':'',sub:ms_.elig?stPct(mdr,ms_.elig)+(E?' of '+ms_.elig+' that can be MDR':' din '+ms_.elig+' care pot fi MDR'):'',on:'_iaamStF(\'mdr\',\'da\')'},
+    {v:inc,l:E?'incomplete forms':'fise incomplete',st:inc?'wn':'',sub:allData.length?(E?'average completion ':'completare medie ')+fnd(avg,1)+'%':'',on:'_iaamStF(\'compl\',\'incomplete\')'}]});
+}
 async function rIAAM(el){
   const isEN=CFG.lang==='en';
   const allData=(await ga('iaam')).filter(r=>r.year===A.year).sort((a,b)=>a.month-b.month);
@@ -565,12 +630,14 @@ async function rIAAM(el){
     else{va=a.month||0;vb=b.month||0}
     return (va-vb)*_sd;
   });
-  const mdr=allData.filter(r=>r.mdr).length;
-  const complete=allData.filter(r=>r.completion>=100).length;
-  const incomplete=allData.length-complete;
-  const avgCompl=iaamAvgCompletion(allData);   // J4f: o zecimala, trunchiata (null fara cazuri)
-  // Timeline collapsible (above KPIs)
+  var _ipSig=A.year+'|'+JSON.stringify(f)+'|'+_iaamSort.col+_iaamSort.dir+'|'+data.length;
+  if(_ipSig!==_iaamPageSig){_iaamPageSig=_ipSig;_iaamPage=0}
+  var _ipN=Math.max(1,Math.ceil(data.length/AC_PAGE_SIZE));if(_iaamPage>=_ipN)_iaamPage=_ipN-1;
+  var _ipRows=data.slice(_iaamPage*AC_PAGE_SIZE,(_iaamPage+1)*AC_PAGE_SIZE),_ipPag=_acPagHTML(data.length,_ipN,isEN,_iaamPage,'setIaamPage','cazuri','cases');
   let h='';
+  // 1.2 (povestea pe pagini) - povestea in locul cardurilor, deasupra cronologiei; fara niciun caz in an, ecranul gol al listei spune ce e de facut
+  if(allData.length)h+=await _iaamStoryHTML(allData,isEN);
+  // Timeline collapsible
   if(allData.length>0){
     var _tlHdrLabel=_tlMode==='year'?A.year:(MO[_tlGetMonth()-1]+' '+A.year);
     // 1.0+ J4c - antetul cronologiei pe clasa (fondul neutru al sistemului J; era --c-info-bg, albastrul informatiei)
@@ -581,13 +648,6 @@ async function rIAAM(el){
     h+=_renderTimeline(allData,isEN);
     h+='</div>';
   }
-  // KPIs
-  h+='<div class="kg">'+
-    // 1.0+ J4a - „Total Cazuri” e cardul plin al paginii (coloana „Principal”, aprobat de user la 03.12.2026); neutru
-    '<div class="kc'+kcState('n')+' k-main">'+kcIco('hash')+'<div class="kl">'+(isEN?'Total Cases':'Total Cazuri')+'</div><div class="kv">'+allData.length+'</div></div>'+
-    '<div class="kc'+kcState('n')+'">'+kcIco('microscope')+'<div class="kl">MDR</div><div class="kv">'+mdr+'</div><div class="ks">'+fp(mdr,allData.length)+'</div></div>'+
-    '<div class="kc'+kcState(avgCompl>=80?'ok':avgCompl>=50?'av':'al',avgCompl,allData.length)+'">'+kcIco('percent')+'<div class="kl">'+(isEN?'Avg Completion':'Completare medie')+'</div><div class="kv">'+pctOrDash(avgCompl,allData.length,fnd(avgCompl,1)+'%')+'</div><div class="ks">'+complete+' '+(isEN?'complete':'complete')+' / '+incomplete+' '+(isEN?'incomplete':'incomplete')+'</div></div>'+
-  '</div>';
   // Filter bar
   // 1.0+ J4a (W2, hotararea userului, DESIGN_SISTEM_J §12 punctul 1) - cautarea, sectia si luna raman campuri; Completare si MDR devin doua grupuri
   // de pastile, cu toate valorile de azi si numarul fiecareia (_iaPass cu filtrul propriu sarit), pe un rand cand incap.
@@ -614,9 +674,9 @@ async function rIAAM(el){
     '<button class="btn bp" onclick="editIAAM()">+ '+(isEN?'New HAI Case':'Caz IAAM Nou')+'</button></div>'+
   '<div class="pn"><div class="pb iaam-tbl">'+
   (data.length===0?(f.search||f.sec||f.mdr||f.compl||f.month?function(x){return x}:function(x){return esAct(x,null,'iaam')})('<div class="es"><p>'+(isEN?'No HAI cases':'Niciun caz IAAM')+' '+(f.search||f.sec||f.mdr||f.compl||f.month?(isEN?'found with selected filters':'gasit cu filtrele selectate'):(isEN?'for ':'pentru ')+A.year)+'.</p><button class="btn bp" onclick="editIAAM()">'+(isEN?'Add first case':'Adauga primul caz')+'</button></div>'):
-    '<table class="dt iaam-dt"><thead><tr><th class="iaam-c-dot"></th>'+
+    _ipPag+'<table class="dt iaam-dt"><thead><tr><th class="iaam-c-dot"></th>'+
     (function(){var cols=[['month',isEN?'Month':'Luna'],['reg',isEN?'Reg. No.':'Nr. Inreg.'],['section',isEN?'Ward / Category':'Sectie / Categorie'],['attribution',isEN?'Attribution':'Atribuire'],['germen',isEN?'Pathogen':'Germen'],['patient',isEN?'Patient':'Pacient'],['completion',isEN?'Completion':'Completare']];if(!_iaShowAttr)cols=cols.filter(function(c){return c[0]!=='attribution'});return cols.map(function(c){var arrow=_iaamSort.col===c[0]?(_iaamSort.dir==='asc'?' &#9650;':' &#9660;'):'';return '<th onclick="toggleIaamSort(\''+c[0]+'\')" class="ac-sortable'+(_iaamSort.col===c[0]?' sorted':'')+'">'+c[1]+arrow+'</th>'}).join('')})()+'<th>'+(isEN?'Actions':'Actiuni')+'</th></tr></thead><tbody>'+
-    data.map((r,i)=>{
+    _ipRows.map((r,i)=>{
       const comp=r.completion||0;
       const dotCls=comp>=100?'iw-dot-green':comp>=40?'iw-dot-yellow':'iw-dot-grey';
       const complCls=comp>=100?'compl-100':comp>=40?'compl-60':'compl-30';
@@ -625,23 +685,26 @@ async function rIAAM(el){
       // J4e (F1, Fable b63f736): doar cand lista e sortata dupa luna; pe orice alta sortare luna se scrie pe fiecare rand, ca pana la J4a
       // (sortata dupa germen, „o data pe serie” lasa luna pe 24 de randuri din 39, la intamplare).
       const _bySeries=_iaamSort.col==='month';
-      const moFirst=!_bySeries||i===0||data[i-1].month!==r.month;
+      const moFirst=!_bySeries||i===0||_ipRows[i-1].month!==r.month;
       return '<tr'+(_bySeries&&moFirst&&i>0?' class="iaam-mo-first"':'')+'><td><span class="iw-nav-dot iaam-dot '+dotCls+'"></span></td>'+
         '<td class="iaam-mo">'+(moFirst?(MO[r.month-1]||'?'):'')+'</td>'+
         '<td class="iaam-reg">'+(r.reg_number||'—')+'</td>'+
-        '<td><strong>'+rSec(r.section)+'</strong><br><span class="iaam-sub">'+rInf(r.iaam_category||r.infection_type)+'</span></td>'+
+        '<td><strong>'+rSec(r.section)+'</strong><br><span class="iaam-sub iaam-cat" title="'+esc(rInf(r.iaam_category||r.infection_type))+'">'+rInf(r.iaam_category||r.infection_type)+'</span></td>'+
         (_iaShowAttr?'<td class="iaam-attr'+(r.section_attribution&&r.section_attribution!==r.section?' on':'')+'">'+(r.section_attribution&&r.section_attribution!==r.section?rSec(r.section_attribution):'—')+'</td>':'')+
         '<td><strong>'+esc(germs)+'</strong>'+(r.mdr?' <span class="bdg bdg-r">MDR</span>':'')+'</td>'+
         '<td class="iaam-pat">'+(r.patient_initials||r.patient||'—')+(r.fo_number&&dpUseFo()?'<br><span class="iaam-sub">'+(r.fo_number.toUpperCase().startsWith('FO')?'':(isEN?'MR: ':'FO: '))+esc(r.fo_number)+'</span>':'')+'</td>'+
         '<td><span class="compl-badge '+complCls+'">'+comp+'%</span></td>'+
         // 1.0+ J4a (W2) - „Editeaza” cu text (actiunea de rand); fisa, ancheta, dublarea si stergerea raman iconite
+        // 1.2 (paginile incarcate) - pe rand raman „Editeaza” si meniul „Mai mult”: fisa, ancheta, dublarea si stergerea, cu numele
+        // scrise (inainte patru iconite fara text); handlerele neschimbate
         '<td class="act"><button class="btn bo bsm iaam-edit" onclick="editIAAM('+_jsArg(r.id)+')">'+(isEN?'Edit':'Editeaza')+'</button>'+
-        '<button onclick="genFisaIAAM('+_jsArg(r.id)+')" title="'+(isEN?'HAI case form':'Fisa IAAM')+'">'+ico('clipboard-list','solo')+'</button>'+
-        '<button onclick="genAnchetaWord('+_jsArg(r.id)+')" title="'+(isEN?'Epidemiological Investigation':'Ancheta Epidemiologica')+'">'+ico('file-text','solo')+'</button>'+
-        '<button onclick="duplicateIAAM('+_jsArg(r.id)+')" title="'+(isEN?'Duplicate — copies section, doctor, origin; clears patient data':'Duplica — copiaza sectia, doctorul, originea; sterge datele pacient')+'">'+ico('copy','solo')+'</button>'+
-        '<button onclick="delRec(\'iaam\','+_jsArg(r.id)+')" title="'+(isEN?'Delete':'Sterge')+'">'+ico('trash-2','solo')+'</button></td></tr>';
+        menuDD(isEN?'More':'Mai mult',[
+          {onclick:'genFisaIAAM('+_jsArg(r.id)+')',ico:'clipboard-list',label:(isEN?'HAI case form':'Fisa IAAM')},
+          {onclick:'genAnchetaWord('+_jsArg(r.id)+')',ico:'file-text',label:(isEN?'Epidemiological Investigation':'Ancheta Epidemiologica')},
+          {onclick:'duplicateIAAM('+_jsArg(r.id)+')',ico:'copy',label:(isEN?'Duplicate':'Duplica'),title:(isEN?'Duplicate — copies section, doctor, origin; clears patient data':'Duplica — copiaza sectia, doctorul, originea; sterge datele pacient')},
+          {onclick:'delRec(\'iaam\','+_jsArg(r.id)+')',ico:'trash-2',label:(isEN?'Delete':'Sterge')}],{v:'bo'})+'</td></tr>';
     }).join('')+
-    '</tbody></table>')+
+    '</tbody></table>'+_ipPag)+
   '</div></div>';
   el.innerHTML=h;
 }
@@ -844,7 +907,7 @@ function renderIaamSection(step){
       '<label><input type="radio" name="f-cauza-deces" value="Posibil IAAM" '+(d.cauza_deces==='Posibil IAAM'?'checked':'')+(isEN?' class="iaamd-accewarn"> Possibly caused by HAI</label>':' class="iaamd-accewarn"> Posibil cauzata de IAAM</label>')+
       '<label><input type="radio" name="f-cauza-deces" value="Fara legatura" '+(!d.cauza_deces||d.cauza_deces==='Fara legatura'?'checked':'')+(isEN?' class="iaamd-acceok"> Unrelated to HAI</label>':' class="iaamd-acceok"> Fara legatura cu IAAM</label>')+
       '<label><input type="radio" name="f-cauza-deces" value="Necunoscut" '+(d.cauza_deces==='Necunoscut'?'checked':'')+(isEN?' class="iaamd-accetxtL"> Unknown</label></div></div></div>':' class="iaamd-accetxtL"> Necunoscut</label></div></div></div>')+
-      (isEN?'<div class="fg"><label>Origin of infection</label><select id="f-orig"><option value="">—</option>':'<div class="fg"><label>Originea infectiei</label><select id="f-orig"><option value="">—</option>')+optsO(CFG.origins,d.origin)+'</select></div>'+
+      (isEN?'<div class="fg"><label>Origin of infection</label><select id="f-orig"><option value="">—</option>':'<div class="fg"><label>Originea infectiei</label><select id="f-orig"><option value="">—</option>')+optsO(originLabels(isEN),d.origin)+'</select></div>'+
       // v13.48 - clasificarea finala devine dropdown (metodologia cere colonizare/infectie/INFIRMAT).
       // Pre-completata din "Colonizare / Infectie activa" (pas 3), dar modificabila — evaluarea se poate schimba.
       // Textul liber introdus in versiunile anterioare NU se pierde: migreaza in "Observatii clasificare".

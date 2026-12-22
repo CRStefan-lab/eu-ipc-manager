@@ -570,7 +570,7 @@ const MSG_EN={
   'Completeaza tema instruirii.':'Enter the training topic.',
   'Completeaza tipul si sectia.':'Enter the type and the ward.',
   'Configurare AI salvata!':'AI settings saved.',
-  'Configureaza mai intai folderul de atasamente: Configurare → Date & Backup → Stocare Atasamente':'Configure the attachments folder first: Settings → Data & Backup → Attachment storage',
+  'Configureaza mai intai folderul de atasamente: Configurare → Fisiere si backup → Stocare Atasamente':'Configure the attachments folder first: Settings → Files & Backup → Attachment storage',
   'Data de debut este dupa data de inchidere.':'The start date is after the closing date.',
   'Data de inceput este dupa termenul limita. Corecteaza intervalul.':'The start date is after the deadline. Correct the interval.',
   'Date importate cu succes!':'Data imported successfully.',

@@ -37,6 +37,9 @@ const EXCEPT = [
 const ALIASES = ['navy', 'teal', 'blue', 'red', 'amber', 'green', 'warnTxt', 'urgTxt'];
 // Blocul de paleta din styles.css: intre aceste doua marcaje (se pune la 0.32, punctul 35).
 const PAL_START = '/* PALETA', PAL_END = '/* /PALETA */';
+// 1.2 (PLAN_TEME_2026-12-13.md) - blocul TEME (la sfarsitul styles.css) e paleta temelor de culori, generata de teme_css.js din ref/teme/culori-teme.json
+// si verificata de el pe contrast (--check, in suita): sta in afara numaratorii, ca blocul PALETA.
+const TEM_START = '/* TEME (generat', TEM_END = '/* /TEME */';
 
 function jsFiles() { const out = []; (function w(d) { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, e.name); if (e.isDirectory()) w(p); else if (p.endsWith('.js')) out.push(p); } })(path.join(root, 'js')); return out.sort(); }
 const rel = f => path.relative(root, f).split(path.sep).join('/');
@@ -63,7 +66,8 @@ const total = hits.reduce((a, h) => a + h.n, 0);
 // styles.css: hex in afara blocului de paleta
 const css = fs.existsSync(path.join(root, 'styles.css')) ? fs.readFileSync(path.join(root, 'styles.css'), 'utf8') : '';
 const ps = css.indexOf(PAL_START), pe = css.indexOf(PAL_END);
-const cssOut = ps >= 0 && pe > ps ? css.slice(0, ps) + css.slice(pe) : css;
+let cssOut = ps >= 0 && pe > ps ? css.slice(0, ps) + css.slice(pe) : css;
+{ const ts = cssOut.indexOf(TEM_START), te = cssOut.indexOf(TEM_END); if (ts >= 0 && te > ts) cssOut = cssOut.slice(0, ts) + cssOut.slice(te); }
 const cssHex = (cssOut.match(HEX) || []).length;
 
 // K0 (culorile vechi, 06.12.2026; corectura 4 a lui Fable, nota 3bebdb4): declaratiile din styles.css cu o culoare scrisa direct (#rgb, #rrggbb,
@@ -92,7 +96,7 @@ const CSS_GROUPS = [
 ];
 function cssDecls(text) {
   const t = text.replace(/\/\*[\s\S]*?\*\//g, m => m.replace(/[^\n]/g, ' '));
-  const ps = text.indexOf(PAL_START), pe = text.indexOf(PAL_END), out = [], ctx = [];
+  const ps = text.indexOf(PAL_START), pe = text.indexOf(PAL_END), ts = text.indexOf(TEM_START), te = text.indexOf(TEM_END), out = [], ctx = [];
   let st = 0;
   for (let i = 0; i < t.length; i++) {
     const c = t[i];
@@ -100,7 +104,7 @@ function cssDecls(text) {
     else if (c === '}') {
       const top = ctx.pop(); st = i + 1; if (!top) continue;
       const [sel, p0] = top, body = t.slice(p0 + 1, i);
-      if (sel.startsWith('@') || body.includes('{') || (ps >= 0 && p0 > ps && p0 < pe)) continue;
+      if (sel.startsWith('@') || body.includes('{') || (ps >= 0 && p0 > ps && p0 < pe) || (ts >= 0 && p0 > ts && p0 < te)) continue;
       const media = ctx.map(x => x[0]).filter(x => x.startsWith('@'));
       for (const decl of body.split(';')) { const k = decl.indexOf(':'); if (k < 0) continue;
         const prop = decl.slice(0, k).trim(), val = decl.slice(k + 1).trim(), cols = val.match(CSS_COL);

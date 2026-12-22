@@ -13,6 +13,9 @@
 // P5 (editia EU): UV pe schelet, cifrele 0.37, paginarea sus si jos (A3); in ambele editii numele suprafetei dupa regula 14.21 (_cfgItemName).
 // P6 (editia EU): pagina principala (nav duce aici; filele au _acFamTab, Planificarea si Harta de risc sunt unelte ale ei), cardurile = modulele,
 // celula -> modul filtrat pe sectie, perioada si structurile pastrate (D3), anul fara date.
+// Probe 2026-12-13 (P2-P3b): fiecare modul are doua vederi, Situatia si Lista (pastilele _acViewTab); cardurile modulelor au iesit, in locul lor
+// povestea cu patru cifre (.ac-st-big .ac-st-f: 0 procentul, 1 cate, 2 neconforme, 3 se repeta; ultimele trei deschid Lista filtrata, fara
+// comutare). Tabelul si filtrele lui sunt doar in Lista; matricea, graficul si acoperirea doar in Situatia; celula deschide Lista.
 const path = require('path');
 const boot = require('./sync2/boot.js');
 const DE = require('./deltae.js');
@@ -30,11 +33,27 @@ async function goAuto(p, type, tab) {
   // 0.38 P6 (editia EU): nav duce la pagina principala; fila unei familii are handlerul _acFamTab; Planificarea si Harta de risc sunt
   // unelte ale paginii principale (setAutoTab de acolo), iar modulul probelor are o singura vedere (fara pastile)
   // 0.41 (P1): fara comutator (pagina 14.24 a iesit)
-  if (tab === 'planificare' || tab === 'risc') { await p.click(`#app-mn [onclick="setAutoTab('${tab}')"]`); await p.waitForTimeout(600); return; }
+  // 1.2 (comparatia cu CPIAAM 14.27): Planificarea si Harta de risc sunt file (in bara principala), cu handlerul de pana acum
+  if (tab === 'planificare' || tab === 'risc') { await p.click(`#app-mn .tb-main [onclick="setAutoTab('${tab}')"]`); await p.waitForTimeout(600); return; }
   if (type) { await p.click(`#app-mn [onclick="setAutoType('${type}')"], #app-mn [onclick="_acFamTab('${type}')"]`); await p.waitForTimeout(600); }
   if (tab && tab !== 'prezentare') { await p.click(`#app-mn [onclick="setAutoTab('${tab}')"]`); await p.waitForTimeout(600); }
 }
 // randul din tabelul paginii care contine un text (nr. de inregistrare); textul randului sau ''
+// vederea modulului: 'sit' (Situatia) sau 'lst' (Lista), prin pastila ei
+const view = async (p, v) => { if (await p.evaluate(v => _acView !== v, v)) { await p.click(`#app-mn [onclick="_acViewTab('${v}')"]`); await p.waitForTimeout(600); } };
+// cifrele povestii: buton sau nu, cifra mare, eticheta, clasele
+const figs = p => p.evaluate(() => [...document.querySelectorAll('#app-mn .ac-st-big .ac-st-f')].map(c => ({ btn: c.tagName === 'BUTTON', b: c.querySelector('b').innerText.trim(), s: c.querySelector('span').innerText.trim(), cls: c.className })));
+const figClick = async (p, n) => { await view(p, 'sit'); await p.click(`#app-mn .ac-st-big .ac-st-f >> nth=${n}`); await p.waitForTimeout(600); };
+const story = p => p.evaluate(() => { const t = document.querySelector('#app-mn .ac-st-txt'); return t ? t.innerText.replace(/\s+/g, ' ') : ''; });
+const num = s => s === '—' ? null : parseFloat(String(s).replace(',', '.'));
+// acoperirea din poveste: cu sectii / coloane netestate, linkul deschide panoul si al doilea click il inchide; fara ele, fraza „toate ... testate”, fara link
+const covCheck = async (p, name) => { await view(p, 'sit');
+  const has = await p.evaluate(() => !!document.querySelector(`#app-mn .ac-st a[onclick*="('cov')"]`));
+  if (!has) { ok(name + ': totul testat, fraza o spune (fara link)', /(Toate cele|All \d+ wards|all \d+)/.test(await story(p)), true); return; }
+  await p.click(`#app-mn .ac-st a[onclick*="('cov')"]`); await p.waitForTimeout(600);
+  const open = await p.evaluate(() => [!!document.querySelector('#app-mn .ac-cov'), _acView]);
+  await p.click(`#app-mn .ac-st a[onclick*="('cov')"]`); await p.waitForTimeout(600);
+  ok(name + ': linkul „ce lipseste” deschide panoul (in Situatia), al doilea click il inchide', [open, await p.evaluate(() => !!document.querySelector('#app-mn .ac-cov'))], [[true, 'sit'], false]); };
 const rowText = (p, needle) => p.evaluate(n => { const tr = [...document.querySelectorAll('#app-mn table tbody tr')].find(r => r.innerText.includes(n)); return tr ? tr.innerText : ''; }, needle);
 
 (async () => {
@@ -59,13 +78,67 @@ const rowText = (p, needle) => p.evaluate(n => { const tr = [...document.querySe
     ok('Planificare: butonul „Salveaza planificarea in Calendar” e pe pagina', await p.evaluate(() => !!document.querySelector('#app-mn [onclick="saveAutoPlanning()"]')), true);
     await goAuto(p, 'micro', 'risc');
     ok('Harta de risc: butonul de adaugare e pe pagina', await p.evaluate(() => !!document.querySelector('#app-mn [onclick="editRiskPoint()"]')), true);
+    // 1.2: fila subliniata e vederea deschisa (pana la 1.2 ramanea „Prezentare” pe Planificare si pe Harta de risc)
+    ok('1.2 Harta de risc: fila activa e „' + (E ? 'Risk map' : 'Harta de risc') + '”', await p.evaluate(() => (document.querySelector('#app-mn .tb-main .tab.act') || {}).innerText), E ? 'Risk map' : 'Harta de risc');
+    await goAuto(p, 'micro', 'planificare');
+    ok('1.2 Planificare: fila activa e „' + (E ? 'Planning' : 'Planificare') + '”, listele inchise la intrarea prin fila', await p.evaluate(() => [(document.querySelector('#app-mn .tb-main .tab.act') || {}).innerText, document.querySelectorAll('#app-mn details.ac-plan-section[open]').length]), [E ? 'Planning' : 'Planificare', 0]);
+    // 1.2: panoul „De facut” de pe pagina principala: trei randuri, aceleasi numere ca antetele Planificarii; click pe rand = Planificarea cu lista lui deschisa
+    const planCnt = await p.evaluate(() => [...document.querySelectorAll('#app-mn details.ac-plan-section .acs-pcnt')].map(x => +x.innerText));
+    await goAuto(p);
+    const todo = await p.evaluate(() => [...document.querySelectorAll('#app-mn .ac-todo .acm-row .dp-v')].map(x => +x.innerText));
+    // 1.2 (grupul 3): primul rand = zonele de risc intarziate (lista noua din Planificare, prima), apoi cele trei; apoi ATP si UV (demo-ul le are pe amandoua)
+    ok('1.2 „De facut”: patru randuri cu numerele Planificarii (zone de risc intarziate, re-testare, nerecoltat in perioada, peste 6 luni), plus ATP si UV', [todo.length, todo.slice(0, 4).join(','), planCnt.length], [6, planCnt.join(','), 4]);
+    await p.click('#app-mn .ac-todo .acm-row'); await p.waitForTimeout(700);
+    ok('1.2 „De facut” -> zone de risc intarziate: Planificarea, prima lista deschisa', await p.evaluate(() => [(document.querySelector('#app-mn .tb-main .tab.act') || {}).innerText, [...document.querySelectorAll('#app-mn details.ac-plan-section')].map(d => d.open ? 1 : 0).join('')]), [E ? 'Planning' : 'Planificare', '1000']);
+    // 1.2 (grupul 3): zonele intarziate din Planificare = cele numarate independent (ultima proba microbiologica din sectie fata de intervalul frecventei), fiecare cu motivul
+    const riskChk = await p.evaluate(async () => {
+      const D = { lunar: 31, trimestrial: 92, semestrial: 183, anual: 366 }, t0 = todayStart(), micro = await ga('autocontrol');
+      const zones = (await ga('ipc_registry')).filter(r => r.kind === 'risc');
+      let late = 0;
+      zones.forEach(z => { const f = riskFreqOf(z), d = f && D[f.v]; if (!d) return; let last = null;
+        micro.forEach(m => { if (m.section !== z.section) return; const x = parseDate(m.date); if (x && x <= t0 && (!last || x > last)) last = x; });
+        if (!last || Math.round((t0 - last) / 864e5) > d) late++; });
+      const items = [...document.querySelectorAll('#app-mn details.ac-plan-section')][0].querySelectorAll('.ac-risk-item');
+      return [items.length, late, [...items].every(i => /\d/.test((i.querySelector('.ac-plan-sub') || {}).innerText || ''))];
+    });
+    ok('1.2 Planificare: zonele de risc intarziate = numaratoarea independenta, fiecare cu motivul (zile, data, interval)', [riskChk[0], riskChk[2]], [riskChk[1], true]);
+    // 1.2: perioada ca pastile pe pagina principala; T3 schimba numarul „nerecoltat in perioada” la fel ca Planificarea pe T3
+    await goAuto(p);
+    await p.click(`#app-mn .ac-home-row [onclick="setAutoQ('3')"]`); await p.waitForTimeout(700);
+    const t3 = await p.evaluate(() => [(document.querySelector('#app-mn .ac-home-row .tab.act') || {}).innerText, [...document.querySelectorAll('#app-mn .ac-todo .acm-row .dp-v')].slice(0, 4).map(x => +x.innerText).join(',')]);
+    // 1.2 (grupul 3): randul ATP pe T3 = sectiile (toate structurile) cu ATP anul acesta sau anul trecut si fara niciun test ATP in T3, numarate independent
+    const atpT3 = await p.evaluate(async () => { const rows = [...document.querySelectorAll('#app-mn .ac-todo .acm-row')], r = rows.find(x => /^ATP/.test(x.querySelector('.dp-l').innerText));
+      const at = (await ga('atp')).filter(x => atpTestType(x) === 'atp'), ids = new Set((CFG.sections || []).map(s => s.id)), use = new Set(), done = new Set();
+      at.forEach(x => { if (!ids.has(x.section)) return; if (x.year === A.year || x.year === A.year - 1) use.add(x.section); if (x.year === A.year && _atpQ(x) === 3) done.add(x.section); });
+      return [r ? +r.querySelector('.dp-v').innerText : null, [...use].filter(s => !done.has(s)).length]; });
+    ok('1.2 „De facut” pe T3: randul ATP = sectiile cu ATP in uz si netestate in T3', atpT3[0], atpT3[1]);
+    await p.click(`#app-mn .tb-main [onclick="setAutoTab('planificare')"]`); await p.waitForTimeout(700);
+    const t3p = await p.evaluate(() => [...document.querySelectorAll('#app-mn details.ac-plan-section .acs-pcnt')].map(x => +x.innerText).join(','));
+    ok('1.2 pastila T3: activa pe pagina principala, iar „De facut” are aceleasi numere ca Planificarea pe T3', t3, [E ? 'Q3' : 'T3', t3p]);
+    await p.evaluate(() => { _autoQ = 'all'; });
+    // 1.2 (grupul 3): Harta de risc — frecventa citita din textul vechi, aleasa in dialog; dupa Salveaza, „(citit din text)” dispare si starea ramane
+    // a doua trecere (cealalta limba) ruleaza pe aceeasi baza: frecventa salvata de prima trecere se scoate intai (scriere fara marca, ca o migrare)
+    await p.evaluate(async () => { for (const z of (await ga('ipc_registry')).filter(r => r.kind === 'risc' && r.freq_code)) { z.frequency = z.frequency || z.freq_code; delete z.freq_code; await pt('ipc_registry', z, true); } });
+    await goAuto(p, 'micro', 'risc');
+    const rk0 = await p.evaluate(() => { const c = [...document.querySelectorAll('#app-mn .dt tbody tr')].map(tr => tr.cells[3].innerText);
+      return [c.length, c.filter(t => /citit din text|read from the text/.test(t)).length, c.filter(t => /Intarziat|Overdue|La zi|Up to date/.test(t)).length]; });
+    ok('1.2 Harta de risc: fiecare rand are frecventa citita din text si starea de azi (demo-ul are doar text vechi)', [rk0[1], rk0[2]], [rk0[0], rk0[0]]);
+    const fqExp = await p.evaluate(() => { const b = document.querySelector('#app-mn .dt tbody tr').cells[3].querySelector('b'); const f = b && RISK_FREQ.find(x => x.ro === b.innerText || x.en === b.innerText); return f ? f.v : null; });
+    await p.click('#app-mn .dt tbody tr .act button'); await p.waitForTimeout(500);
+    const fq0 = await p.evaluate(() => (document.querySelector('#f-rk-fq') || {}).value);
+    ok('1.2 Harta de risc, dialogul: lista de frecvente vine aleasa cu ce s-a citit din text', [fq0, !!fqExp], [fqExp, true]);
+    await p.selectOption('#f-rk-fq', 'semestrial'); await p.click('#mov [onclick^="saveRiskPoint"]'); await p.waitForTimeout(700);
+    const rk1 = await p.evaluate(async () => { const z = (await ga('ipc_registry')).filter(r => r.kind === 'risc' && r.freq_code);
+      const c = [...document.querySelectorAll('#app-mn .dt tbody tr')].map(tr => tr.cells[3].innerText);
+      return [z.length, z[0] && z[0].freq_code, !!(z[0] && z[0].frequency), c.filter(t => /citit din text|read from the text/.test(t)).length, c.length]; });
+    ok('1.2 Harta de risc, salvarea: freq_code scris, precizarea goala (textul vechi era doar „lunar”, acum in lista), un rand mai putin „citit din text”', rk1.slice(0, 4), [1, 'semestrial', false, rk1[4] - 1]);
     await goAuto(p, 'atp');
     ok('ATP / proteine: butonul de adaugare e pe pagina', await p.evaluate(() => !!document.querySelector('#app-mn .btn.bp[onclick="editAtp()"]')), true);
     await goAuto(p, 'uv');
     ok('UV: butonul de adaugare e pe pagina', await p.evaluate(() => !!document.querySelector('#app-mn .btn.bp[onclick="editUv()"]')), true);
 
     // ── paginarea probelor, sus si jos (0.37 A) ──
-    await goAuto(p, 'micro', SAMPLES);
+    await goAuto(p, 'micro', SAMPLES); await view(p, 'lst');
     let pag = await p.$$eval('#app-mn .ac-pag', b => b.map(x => x.innerText.replace(/\s+/g, ' ').trim()));
     ok('Probe: doua blocuri de paginare, acelasi text', [pag.length, pag[0] === pag[1]], [2, true]);
     await p.click('#app-mn .ac-pag >> nth=0 >> button >> nth=2'); await p.waitForTimeout(600);
@@ -83,46 +156,46 @@ const rowText = (p, needle) => p.evaluate(n => { const tr = [...document.querySe
       const got = await p.evaluate(() => { const rows = [...document.querySelectorAll('#ac-tbl table.dt tbody tr')]; const t = document.getElementById('ac-tbl').getBoundingClientRect();
         return { popup: !!document.getElementById('ac-popup-el'), chips: document.querySelectorAll('#app-mn .ac-chip').length, rows: rows.length,
           same: rows.map(r => r.cells[3].innerText.trim() + '|' + r.cells[4].innerText.trim()), top: Math.round(t.top), sel: document.querySelectorAll('#app-mn td.ac-cell-sel').length }; });
-      ok('D8 celula: fara fereastra; doua etichete (sectie, tip); celula conturata', [got.popup, got.chips, got.sel], [false, 2, 1]);
+      ok('D8 celula: fara fereastra; doua etichete (sectie, tip); deschide Lista (Probe P2)', [got.popup, got.chips, await p.evaluate(() => _acView)], [false, 2, 'lst']);
       ok('D8 celula: tabelul are exact probele celulei (cate scrie in celula), toate pe sectia si tipul ei', [got.rows, got.same.every(x => x === want.pt + '|' + want.sec)], [want.n, true]);
       ok('D8 celula: tabelul e adus in vedere (marginea de sus in fereastra)', got.top >= 0 && got.top < 900, true);
       await p.click('#app-mn .ac-chip >> nth=0 >> button'); await p.waitForTimeout(500);
       ok('Eticheta: × scoate filtrul (ramane una)', await p.evaluate(() => document.querySelectorAll('#app-mn .ac-chip').length), 1);
       await p.click('#app-mn .ac-chips button[onclick="_acClr(\'all\')"]'); await p.waitForTimeout(500);
       ok('„Sterge filtrele” scoate tot', await p.evaluate(() => document.querySelectorAll('#app-mn .ac-chip').length), 0);
-      // cardurile-buton
+      // povestea si cele patru cifre (Probe P3, in locul cardurilor)
       const pg = () => p.evaluate(() => { const m = (document.querySelector('#app-mn .ac-pag span') || {}).innerText || ''; const x = m.match(/\((\d+)/); return x ? +x[1] : document.querySelectorAll('#ac-tbl table.dt tbody tr').length; });
-      const card = n => p.evaluate(n => { const c = [...document.querySelectorAll('#app-mn .kc')][n]; return { btn: c.tagName === 'BUTTON', kv: c.querySelector('.kv').innerText.trim(), ks: (c.querySelector('.ks') || {}).innerText || '', pressed: c.getAttribute('aria-pressed') }; }, n);
-      const c0 = await card(0), c1 = await card(1), c3 = await card(3), c4 = await card(4);
-      ok('Cardurile: Total, Conformitate, Acoperire sectii, NC recurente sunt butoane; Acoperire tipuri nu', [c0.btn, c1.btn, (await card(2)).btn, c3.btn, c4.btn], [true, true, true, false, true]);
-      ok('Card Total: apasat fara filtre; tabelul = totalul cardului', [c0.pressed, await pg()], ['true', +c0.kv]);
-      // 1.0 G5-a: in engleza cardurile spun Compliance / Ward coverage, iar pe fila nu ramane niciun „section” sau „Conformity” vizibil
-      if (E) ok('G5-a (EN): etichetele cardurilor 2-3 sunt Compliance si Ward coverage; niciun „section(s)” / „Conformity” in textul filei',
-        await p.evaluate(() => { const kl = [...document.querySelectorAll('#app-mn .kc .kl')].slice(1, 3).map(x => x.innerText.trim().toLowerCase());
-          const t = document.getElementById('app-mn').innerText; return [kl, /\bsections?\b|Conformity/i.test(t)]; }), [['compliance', 'ward coverage'], false]);
-      await p.click('#app-mn .kc >> nth=1'); await p.waitForTimeout(600);
-      const nc = +c1.ks.split('/')[1].replace(/\D/g, '');
+      await view(p, 'sit');
+      const f0 = await figs(p);
+      ok('Povestea: patru cifre; procentul nu e buton, cate / neconforme / se repeta sunt butoane', f0.map(x => x.btn), [false, true, true, true]);
+      ok('Povestea: in Situatia nu e niciun tabel de probe si niciun filtru de camp (doar perioada)', await p.evaluate(() => [!!document.getElementById('ac-tbl'), document.querySelectorAll('#app-mn .ac-filters input').length]), [false, 0]);
+      // 1.0 G5-a: in engleza pe fila nu ramane niciun „section” sau „Conformity” vizibil; procentul se numeste „compliance”
+      if (E) ok('G5-a (EN): eticheta procentului e „compliance”; niciun „section(s)” / „Conformity” in textul filei',
+        [f0[0].s, await p.evaluate(() => /\bsections?\b|Conformity/i.test(document.getElementById('app-mn').innerText))], ['compliance', false]);
+      await figClick(p, 1);
+      ok('Cifra „cate”: deschide Lista fara filtre; lista = cifra', [await p.evaluate(() => _acView), await p.evaluate(() => document.querySelectorAll('#app-mn .ac-chip').length), await pg()], ['lst', 0, +f0[1].b]);
+      await figClick(p, 2);
       const ncRows = await p.evaluate(() => [...document.querySelectorAll('#ac-tbl table.dt tbody tr')].every(r => /Non-compliant|Neconform/.test(r.innerText)));
-      ok('Card Conformitate: filtreaza pe neconforme (eticheta, toate randurile NC, cate scrie pe card)', [await p.evaluate(() => document.querySelectorAll('#app-mn .ac-chip').length), ncRows, await pg(), (await card(1)).pressed], [1, true, nc, 'true']);
-      await p.click('#app-mn .kc >> nth=1'); await p.waitForTimeout(600);
-      ok('Card Conformitate, al doilea click: filtrul iese', await p.evaluate(() => document.querySelectorAll('#app-mn .ac-chip').length), 0);
-      await p.click('#app-mn .kc >> nth=2'); await p.waitForTimeout(600);
-      ok('Card Acoperire sectii: deschide panoul sectiilor netestate si al zonelor', await p.evaluate(() => !!document.querySelector('#app-mn .ac-cov')), true);
-      await p.click('#app-mn .kc >> nth=2'); await p.waitForTimeout(600);
-      ok('Card Acoperire sectii, al doilea click: panoul se inchide', await p.evaluate(() => !!document.querySelector('#app-mn .ac-cov')), false);
-      await p.click('#app-mn .kc >> nth=4'); await p.waitForTimeout(600);
+      ok('Cifra „neconforme”: Lista filtrata pe neconforme (o eticheta, toate randurile NC, cate scrie pe cifra)', [await p.evaluate(() => document.querySelectorAll('#app-mn .ac-chip').length), ncRows, await pg()], [1, true, +f0[2].b]);
+      await figClick(p, 2);
+      ok('P3b: din nou „neconforme” din Situatia: filtrul ramane (nu comuta)', [await p.evaluate(() => document.querySelectorAll('#app-mn .ac-chip').length), await pg()], [1, +f0[2].b]);
+      await p.evaluate(() => { _autoProbeFilters.sec = CFG.sections[0].id; }); await figClick(p, 2);
+      ok('P3b: „neconforme” scoate intai celelalte filtre (lista = cifra, pe toata perioada)', [await p.evaluate(() => document.querySelectorAll('#app-mn .ac-chip').length), await pg()], [1, +f0[2].b]);
+      await covCheck(p, 'Acoperirea (probe)');
+      await figClick(p, 3);
       const rec = await p.evaluate(async () => { const all = (await ga('autocontrol')).filter(r => r.year === A.year); const keys = _acRecurringKeys(all);
         const want = all.filter(r => r.result === 'neconform' && keys.has(r.probe_type + '|||' + r.section)).length; return want; });
-      ok('Card NC recurente: filtreaza pe neconformele combinatiilor recurente (eticheta, cate probe)', [await p.evaluate(() => document.querySelectorAll('#app-mn .ac-chip').length), await pg()], [1, rec]);
-      await p.click('#app-mn .kc >> nth=0'); await p.waitForTimeout(600);
-      ok('Card Total: scoate toate filtrele', await p.evaluate(() => document.querySelectorAll('#app-mn .ac-chip').length), 0);
+      ok('Cifra „se repeta”: Lista filtrata pe neconformele combinatiilor recurente (eticheta, cate probe)', [await p.evaluate(() => document.querySelectorAll('#app-mn .ac-chip').length), await pg()], [1, rec]);
+      await figClick(p, 1);
+      ok('Cifra „cate”: scoate toate filtrele', await p.evaluate(() => document.querySelectorAll('#app-mn .ac-chip').length), 0);
+      await view(p, 'sit');
       // A5: matricea incape in caseta ei
       ok('A5 matricea nu e mai lata decat caseta ei (1366 px)', await p.evaluate(() => { const m = document.querySelector('#app-mn .ac-matrix'); return m.scrollWidth <= m.clientWidth + 2; }), true);
       // A10: „NC recurente” si intr-un an fara probe (0, neutru)
       await p.evaluate(async () => { A.year = 2024; nav('autocontrol'); }); await p.waitForTimeout(700);
       await p.click(`#app-mn [onclick="_acFamTab('micro')"]`); await p.waitForTimeout(700);   // 0.38 P6: nav duce la pagina principala
-      const z = await p.evaluate(() => { const c = [...document.querySelectorAll('#app-mn .kc')].find(x => /Recurring NC|NC Recurente/i.test(x.innerText)); return c ? [c.querySelector('.kv').innerText.trim(), /k-al/.test(c.className)] : null; });
-      ok('A10 cardul NC recurente apare si la 0, neutru (anul fara probe)', z, ['0', false]);
+      const z = await figs(p);
+      ok('A10 cifra „se repeta” apare si la 0, neutra (anul fara probe)', z.length === 4 ? [z[3].b, /ac-st-f-al/.test(z[3].cls)] : z.length, ['0', false]);
       await p.evaluate(() => { A.year = 2026; }); await goAuto(p, 'micro', 'prezentare');
     }
 
@@ -148,19 +221,16 @@ const rowText = (p, needle) => p.evaluate(n => { const tr = [...document.querySe
     {
       await goAuto(p, 'atp');
       const st = await p.evaluate(async () => { const l = (await ga('atp')).filter(r => r.year === 2026); const s = atpStats(l, 'atp'); return { n: s.n, pct: s.pct, conf: s.conf, nc: s.nc, rec: _atpRecKeys(l.filter(r => atpTestType(r) === 'atp')).size }; });
-      const cards = await p.evaluate(() => [...document.querySelectorAll('#app-mn .kc')].map(c => ({ btn: c.tagName === 'BUTTON', kv: c.querySelector('.kv').innerText.trim(), ks: (c.querySelector('.ks') || {}).innerText || '' })));
-      ok('P3 ATP: cardurile Total, Conformitate, Acoperire sectii, NC recurente sunt butoane; Acoperire suprafete nu', cards.slice(0, 5).map(c => c.btn), [true, true, true, false, true]);
-      const pctCard = cards[1].kv === '—' ? null : parseFloat(cards[1].kv.replace(',', '.'));   // „81.3%” / „81,3%”
-      ok('P3 ATP: cifrele de pe carduri = atpStats pe anul intreg (ca 0.37): teste, %, C / NC, NC recurente', [+cards[0].kv, pctCard, cards[1].ks.replace(/\s+/g, ' ').trim(), +cards[4].kv],
-        [st.n, st.pct, st.conf + ' C / ' + st.nc + ' NC', st.rec]);
+      const fa = await figs(p), sa = await story(p);
+      ok('P3 ATP: patru cifre; procentul nu e buton, celelalte da', fa.map(c => c.btn), [false, true, true, true]);
+      ok('P3 ATP: cifrele povestii = atpStats pe anul intreg (perioada „tot anul”): teste, %, NC, NC recurente; conformele in fraza', [+fa[1].b, num(fa[0].b), +fa[2].b, +fa[3].b, sa.includes(st.conf + (E ? ' compliant' : ' conforme'))],
+        [st.n, st.pct, st.nc, st.rec, true]);
       const rows = () => p.evaluate(() => [...document.querySelectorAll('#ac-tbl table.dt tbody tr')].map(r => r.innerText));
-      await p.click('#app-mn .kc >> nth=1'); await p.waitForTimeout(600);
+      await figClick(p, 2);
       const ncRows = await rows();
-      ok('P3 ATP: cardul Conformitate filtreaza pe neconforme (eticheta, toate NC, cate sunt)', [await p.evaluate(() => document.querySelectorAll('#app-mn .ac-chip').length), ncRows.every(t => /\bNC\b/.test(t)), ncRows.length], [1, true, st.nc]);
-      await p.click('#app-mn .kc >> nth=0'); await p.waitForTimeout(500);
-      await p.click('#app-mn .kc >> nth=2'); await p.waitForTimeout(500);
-      ok('P3 ATP: cardul Acoperire sectii deschide panoul sectiilor netestate', await p.evaluate(() => !!document.querySelector('#app-mn .ac-cov')), true);
-      await p.click('#app-mn .kc >> nth=2'); await p.waitForTimeout(500);
+      ok('P3 ATP: cifra „neconforme” deschide Lista pe neconforme (eticheta, toate NC, cate sunt)', [await p.evaluate(() => document.querySelectorAll('#app-mn .ac-chip').length), ncRows.every(t => /\bNC\b/.test(t)), ncRows.length], [1, true, st.nc]);
+      await figClick(p, 1);
+      await covCheck(p, 'P3 ATP acoperirea');
       ok('P3 ATP (A5): matricea sectie × suprafata incape in caseta ei', await p.evaluate(() => { const m = document.querySelector('#app-mn .ac-matrix'); return !!m && m.scrollWidth <= m.clientWidth + 2; }), true);
       await p.evaluate(() => { const c = document.querySelector('#app-mn .ac-matrix td.ac-cell-c'); if (c) c.scrollIntoView({ block: 'center' }); });
       const want = await p.evaluate(() => { const c = document.querySelector('#app-mn .ac-matrix td.ac-cell-c'); const m = c.getAttribute('onclick').match(/_atpCellFilter\("([^"]*)","([^"]*)"\)/); return { surf: getAtpSurfaceName(m[1]), sec: rSec(m[2]), n: +c.innerText.replace(/\D/g, '') }; });
@@ -170,6 +240,7 @@ const rowText = (p, needle) => p.evaluate(n => { const tr = [...document.querySe
       ok('P3 ATP (D8): click pe celula — doua etichete, exact testele celulei, pe sectia si suprafata ei, tabelul in vedere',
         [got.chips, got.n, got.same.every(x => x === want.sec + '|' + want.surf), got.top >= 0 && got.top < 900], [2, want.n, true, true]);
       await p.evaluate(() => _atpClr('all')); await p.waitForTimeout(400);
+      ok('P3 ATP: celula a deschis Lista; filtrele de camp sunt acolo', await p.evaluate(() => [_acView, document.querySelectorAll('#app-mn .ac-filters input').length > 0]), ['lst', true]);
       ok('P3 ATP: coloana „Details” are latimea minima (>= 180 px)', await p.evaluate(() => { const th = document.querySelector('#ac-tbl th.ac-det'); return !!th && th.getBoundingClientRect().width >= 179; }), true);
       // paginarea sus = jos: demo-ul are sub 50 de teste ATP pe an, deci pagina se micsoreaza la 10 doar pentru test
       await p.evaluate(() => { AC_PAGE_SIZE = 10; _autoPage = 0; render(); }); await p.waitForTimeout(600);
@@ -183,18 +254,16 @@ const rowText = (p, needle) => p.evaluate(n => { const tr = [...document.querySe
       await goAuto(p, 'uv');
       const su = await p.evaluate(async () => { const l = (await ga('uvcheck')).filter(r => r.year === 2026); const pass = l.filter(r => r.result === 'pass').length;
         return { n: l.length, pct: l.length ? Math.round(pass / l.length * 1000) / 10 : null, pass, fail: l.length - pass, rec: _uvRecKeys(l).size }; });
-      const uc = await p.evaluate(() => [...document.querySelectorAll('#app-mn .kc')].map(c => ({ btn: c.tagName === 'BUTTON', kv: c.querySelector('.kv').innerText.trim(), ks: (c.querySelector('.ks') || {}).innerText || '' })));
-      ok('P5 UV: cardurile Total, Rata trecere, Acoperire sectii, NC recurente sunt butoane; Acoperire suprafete nu', uc.slice(0, 5).map(c => c.btn), [true, true, true, false, true]);
-      ok('P5 UV: cifrele de pe carduri = 0.37 pe anul intreg: verificari, %, Pass / Fail, NC recurente', [+uc[0].kv, uc[1].kv === '—' ? null : parseFloat(uc[1].kv.replace(',', '.')), uc[1].ks.replace(/\s+/g, ' ').trim(), +uc[4].kv],
-        [su.n, su.pct, su.pass + ' Pass / ' + su.fail + ' Fail', su.rec]);
+      const uc = await figs(p);
+      ok('P5 UV: patru cifre; procentul nu e buton, celelalte da', uc.map(c => c.btn), [false, true, true, true]);
+      ok('P5 UV: cifrele povestii = 0.37 pe anul intreg: verificari, %, Fail, NC recurente; trecutele in fraza', [+uc[1].b, num(uc[0].b), +uc[2].b, +uc[3].b, (await story(p)).includes(su.pass + (E ? ' passed' : ' trecute'))],
+        [su.n, su.pct, su.fail, su.rec, true]);
       const urows = () => p.evaluate(() => [...document.querySelectorAll('#ac-tbl table.dt tbody tr')].map(r => r.innerText));
-      await p.click('#app-mn .kc >> nth=1'); await p.waitForTimeout(600);
+      await figClick(p, 2);
       const fr = await urows();
-      ok('P5 UV: cardul Rata trecere filtreaza pe Fail (eticheta, toate Fail, cate sunt)', [await p.evaluate(() => document.querySelectorAll('#app-mn .ac-chip').length), fr.every(t => /\bFail\b/.test(t)), fr.length], [1, true, su.fail]);
-      await p.click('#app-mn .kc >> nth=0'); await p.waitForTimeout(500);
-      await p.click('#app-mn .kc >> nth=2'); await p.waitForTimeout(500);
-      ok('P5 UV: cardul Acoperire sectii deschide panoul sectiilor netestate', await p.evaluate(() => !!document.querySelector('#app-mn .ac-cov')), true);
-      await p.click('#app-mn .kc >> nth=2'); await p.waitForTimeout(500);
+      ok('P5 UV: cifra „esuate” deschide Lista pe Fail (eticheta, toate Fail, cate sunt)', [await p.evaluate(() => document.querySelectorAll('#app-mn .ac-chip').length), fr.every(t => /\bFail\b/.test(t)), fr.length], [1, true, su.fail]);
+      await figClick(p, 1);
+      await covCheck(p, 'P5 UV acoperirea');
       ok('P5 UV: graficul pe suprafete si matricea sectie × suprafata sunt pe pagina; matricea incape (A5)', await p.evaluate(() => { const m = document.querySelector('#app-mn .ac-matrix');
         return [!!window._acUvChart, !!m && m.scrollWidth <= m.clientWidth + 2]; }), [true, true]);
       await p.evaluate(() => { const c = document.querySelector('#app-mn .ac-matrix td.ac-cell-c'); if (c) c.scrollIntoView({ block: 'center' }); });
@@ -214,7 +283,7 @@ const rowText = (p, needle) => p.evaluate(n => { const tr = [...document.querySe
       ok('P5 UV (A3): „›” de sus duce la pagina 2 (primul rand 11), jos la fel', [/ 2\//.test(upg[0]), upg[0] === upg[1], await p.evaluate(() => document.querySelector('#ac-tbl table.dt tbody tr').cells[0].innerText.trim())], [true, true, '11']);
       await p.evaluate(() => { AC_PAGE_SIZE = 50; _autoPage = 0; render(); }); await p.waitForTimeout(400);
       // nota P3: „All” la Public health (eticheta campului spune deja ce e), in fila probelor microbiologice
-      await goAuto(p, 'micro', 'prezentare');
+      await goAuto(p, 'micro', 'prezentare'); await view(p, 'lst');
       ok('P3: filtrul Public health are optiunea „' + (E ? 'All' : 'Toate') + '”, fara paranteza', await p.evaluate(() => { const s = [...document.querySelectorAll('#app-mn .ac-filters select')].find(x => [...x.options].some(o => o.value === 'yes')); return s ? s.options[0].text : null; }), E ? 'All' : 'Toate');
     }
 
@@ -223,21 +292,25 @@ const rowText = (p, needle) => p.evaluate(n => { const tr = [...document.querySe
       const protSnap = async () => {
         await goAuto(p, 'prot');
         const st = await p.evaluate(async () => { const l = (await ga('atp')).filter(r => r.year === 2026); const s = atpStats(l, 'protein'); return { n: s.n, pct: s.pct, conf: s.conf, nc: s.nc, caution: s.caution, rec: _atpRecKeys(l.filter(r => atpTestType(r) === 'protein')).size }; });
-        const cards = await p.evaluate(() => [...document.querySelectorAll('#app-mn .kc')].map(c => ({ btn: c.tagName === 'BUTTON', kv: c.querySelector('.kv').innerText.trim(), ks: ((c.querySelector('.ks') || {}).innerText || '').replace(/\s+/g, ' ').trim() })));
+        const cards = await figs(p), txt = await story(p);
         const mxNc = await p.evaluate(() => [...document.querySelectorAll('#app-mn .ac-matrix td.ac-cell-yl, #app-mn .ac-matrix td.ac-cell-rd')].length);
+        await view(p, 'lst');
         const caut = await p.evaluate(() => [...document.querySelectorAll('#ac-tbl table.dt tbody tr')].filter(t => /Trace \(borderline\)|atentie/.test(t.cells[7].innerText)).map(t => t.cells[8].innerText.trim()));
-        return { st, cards, mxNc, caut };
+        await view(p, 'sit');
+        return { st, cards, txt, mxNc, caut };
       };
       const s1 = await protSnap();
-      ok('P4 proteine: cardurile Total, Conformitate, Acoperire sectii, NC recurente sunt butoane; Acoperire tipuri de proba nu', s1.cards.slice(0, 5).map(c => c.btn), [true, true, true, false, true]);
-      ok('P4 proteine: cifrele de pe carduri = atpStats pe anul intreg (ca 0.37): teste, %, C / NC si „din care atentie”, NC recurente',
-        [+s1.cards[0].kv, s1.cards[1].kv === '—' ? null : parseFloat(s1.cards[1].kv.replace(',', '.')), /^\d+ C \/ \d+ NC/.test(s1.cards[1].ks) ? s1.cards[1].ks.match(/^\d+ C \/ \d+ NC/)[0] : s1.cards[1].ks, (s1.cards[1].ks.match(/(trace \(borderline\)|atenție): (\d+)/) || [])[2], +s1.cards[4].kv],
-        [s1.st.n, s1.st.pct, s1.st.conf + ' C / ' + s1.st.nc + ' NC', s1.st.caution ? String(s1.st.caution) : undefined, s1.st.rec]);
-      await p.click('#app-mn .kc >> nth=1'); await p.waitForTimeout(600);
+      ok('P4 proteine: patru cifre; procentul nu e buton, celelalte da', s1.cards.map(c => c.btn), [false, true, true, true]);
+      ok('P4 proteine: cifrele povestii = atpStats pe anul intreg: teste, %, NC, „din care N cu atentie” in fraza, NC recurente',
+        [+s1.cards[1].b, num(s1.cards[0].b), +s1.cards[2].b, (s1.txt.match(/(?:of which|din care) (\d+)/) || [])[1], +s1.cards[3].b],
+        [s1.st.n, s1.st.pct, s1.st.nc, s1.st.caution ? String(s1.st.caution) : undefined, s1.st.rec]);
+      await figClick(p, 2);
       const ncR = await p.evaluate(() => [...document.querySelectorAll('#ac-tbl table.dt tbody tr')].map(r => r.cells[8].innerText.trim()));
-      ok('P4 proteine: cardul Conformitate filtreaza pe neconforme (cate sunt, toate cu insigna NC)', [ncR.length, ncR.every(x => /^NC/.test(x))], [s1.st.nc, true]);
-      await p.click('#app-mn .kc >> nth=0'); await p.waitForTimeout(500);
-      ok('P4 proteine (A5): matricea sectie × tip de proba incape; tabelul incape la 1366 px', await p.evaluate(() => { const m = document.querySelector('#app-mn .ac-matrix'), b = document.querySelector('#ac-tbl > div[style*=overflow], #ac-tbl > div.acs-scroll'); return [!!m && m.scrollWidth <= m.clientWidth + 2, !!b && b.scrollWidth <= b.clientWidth + 2]; }), [true, true]);
+      ok('P4 proteine: cifra „neconforme” deschide Lista pe neconforme (cate sunt, toate cu insigna NC)', [ncR.length, ncR.every(x => /^NC/.test(x))], [s1.st.nc, true]);
+      await figClick(p, 1);
+      const tblFits = await p.evaluate(() => { const b = document.querySelector('#ac-tbl > div[style*=overflow], #ac-tbl > div.acs-scroll'); return !!b && b.scrollWidth <= b.clientWidth + 2; });
+      await view(p, 'sit');
+      ok('P4 proteine (A5): matricea sectie × tip de proba incape; tabelul incape la 1366 px', [await p.evaluate(() => { const m = document.querySelector('#app-mn .ac-matrix'); return !!m && m.scrollWidth <= m.clientWidth + 2; }), tblFits], [true, true]);
       await p.evaluate(() => { const c = document.querySelector('#app-mn .ac-matrix td.ac-cell-c'); if (c) c.scrollIntoView({ block: 'center' }); });
       const want = await p.evaluate(() => { const c = document.querySelector('#app-mn .ac-matrix td.ac-cell-c'); const m = c.getAttribute('onclick').match(/_atpCellFilter\("([^"]*)","([^"]*)"\)/); return { pt: rProbe(m[1]), sec: rSec(m[2]), n: +c.innerText.replace(/\D/g, '') }; });
       await p.click('#app-mn .ac-matrix td.ac-cell-c >> nth=0'); await p.waitForTimeout(700);
@@ -258,12 +331,12 @@ const rowText = (p, needle) => p.evaluate(n => { const tr = [...document.querySe
         await setNc();
         const s2 = await protSnap();
         ok('P4 setarea debifata: CFG.prot_attention_nc = false; atentie = „C !”; conformitatea si NC dupa atpStats (+' + s1.st.caution + ' conforme)',
-          [await p.evaluate(() => CFG.prot_attention_nc), s2.caut.every(x => x === 'C !'), s2.st.conf, s2.st.nc, s2.cards[1].kv === '—' ? null : parseFloat(s2.cards[1].kv.replace(',', '.'))],
+          [await p.evaluate(() => CFG.prot_attention_nc), s2.caut.every(x => x === 'C !'), s2.st.conf, s2.st.nc, num(s2.cards[0].b)],
           [false, true, s1.st.conf + s1.st.caution, s1.st.nc - s1.st.caution, s2.st.pct]);
         // demo-ul EN are un singur test cu atentie, singur in celula lui: cu setarea debifata celula trece de la NC la conforma
         ok('P4 setarea debifata: matricea numara atentia la conforme (o celula NC mai putin), legenda o spune', [s1.mxNc - s2.mxNc, await p.evaluate(() => /compliant with a warning/.test(document.querySelector('#app-mn').innerText))], [1, true]);
-        await p.click('#app-mn .kc >> nth=1'); await p.waitForTimeout(600);
-        ok('P4 setarea debifata: cardul Conformitate arata ' + (s1.st.nc - s1.st.caution) + ' neconforme', await p.evaluate(() => document.querySelectorAll('#ac-tbl table.dt tbody tr').length), s1.st.nc - s1.st.caution);
+        await figClick(p, 2);
+        ok('P4 setarea debifata: cifra „neconforme” deschide ' + (s1.st.nc - s1.st.caution) + ' neconforme', await p.evaluate(() => document.querySelectorAll('#ac-tbl table.dt tbody tr').length), s1.st.nc - s1.st.caution);
         await setNc();
         ok('P4 setarea bifata la loc: CFG.prot_attention_nc = true', await p.evaluate(() => CFG.prot_attention_nc), true);
         await goAuto(p, 'micro', 'prezentare');
@@ -282,6 +355,7 @@ const rowText = (p, needle) => p.evaluate(n => { const tr = [...document.querySe
       await p.click('#mov .btn.bp[onclick^="saveAtp("]'); await p.waitForTimeout(800);
       const saved = await p.evaluate(g => ga('atp').then(l => { const r = l.find(x => x.reg_number === g); return r ? [r.location, r.notes] : null; }), REG);
       ok('A13 ' + kind + ': dialogul salveaza locatia si observatiile', saved, [LOC, NOTE]);
+      await view(p, 'lst');
       const t = await rowText(p, REG);
       ok('A13 ' + kind + ': randul din tabel arata locatia si observatiile (0.38 P1)', [t.includes(LOC), t.includes(NOTE)], [true, true]);
     }
@@ -296,6 +370,7 @@ const rowText = (p, needle) => p.evaluate(n => { const tr = [...document.querySe
       await p.click('#mov .btn.bp[onclick^="saveAuto("]'); await p.waitForTimeout(900);
       const saved = await p.evaluate(g => ga('autocontrol').then(l => { const r = l.find(x => x.reg_number === g); return r ? [r.details, r.notes] : null; }), REG);
       ok('A13 micro: dialogul salveaza detaliile si observatiile', saved, [DET, NOTE]);
+      await view(p, 'lst');
       ok('A13 micro: randul din tabel arata detaliile si observatiile (0.38 P1)', await rowText(p, REG).then(t => [t.includes(DET), t.includes(NOTE)]), [true, true]);
     }
     // UV: dialogul are doar observatii (fara locatie); coloana „Obs.” exista de azi
@@ -305,6 +380,7 @@ const rowText = (p, needle) => p.evaluate(n => { const tr = [...document.querySe
       await p.click('#app-mn .btn.bp[onclick="editUv()"]'); await p.waitForSelector('#f-uv-sec', { timeout: 5000 }); await p.waitForTimeout(200);
       await p.fill('#f-uv-date', '2026-10-01'); await p.selectOption('#f-uv-sec', { index: 1 }); await p.selectOption('#f-uv-surf', { index: 1 }); await p.fill('#f-uv-notes', NOTE);
       await p.click('#mov .btn.bp[onclick^="saveUv("]'); await p.waitForTimeout(800);
+      await view(p, 'lst');
       ok('UV: observatiile unei verificari noi apar in tabel', (await rowText(p, NOTE)).includes(NOTE), true);
     }
 
@@ -313,30 +389,32 @@ const rowText = (p, needle) => p.evaluate(n => { const tr = [...document.querySe
     {
       const FAMS = ['micro', 'atp', 'prot', 'uv'];
       await p.evaluate(() => { A.year = 2026; _autoQ = 'all'; _autoChartGrp = 'all'; nav('autocontrol'); }); await p.waitForTimeout(800);
-      ok('P6 titlul paginii „' + (E ? 'Quality Control' : 'Autocontrol') + '”, subtitlul cu familiile (A8, D2)', await p.evaluate(() => [document.getElementById('pt').innerText.trim(), !!document.querySelector('#app-mn .ac-sub')]), [E ? 'Quality Control' : 'Autocontrol', true]);
-      ok('P6 intrarea din meniu = pagina principala: patru carduri de familie, matricea cu o coloana pe familie', await p.evaluate(() => [_autoType, document.querySelectorAll('#app-mn .kg > button.kc').length, document.querySelectorAll('#app-mn .ac-home-mx thead th').length]), ['home', 4, 5]);
-      const hub = await p.evaluate(() => [...document.querySelectorAll('#app-mn .kg > button.kc')].map(c => ({ on: c.getAttribute('onclick'), kv: c.querySelector('.kv').innerText.trim(), n: c.querySelector('.ks').innerText.trim().split(' ')[0] })));
-      ok('P6 cardurile, in ordinea familiilor, deschid fila lor', hub.map(h => h.on), FAMS.map(k => `_acFamTab('${k}')`));
+      ok('P6 titlul paginii „' + (E ? 'Quality Control' : 'Autocontrol') + '”; Probe P5: fara subtitlu pe Prezentare, povestea in locul cardurilor', await p.evaluate(() => [document.getElementById('pt').innerText.trim(), !!document.querySelector('#app-mn .ac-sub'), !!document.querySelector('#app-mn .ac-st .ac-st-txt h3'), document.querySelectorAll('#app-mn .kg > button.kc').length]), [E ? 'Quality Control' : 'Autocontrol', false, true, 0]);
+      ok('P6 intrarea din meniu = pagina principala: patru cifre de familie in poveste, matricea cu o coloana pe familie', await p.evaluate(() => [_autoType, document.querySelectorAll('#app-mn .ac-st-big > button.ac-st-f').length, document.querySelectorAll('#app-mn .ac-home-mx thead th').length]), ['home', 4, 5]);
+      const hub = await p.evaluate(() => [...document.querySelectorAll('#app-mn .ac-st-big > button.ac-st-f')].map(c => ({ on: c.getAttribute('onclick'), kv: c.querySelector('b').innerText.trim(), n: c.querySelector('i').innerText.trim().split(' ')[0] })));
+      ok('P6 cifrele povestii, in ordinea familiilor, deschid fila lor', hub.map(h => h.on), FAMS.map(k => `_acFamTab('${k}')`));
       const mod = [];
       for (const k of FAMS) {
-        await p.click(`#app-mn .kg > button.kc[onclick="_acFamTab('${k}')"]`); await p.waitForTimeout(800);
-        mod.push(await p.evaluate(() => { const c = [...document.querySelectorAll('#app-mn .kg .kc')]; return _autoType + ' ' + c[1].querySelector('.kv').innerText.trim() + ' ' + c[0].querySelector('.kv').innerText.trim(); }));
+        await p.click(`#app-mn .ac-st-big > button.ac-st-f[onclick="_acFamTab('${k}')"]`); await p.waitForTimeout(800);
+        const fg = await figs(p);   // Probe P3: povestea in locul cardurilor (0 procentul, 1 cate); procentul comparat ca numar (povestea scrie 80%, cardul 80.0%)
+        mod.push(await p.evaluate(() => _autoType) + ' ' + num(fg[0].b.replace('%', '')) + ' ' + fg[1].b);
         await p.click(`#app-mn [onclick="_acFamTab('home')"]`); await p.waitForTimeout(700);
       }
-      ok('P6 click pe card -> fila familiei; conformitatea si numarul de teste = cardurile modulului', mod, hub.map((h, i) => FAMS[i] + ' ' + h.kv + ' ' + h.n));
+      ok('P6 click pe cifra -> fila familiei; conformitatea si numarul de teste = cifrele povestii din modul', mod, hub.map((h, i) => FAMS[i] + ' ' + num(h.kv.replace('%', '')) + ' ' + (h.kv === '—' ? '0' : h.n)));
       // perioada (D3)
-      await p.selectOption('#app-mn .ac-home-row select >> nth=0', '2'); await p.waitForTimeout(700);
+      // 1.2: perioada de pe pagina principala e un rand de pastile (in modul ramane lista)
+      await p.click(`#app-mn .ac-home-row [onclick="setAutoQ('2')"]`); await p.waitForTimeout(700);
       await p.click(`#app-mn [onclick="_acFamTab('atp')"]`); await p.waitForTimeout(700);
       const per1 = await p.evaluate(() => document.querySelector('#app-mn .ac-f-row select').value);
       await p.click(`#app-mn [onclick="_acFamTab('home')"]`); await p.waitForTimeout(700);
-      ok('P6 perioada aleasa pe pagina principala ramane in modul si la intoarcere (D3)', [per1, await p.evaluate(() => document.querySelector('#app-mn .ac-home-row select').value)], ['2', '2']);
+      ok('P6 perioada aleasa pe pagina principala ramane in modul si la intoarcere (D3)', [per1, await p.evaluate(() => ((document.querySelector('#app-mn .ac-home-row .tab.act') || { getAttribute: () => '' }).getAttribute('onclick').match(/'(\w+)'/) || [])[1])], ['2', '2']);
       // structurile (D3)
-      await p.selectOption('#app-mn .ac-home-row select >> nth=1', 'ambul'); await p.waitForTimeout(700);
+      await p.selectOption('#app-mn .ac-home-row #ac-grp', 'ambul'); await p.waitForTimeout(700);
       const hubG = await p.evaluate(() => document.querySelectorAll('#app-mn .ac-home-mx tr.ac-mx-grp').length);
       await p.click(`#app-mn [onclick="_acFamTab('micro')"]`); await p.waitForTimeout(800);
       const st = await p.evaluate(() => [document.querySelectorAll('#app-mn .ac-f-row select')[1].value, document.querySelectorAll('#app-mn .ac-matrix tr.ac-mx-grp').length,
-        String(CFG.sections.filter(s => secGroupOf(s) === 'ambul').length), document.querySelector('#app-mn .kg .kc:nth-child(3) .kv').innerText.trim().split('/')[1]]);
-      ok('P6 structurile alese raman in modul: aceeasi lista, matricea doar cu grupa aleasa, acoperirea pe sectiile ei (D3)', [hubG, st[0], st[1], st[3]], [1, 'ambul', 1, st[2]]);
+        String(CFG.sections.filter(s => secGroupOf(s) === 'ambul').length), String([...document.querySelectorAll('#app-mn .ac-matrix tbody tr')].filter(r => !r.classList.contains('ac-mx-grp')).length)]);
+      ok('P6 structurile alese raman in modul: aceeasi lista, matricea doar cu grupa aleasa si cu sectiile ei (D3; Probe P3: acoperirea e in poveste)', [hubG, st[0], st[1], st[3]], [1, 'ambul', 1, st[2]]);
       await p.evaluate(() => { _autoQ = 'all'; _autoChartGrp = 'all'; nav('autocontrol'); }); await p.waitForTimeout(800);
       // celula -> modul filtrat pe sectie
       const cl = await p.evaluate(() => { const td = [...document.querySelectorAll('#app-mn .ac-home-mx td[onclick]')].find(t => /"atp"/.test(t.getAttribute('onclick')) && !t.classList.contains('ac-cell-gr'));
@@ -351,28 +429,30 @@ const rowText = (p, needle) => p.evaluate(n => { const tr = [...document.querySe
       // uneltele
       await p.evaluate(() => nav('autocontrol')); await p.waitForTimeout(700);
       const word = await p.evaluate(() => !!document.querySelector('#app-mn .ac-home-row .btn.bw[onclick^="genWord(genAnalizaAutoWord,"]'));
-      await p.click('#app-mn .ac-home-row [onclick="setAutoTab(\'planificare\')"]'); await p.waitForTimeout(800);
-      const pl = await p.evaluate(() => [_autoType + '/' + _autoTab, !!document.querySelector('#app-mn [onclick="saveAutoPlanning()"]'), document.querySelectorAll('#app-mn .ac-home-row select').length]);
+      // 1.2: Planificarea si Harta de risc sunt file (in bara principala), nu butoane in randul paginii principale
+      await p.click(`#app-mn .tb-main [onclick="setAutoTab('planificare')"]`); await p.waitForTimeout(800);
+      const pl = await p.evaluate(() => [_autoType + '/' + _autoTab, !!document.querySelector('#app-mn [onclick="saveAutoPlanning()"]'), document.querySelectorAll('#app-mn .ac-home-row select').length + document.querySelectorAll('#app-mn .ac-home-row .tb-pill').length]);
       await p.click(`#app-mn [onclick="_acFamTab('home')"]`); await p.waitForTimeout(700);
-      await p.click('#app-mn .ac-home-row [onclick="setAutoTab(\'risc\')"]'); await p.waitForTimeout(800);
+      await p.click(`#app-mn .tb-main [onclick="setAutoTab('risc')"]`); await p.waitForTimeout(800);
       const rk = await p.evaluate(() => [_autoType + '/' + _autoTab, !!document.querySelector('#app-mn [onclick="editRiskPoint()"]')]);
-      ok('P6 uneltele: Word (Analiza Autocontrol), Planificarea (cu perioada si structurile), Harta de risc — de pe pagina principala (A9, D7)', [word, pl, rk], [true, ['home/planificare', true, 2], ['home/risc', true]]);
+      ok('P6 uneltele: Word (Analiza Autocontrol) pe pagina principala; Planificarea (cu perioada si structurile) si Harta de risc ca file (1.2)', [word, pl, rk], [true, ['home/planificare', true, 2], ['home/risc', true]]);
       // un an fara date: cardurile „—”, neutre, duc la prima inregistrare
       await p.evaluate(() => { A.year = 2024; nav('autocontrol'); }); await p.waitForTimeout(800);
-      const em = await p.evaluate(() => [...document.querySelectorAll('#app-mn .kg > button.kc')].map(c => c.getAttribute('onclick') + '|' + c.querySelector('.kv').innerText.trim() + '|' + /k-(ok|av|al)/.test(c.className)));
-      ok('P6 an fara date: patru carduri „—”, neutre, cu actiunea primei inregistrari (regula 0.34)', em, FAMS.map(k => `_acHomeFirst('${k}')|—|false`));
-      await p.click(`#app-mn button.kc[onclick="_acHomeFirst('micro')"]`); await p.waitForSelector('#f-auto-sec', { timeout: 5000 }); await p.waitForTimeout(200);
-      ok('P6 card gol -> fila familiei si dialogul primei inregistrari', await p.evaluate(() => [_autoType, document.getElementById('mov').classList.contains('sh')]), ['micro', true]);
+      const em = await p.evaluate(() => [...document.querySelectorAll('#app-mn .ac-st-big > button.ac-st-f')].map(c => c.getAttribute('onclick') + '|' + c.querySelector('b').innerText.trim() + '|' + /ac-st-f-(ok|wn|al)/.test(c.className)));
+      ok('P6 an fara date: patru cifre „—”, neutre, cu actiunea primei inregistrari (regula 0.34)', em, FAMS.map(k => `_acHomeFirst('${k}')|—|false`));
+      await p.click(`#app-mn button.ac-st-f[onclick="_acHomeFirst('micro')"]`); await p.waitForSelector('#f-auto-sec', { timeout: 5000 }); await p.waitForTimeout(200);
+      ok('P6 cifra goala -> fila familiei si dialogul primei inregistrari', await p.evaluate(() => [_autoType, document.getElementById('mov').classList.contains('sh')]), ['micro', true]);
       await p.evaluate(() => { closeM(); A.year = 2026; }); await p.waitForTimeout(300);
-      // P8: „vezi” pe randurile ATP / proteine / UV din „Perioada aceasta” (dashboard) deschide fila familiei
+      // P8: randurile ATP / proteine / UV de pe dashboard deschid fila familiei (dashboard 14.12.2026: randurile din „Perioada aceasta” au iesit;
+      // raman cele din „Autocontrol pe metode”, vederea „Situatia”, click pe rand)
       const go = [];
       for (const k of ['atp', 'prot', 'uv']) {
-        await p.evaluate(() => nav('dashboard')); await p.waitForTimeout(1200);
-        const ok1 = await p.evaluate(k => { const a = [...document.querySelectorAll('#app-mn .dp-go')].find(x => x.getAttribute('onclick') === '_acGoFam("' + k + '");return false'); if (!a) return false; a.click(); return true; }, k);
+        await p.evaluate(() => { CFG.dash_view = 'situatia'; nav('dashboard') }); await p.waitForTimeout(1200);
+        const ok1 = await p.evaluate(k => { const a = document.querySelector('#app-mn .acm-row[onclick=\'_acGoFam("' + k + '")\']'); if (!a) return false; a.click(); return true; }, k);
         await p.waitForTimeout(1000);
-        go.push(ok1 ? await p.evaluate(() => A.page + '/' + _autoType + '/' + !!document.querySelector('#app-mn .kg .kc')) : 'lipsa');
+        go.push(ok1 ? await p.evaluate(() => A.page + '/' + _autoType + '/' + !!document.querySelector('#app-mn .ac-st')) : 'lipsa');
       }
-      ok('P8 dashboard „' + (E ? 'see' : 'vezi') + '” pe ATP / proteine / UV -> fila familiei (nu pagina principala)', go, ['autocontrol/atp/true', 'autocontrol/prot/true', 'autocontrol/uv/true']);
+      ok('P8 dashboard („Situatia”): randul ATP / proteine / UV din „Autocontrol pe metode” -> fila familiei (nu pagina principala)', go, ['autocontrol/atp/true', 'autocontrol/prot/true', 'autocontrol/uv/true']);
     }
 
     // ── A11: o suprafata UV stearsa din configurare, in modul englez; la P5 regula CPIAAM 14.21 (_cfgItemName): un id disparut (forma
@@ -383,7 +463,7 @@ const rowText = (p, needle) => p.evaluate(n => { const tr = [...document.querySe
         await pt('uvcheck', { year: 2026, date: '2026-10-02', section: s0, surface: 'uvs_0123456789abcdef', result: 'pass', notes: 'A11 probe' });
         await pt('uvcheck', { year: 2026, date: '2026-10-02', section: s0, surface: nm.toUpperCase(), result: 'pass', notes: 'A11 oldname' });
         await pt('uvcheck', { year: 2026, date: '2026-10-02', section: s0, surface: 'Masa veche 2024', result: 'pass', notes: 'A11 unknown' }); });
-      await goAuto(p, 'uv');
+      await goAuto(p, 'uv'); await view(p, 'lst');
       const t = await rowText(p, 'A11 probe');
       ok('A11 suprafata UV stearsa: eticheta orfana, fara id-ul brut si fara „(dezactivat)” (0.38 P1, P5)', [/uvs_0123456789abcdef/.test(t), /dezactivat/.test(t), t.includes(await p.evaluate(() => _orphanLabel()))], [false, false, true]);
       const nm0 = await p.evaluate(() => (CFG.uv_surface_types[0] || {}).name || '');

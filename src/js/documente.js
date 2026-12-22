@@ -132,7 +132,7 @@ async function saveDoc(id){
   if(fileInput.files.length>0){
     const f=fileInput.files[0];if(f.size>10*1024*1024){alert(_M('Max 10MB.'));return}
     if(!_attDirHandle){
-      alert(CFG.lang==='en'?'Please configure the attachments folder first.\nGo to: Configure > Data & Backup > Storage Attachments > Choose folder':'Configureaza mai intai folderul de atasamente.\nMergi la: Configurare > Date & Backup > Stocare Atasamente > Alege folder atasamente');
+      alert(CFG.lang==='en'?'Please configure the attachments folder first.\nGo to: Configure > Files & Backup > Storage Attachments > Choose folder':'Configureaza mai intai folderul de atasamente.\nMergi la: Configurare > Fisiere si backup > Stocare Atasamente > Alege folder atasamente');
       return;
     }
     rec.file_name=f.name;rec.file_type=f.type;

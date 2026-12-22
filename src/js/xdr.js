@@ -326,6 +326,27 @@ function xdrGroup(numeGermen){
   return null;
 }
 
+// 1.2 (verificarea de ansamblu) - % MDR in cazurile IAAM. Numitorul = cazurile cu cel putin un germen care POATE fi MDR (specii cu tabel de categorii
+// Magiorakos; regula v13.86, ca in raportul microbiologic si pe pagina XDR); pana acum erau toate cazurile, deci un caz cu C. difficile, cu Candida sau
+// fara germen identificat cobora procentul. Un caz marcat MDR intra oricum in numitor. {n = toate cazurile, mdr, elig, out, pct (null fara numitor)}
+function iaamCanBeMdr(r){
+  if(r.mdr)return true;
+  var names=(r.germeni&&r.germeni.length)?r.germeni.map(function(g){return g&&g.name}):[r.organism];
+  return names.some(function(n){var g=xdrGroup(n);return !!(g&&XDR_CAT[g])});
+}
+function iaamMdrStats(list){
+  var L=list||[],m=L.filter(function(r){return !!r.mdr}).length,e=L.filter(iaamCanBeMdr).length;
+  return {n:L.length,mdr:m,elig:e,out:L.length-e,pct:e>0?m/e*100:null};
+}
+// fraza numitorului, sub tabelele cu % MDR; cu cazurile ramase in afara
+function iaamMdrNote(st,isEN){
+  if(!st||!st.n)return '';
+  return (isEN?'% MDR = MDR cases out of those with organisms that can be MDR (S. aureus, enterococci, Enterobacterales, P. aeruginosa, Acinetobacter).'
+    :'% MDR = cazurile MDR din cele cu germeni care pot fi MDR (S. aureus, enterococi, enterobacterale, P. aeruginosa, Acinetobacter).')+
+    (st.out?(isEN?' '+st.out+' '+(st.out===1?'case':'cases')+' with other organisms or none identified '+(st.out===1?'is':'are')+' left out.'
+      :' '+roNum(st.out,'cazuri','caz')+' cu alti germeni sau fara germen identificat nu intra in procent.'):'');
+}
+
 // Potrivirea antibioticului cu o categorie.
 //
 // Se compara FARA SPATII. Denumirile din laborator vin rupte de randul tabelului sau lipite de
@@ -948,8 +969,10 @@ var _xdrTab='alerte';
 var _xdrQ=0;
 var _xdrData=null;
 
-function setXdrTab(t){_xdrTab=t;render()}
-function setXdrQ(q){_xdrQ=q;render()}
+var _xdrPage=0,_xdrPageSig='';   // 1.2: pagina listei „Toate izolatele”; orice schimbare de fila, perioada sau an duce la pagina 1
+function setXdrTab(t){_xdrTab=t;_xdrPage=0;render()}
+function setXdrPage(p){_xdrPage=p;render()}
+function setXdrQ(q){_xdrQ=q;_xdrPage=0;render()}
 
 // 1.0+ J5b (sistemul J) - pagina XDR pe clase (styles.css, „XDR (J5)”): asezarea ramane cea de azi; pe element raman doar culoarea calculata din
 // legenda (x.uc, o data) si marginea unui buton (regula D9). Tabelul MDR pierde dungile (sistemul J: tabelele .dt fara dungi). Dialogul xdrEditAlert ramane.
@@ -960,9 +983,12 @@ async function rXDR(el){
   const alerte=await xdrAlerts(A.year);
   const inRegistru={};alerte.forEach(function(a){if(a.iso_key)inRegistru[a.iso_key]=a});
 
-  let h='<div class="ib inf"><span>'+
+  // 1.2 (pagini incarcate, 14.12.2026) - caseta „Ce face pagina” si legenda stateau deschise deasupra fiecarei file (datele incepeau la ~1 150 px):
+  // caseta e acum pliata sub titlul ei, legenda tot pe fiecare fila, dar pliata implicit (starea aleasa ramane a calculatorului).
+  let h='<details class="expl xdr-intro" data-k="xdr_intro"'+(explOpen('xdr_intro',false)?' open':'')+' ontoggle="explToggle(this)"><summary class="xdr-leg-h">'+
+    (isEN?'What this page does':'Ce face pagina')+'</summary><div class="ib inf"><span>'+
     (_xdrIntroPf(isEN))+
-    '</span></div>';
+    '</span></div></details>';
 
   // Poarta pe modul datelor — se spune PE ECRAN, nu doar in raport.
   if(d.total&&d.nrLoturiComplete===0){
@@ -993,7 +1019,8 @@ async function rXDR(el){
       '</span></div>';
   }
   // KPI
-  h+='<div class="kg">'+
+  // 1.2 (pagini incarcate) - cardurile doar pe prima fila (pe celelalte file datele incep imediat sub file); fila „De raportat” poarta numarul
+  if(_xdrTab==='alerte')h+='<div class="kg">'+
     '<div class="kc'+kcState('al',d.kpi.raportabile)+'">'+kcIco('bell')+'<div class="kl">'+(isEN?'TO REPORT TO '+cpv('authorities.publicHealthDir').toUpperCase():'DE RAPORTAT LA '+cpv('authorities.publicHealthDir').toUpperCase())+'</div><div class="kv">'+d.kpi.raportabile+'</div><div class="ks">'+(isEN?'XDR + suspected PDR + C. auris':'XDR + suspiciune PDR + C. auris')+'</div></div>'+
     '<div class="kc'+kcState('al',d.kpi.pdr)+'">'+kcIco('microscope')+'<div class="kl">'+(isEN?'SUSPECTED PDR':'SUSPICIUNE PDR')+'</div><div class="kv">'+d.kpi.pdr+'</div></div>'+
     '<div class="kc'+kcState('n')+'">'+kcIco('microscope')+'<div class="kl">XDR</div><div class="kv">'+d.kpi.xdr+'</div></div>'+
@@ -1009,11 +1036,10 @@ async function rXDR(el){
   // Deschide acelasi dialog (`importLabCSV`), deci nu exista doua drumuri de import, ci doua usi
   // catre acelasi drum. Dupa import, `render()` reafiseaza pagina curenta, adica tot asta.
   // v0.13 - perioada e un filtru (lista), ca in Autocontrol; importul ramane la dreapta randului
-  h+='<div class="ac-filters"><div class="fg"><label>'+(isEN?'Period':'Perioada')+'</label><select onchange="setXdrQ(+this.value)">';
-  [[0,isEN?'Whole year':'Anul intreg'],[1,isEN?'Q1':'T1'],[2,isEN?'Q2':'T2'],[3,isEN?'Q3':'T3'],[4,isEN?'Q4':'T4']].forEach(function(p){
-    h+='<option value="'+p[0]+'"'+(_xdrQ===p[0]?' selected':'')+'>'+p[1]+'</option>';
-  });
-  h+='</select></div>'+
+  // 1.2 (comparatia cu CPIAAM 14.27, grupul 4) - perioada din nou ca pastile (in 14.27 erau; de la 0.13 o lista): un click si alegerea vizibila
+  h+='<div class="ac-filters"><div class="fg ac-per"><label>'+(isEN?'Period':'Perioada')+'</label>'+
+    tabBar([[0,isEN?'Whole year':'Anul intreg'],[1,isEN?'Q1':'T1'],[2,isEN?'Q2':'T2'],[3,isEN?'Q3':'T3'],[4,isEN?'Q4':'T4']].map(function(p){return {id:p[0],label:p[1],onclick:'setXdrQ('+p[0]+')'}}),_xdrQ,'pill','tb-inline');
+  h+='</div>'+
     '<button class="btn bs bsm" style="margin-left:auto;margin-bottom:14px" onclick="importLabCSV()">'+ico('folder-open')+
     (isEN?'Import laboratory data':'Import date laborator')+'</button>'+
   '</div>';
@@ -1032,7 +1058,8 @@ async function rXDR(el){
     ['diagnostic',isEN?'Parsing diagnostics':'Diagnostic potrivire'],
     ['referinta',isEN?'Reference tables':'Tabele de referinta']];
   // v0.10 - sapte taburi: mai strans, fiecare pe un rand; 0.33 (60) - tabBar, handlerul de azi
-  h+=tabBar(tabs.map(function(t){return {id:t[0],label:t[1],onclick:"setXdrTab('"+t[0]+"')"}}),_xdrTab,'main','tb-dense');
+  var _tn={alerte:d.kpi.raportabile};   // 1.2: cate sunt de raportat, pe fila (cardurile stau doar pe ea); mai multe numere nu incap pe un rand la 1366 px
+  h+=tabBar(tabs.map(function(t){return {id:t[0],label:t[1],n:_tn[t[0]],onclick:"setXdrTab('"+t[0]+"')"}}),_xdrTab,'main','tb-dense');
 
   h+=_xdrLegend(isEN);
 
@@ -1093,7 +1120,7 @@ function _xdrLegend(isEN){
               :'Cifra de analiza proprie. NU se raporteaza la '+phDir('n')+'. Doar un FOCAR se raporteaza — cel putin 2 cazuri IAAM cu legatura epidemiologica — si atunci din modulul Focare.',uc:'var(--txtL)'}
   ];
   // v0.10 - pliabila, cu starea retinuta: aceeasi explicatie de ~900 px aparea pe fiecare tab, deasupra tabelului
-  var h='<details class="expl xdr-leg" data-k="xdr_legend"'+(explOpen('xdr_legend')?' open':'')+' ontoggle="explToggle(this)">'+
+  var h='<details class="expl xdr-leg" data-k="xdr_legend"'+(explOpen('xdr_legend',false)?' open':'')+' ontoggle="explToggle(this)">'+   // 1.2: pliata implicit
     '<summary class="xdr-leg-h">'+
     (isEN?'What each classification means':'Ce inseamna fiecare incadrare')+'</summary>';
   L.forEach(function(x){
@@ -1195,14 +1222,16 @@ function _xdrTabPosibil(d,isEN){
 
 // ── Tab: multirezistenta (MDR) ──
 // Cifrele pentru analiza trimestriala, nu pentru DSP. Vezi nota de la `xdrMDRSummary`.
+// 1.2 (comparatia cu CPIAAM 14.27) - „nesensibil (…)” din amrNsShort: cu EUCAST (implicit) motorul numara doar R (amrClassIRule, 1.0),
+// iar textul spunea „R sau I”; legenda de deasupra o spunea corect.
 function _xdrTabMDR(d,isEN){
   if(!d.total)return '<div class="es"><p>'+(isEN?'No isolate for the period.':'Niciun izolat pe perioada.')+'</p></div>';
   var s=xdrMDRSummary(d);
   var T=s.total;
 
   var h='<div class="ib inf"><span>'+
-    (isEN?'<strong>These figures are for your own quarterly analysis, not for the public health authority.</strong> A single MDR case is not reported on its own — it is reported as an outbreak, when there are at least two healthcare-associated cases with an epidemiological link. What is counted here is <strong>at least MDR</strong>: non-susceptible (R or I) in three or more antimicrobial categories, which by definition also covers XDR and PDR.'
-         :'<strong>Cifrele de aici sunt pentru analiza proprie, trimestriala, nu pentru '+esc(phDir('n'))+'.</strong> Un caz MDR NU se raporteaza la '+esc(phDir('n'))+', oricate ar fi. Se raporteaza FOCARUL, si numai daca exista cel putin doua cazuri IAAM cu legatura epidemiologica intre ele — si atunci din modulul Focare, nu de aici. Se numara <strong>cel putin MDR</strong>: nesensibil (R sau I) in trei sau mai multe categorii antimicrobiene, ceea ce prin definitie acopera si XDR, si PDR.')+
+    (isEN?'<strong>These figures are for your own quarterly analysis, not for the public health authority.</strong> A single MDR case is not reported on its own — it is reported as an outbreak, when there are at least two healthcare-associated cases with an epidemiological link. What is counted here is <strong>at least MDR</strong>: non-susceptible ('+amrNsShort(true)+') in three or more antimicrobial categories, which by definition also covers XDR and PDR.'
+         :'<strong>Cifrele de aici sunt pentru analiza proprie, trimestriala, nu pentru '+esc(phDir('n'))+'.</strong> Un caz MDR NU se raporteaza la '+esc(phDir('n'))+', oricate ar fi. Se raporteaza FOCARUL, si numai daca exista cel putin doua cazuri IAAM cu legatura epidemiologica intre ele — si atunci din modulul Focare, nu de aici. Se numara <strong>cel putin MDR</strong>: nesensibil ('+amrNsShort(false)+') in trei sau mai multe categorii antimicrobiene, ceea ce prin definitie acopera si XDR, si PDR.')+
     '</span></div>';
 
   h+='<div class="kg">'+
@@ -1248,19 +1277,22 @@ function _xdrMDRTable(titlu,colLabel,lista,isEN){
 // ── Tab: toate izolatele ──
 function _xdrTabToate(d,isEN){
   if(!d.total)return '<div class="es"><p>'+(isEN?'No isolate for the period.':'Niciun izolat pe perioada.')+'</p></div>';
-  var h='<div class="pn"><div class="pb xdr-scroll"><table class="dt"><thead><tr>'+
+  // 1.2 (pagini incarcate; PLAN_AC D) - lista paginata cate 50, sus si jos (_acPagHTML); coloana „#” continua numerotarea pe paginile urmatoare
+  var n=d.rezultate.length,pages=Math.max(1,Math.ceil(n/AC_PAGE_SIZE)),sig=A.year+'|'+_xdrQ+'|'+n;if(sig!==_xdrPageSig){_xdrPage=0;_xdrPageSig=sig}if(_xdrPage>pages-1)_xdrPage=pages-1;
+  var off=_xdrPage*AC_PAGE_SIZE,pag=_acPagHTML(n,pages,isEN,_xdrPage,'setXdrPage','izolate','isolates');
+  var h=pag+'<div class="pn"><div class="pb xdr-scroll"><table class="dt"><thead><tr>'+
     '<th>#</th><th>'+(isEN?'Bulletin':'Buletin')+'</th><th>'+(isEN?'Organism':'Microorganism')+'</th><th>'+(isEN?'Group':'Grup')+'</th>'+
     '<th>'+(isEN?'Classification':'Incadrare')+'</th><th>'+(isEN?'non-S':'non-S')+'</th><th>S</th>'+
     '<th>'+(isEN?'Tested':'Testate')+'</th><th>'+(isEN?'No. ATB':'Nr. ATB')+'</th></tr></thead><tbody>';
-  d.rezultate.forEach(function(r,i){
+  d.rezultate.slice(off,off+AC_PAGE_SIZE).forEach(function(r,i){
     var c=r.clasificare;
-    h+='<tr><td>'+(i+1)+'</td><td>'+esc(r.nr_buletin||'—')+'</td><td><i>'+esc(r.organism)+'</i>'+_xdrNatNote(c,isEN)+'</td>'+
+    h+='<tr><td>'+(off+i+1)+'</td><td>'+esc(r.nr_buletin||'—')+'</td><td><i>'+esc(r.organism)+'</i>'+_xdrNatNote(c,isEN)+'</td>'+
       '<td class="xdr-td">'+esc(r.numeGrup)+'</td>'+
       '<td>'+(r.clasa?'<span class="bdg '+xdrClassCls(r.clasa)+'">'+esc(xdrClassLabel(r.clasa))+'</span>':'<span class="bdg bdg-b">—</span>')+_xdrPdr28Badge(c,isEN)+'</td>'+
       '<td>'+(c?c.catNonSensibile:'—')+'</td><td>'+(c?c.catSensibile:'—')+'</td>'+
       '<td>'+(c?c.nrTestate+'/'+c.nrTotal:'—')+'</td><td>'+r.nrTeste+'</td></tr>';
   });
-  return h+'</tbody></table></div></div>';
+  return h+'</tbody></table></div></div>'+pag;
 }
 
 // 0.19 - marcajul „posibil PDR” (Reg. (UE) 2026/2097), langa incadrare; criteriul in titlu
@@ -1532,9 +1564,9 @@ async function xdrEditAlert(id,pre){
 
     '<div class="fr"><div class="fg"><label>'+(isEN?'HAI diagnosis code (European Decision)':'COD diagnostic IAAM (Decizia Europeana)')+'</label>'+
       '<select id="f-xa-cod"><option value="">—</option>'+catOpts+'</select></div>'+
-      // CFG.origins e un OBIECT cheie->eticheta, nu o lista — se citeste cu `optsO`, ca in fisa IAAM.
+      // Originile sunt un OBIECT cheie->eticheta, nu o lista — se citesc cu `optsO`, ca in fisa IAAM (1.2: originLabels, in limba interfetei).
       '<div class="fg"><label>'+(isEN?'Origin of the HAI':'Originea IAAM')+'</label><select id="f-xa-orig"><option value="">—</option>'+
-        optsO(CFG.origins||{},r.origine)+'</select></div></div>'+
+        optsO(originLabels(isEN),r.origine)+'</select></div></div>'+
 
     '<div class="fr3"><div class="fg"><label>'+(isEN?'Source (known/unknown)':'Sursa infectiei')+'</label><input id="f-xa-sursa" value="'+esc(r.sursa||'')+'" placeholder="'+(isEN?'known / unknown':'cunoscuta / necunoscuta')+'"></div>'+
       '<div class="fg"><label>'+(isEN?'Suspected transmission route':'Calea de transmitere suspicionata')+'</label><input id="f-xa-cale" value="'+esc(r.cale||'')+'"></div>'+
@@ -1672,11 +1704,7 @@ function _xdrCatName(cod){
 }
 // In inregistrare se salveaza CHEIA originii, ca in fisa IAAM; in registrul trimis la DSP trebuie
 // sa ajunga eticheta, nu cheia interna.
-function _xdrOriginLabel(k){
-  if(!k)return '';
-  var o=CFG.origins||{};
-  return o[k]||k;
-}
+function _xdrOriginLabel(k){return originLabel(k,CFG.lang==='en')}   // 1.2 - in limba interfetei (ORIGIN_LABELS, config.js)
 function _xdrXlsxReady(){
   if(typeof XLSX==='undefined'){
     alert(_M('Biblioteca de export Excel nu s-a incarcat. Verifica legatura la internet si reincarca aplicatia.'));

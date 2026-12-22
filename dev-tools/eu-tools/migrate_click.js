@@ -7,7 +7,7 @@
 //   1. CPIAAM: incarca demo-ul, apoi backup-ul complet (expAll, ca butonul „Descarca Backup JSON”), scris in <backup_out.json>;
 //   2. IPC Manager (editia EU), instalare noua: „Sari peste wizard — Incarca datele salvate” cu acel backup; numarul inregistrarilor pe
 //      store trebuie sa fie acelasi (ce era sters in CPIAAM ramane marcat sters);
-//   3. Configurare → Date & Backup → „Incarca Backup din fisier” cu acelasi backup: mesajul spune „din CPIAAM Management”;
+//   3. Configurare → Fisiere si backup → „Incarca Backup din fisier” cu acelasi backup: mesajul spune „din CPIAAM Management”;
 //   4. Configurare → Tara → „Importa fisier” (profiles/RO.json) → „Salveaza”;
 //   5. pagina „Securitate si date”: sectiunea 10, in ambele limbi;
 //   6–7. (1.0 G5-i2) sectiunea 11, un rand pe sursa din registru, in ambele limbi; legatura din Despre o deschide.

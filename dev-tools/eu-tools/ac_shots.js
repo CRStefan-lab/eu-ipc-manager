@@ -30,7 +30,8 @@ const THEMES = String(flag('--themes') || 'light,dark').split(',');
 const LANGS = String(flag('--lang') || 'en,ro').split(',');
 
 // clicurile, ca selectoare din #app-mn; fiecare vedere porneste din nav('autocontrol') cu starea modulului pusa la implicit
-const T = t => `[onclick="setAutoType('${t}')"], #app-mn [onclick="_acFamTab('${t}')"]`, V = v => `[onclick="setAutoTab('${v}')"]`;   // 0.38 P6: in editia EU fila are _acFamTab
+const T = t => `[onclick="setAutoType('${t}')"], #app-mn [onclick="_acFamTab('${t}')"]`, V = v => `[onclick="setAutoTab('${v}')"]`;
+const L = `[onclick="_acViewTab('lst')"]`;   // Probe P2: vederea Lista a modulului   // 0.38 P6: in editia EU fila are _acFamTab
 // Al treilea camp (optional) = editia in care exista vederea: de la 0.38 P2, in editia EU fila Probe si Prezentarea sunt o singura vedere
 // (scheletul, setAutoTab('prezentare')), deci micro_samples exista doar in editia RO; acolo nu se numara ca lipsa.
 // 0.38 P6: in editia EU nav duce la pagina principala (home, fara click); modulul probelor are o singura vedere, iar Planificarea si Harta de
@@ -47,6 +48,11 @@ const VIEWS = [
   ['atp', [T('atp')]],
   ['prot', [T('prot')], 'en'],   // 0.38 (P3): in editia EU testele de proteine au fila lor
   ['uv', [T('uv')]],
+  // Probe 2026-12-13 (P2): fiecare modul are vederile Situatia (implicita, numele de mai sus) si Lista (filtrele si tabelul)
+  ['micro_list', [T('micro'), L], 'en'],
+  ['atp_list', [T('atp'), L], 'en'],
+  ['prot_list', [T('prot'), L], 'en'],
+  ['uv_list', [T('uv'), L], 'en'],
 ];
 
 // faptele unei vederi, citite din pagina

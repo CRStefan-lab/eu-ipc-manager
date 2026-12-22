@@ -95,7 +95,8 @@ async function rTerm(el){
     // v0.15 EU - memento-uri pentru datele europene + zilele de constientizare. 0.40 M7: butonul „Termene conform OMS” al editiei RO nu mai exista
     // (raportarile nationale vin din profilul tarii, D1).
     '<button class="btn bo" onclick="creeazaRaportariEU()" title="'+(isEN?'Annual reminders for the European surveillance data (CDI, hospital antimicrobial consumption, EARS-Net, annual report) and the awareness days (5 May, 18 November)':'Memento-uri anuale pentru datele europene de supraveghere (ICD, consumul de antimicrobiene, EARS-Net, raportul anual) si zilele de constientizare (5 mai, 18 noiembrie)')+'">'+ico('clipboard-list')+(isEN?'Add European dates':'Termene europene')+'</button>'+
-    '<button class="btn bp" onclick="editDeadline()">+ '+(isEN?'Add Report':'Adauga Raportare')+'</button></div>';
+    '<button class="btn bp" onclick="editDeadline()">+ '+(isEN?'Add Report':'Adauga Raportare')+'</button></div>'+
+    _calNatNote(isEN);
 
   // ── Section: Recurring reports (grouped by template) ──
   if(templates.length>0){
@@ -966,6 +967,16 @@ const EU_ZILE=[
 // aceeasi denumire are prioritate: cel din profil nu se creeaza. La o schimbare, ce a pus spitalul pe sablon (stare, data de inceput,
 // termen limita, link) ramane; restul vine din profil. Un sablon din profil sters de spital ramane sters (verificat pe gaAll).
 var CAL_PROFILE_FIELDS=['name','recipient','frequency','day_of_week','active_months','day_of_month','month_of_year','observations'];
+// 1.2 (comparatia cu CPIAAM 14.27, grupul 4) - fraza de sub randul de butoane: de unde vin raportarile nationale. In CPIAAM butonul „Termene
+// conform OMS” le adauga; aici vin din profilul tarii (0.40 M7, D1), iar un utilizator roman vedea doar „Termene europene”.
+function _calNatNote(isEN){
+  var p=profileActive(),n=p?profileList('reports').length:0,go='<a href="#" class="cal-natnote-a" onclick="event.preventDefault();_goCfgTara()">'+(isEN?'Settings, Country tab':'Configurare, fila Tara')+'</a>';
+  return '<p class="cal-natnote">'+(n
+    ?(isEN?'The '+n+' national '+(n===1?'report comes':'reports come')+' from the country profile ('+esc(p['meta.countryName']||p['meta.country']||'')+') and '+(n===1?'appears':'appear')+' in the list on '+(n===1?'its':'their')+' own. “Add European dates” adds only the European dates.'
+         :(n===1?'Raportarea nationala vine':'Cele '+roNum(n,'raportari nationale')+' vin')+' din profilul tarii ('+esc(p['meta.countryName']||p['meta.country']||'')+') si '+(n===1?'apare singura':'apar singure')+' in lista. Butonul „Termene europene” adauga doar datele europene.')
+    :(isEN?'National reports come from the country profile: '+go+'. “Add European dates” adds only the European dates.'
+         :'Raportarile nationale vin din profilul tarii: '+go+'. Butonul „Termene europene” adauga doar datele europene.'))+'</p>';
+}
 async function calSyncProfileTemplates(){
   var p=profileActive(),rows=profileList('reports'),country=p?p['meta.country']:'';
   var all=await ga('deadlines'),want={},o={added:0,updated:0,skipped:0,removed:0,keptRemoved:0};

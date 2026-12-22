@@ -70,14 +70,15 @@ function _uvFiltAny(){var f=_uvFilters;return !!(f.sec||f.surface||f.result||f.d
 function _uvFiltClear(){_uvFilters={sec:'',surface:'',result:'',dateFrom:'',dateTo:'',rec:false}}
 function _uvCard(a){
   if(a==='all'){_uvFiltClear();_acCovOpen=false}
-  else if(a==='nc'){_uvFilters.rec=false;_uvFilters.result=_uvFilters.result==='fail'?'':'fail'}
-  else if(a==='rec'){_uvFilters.result='';_uvFilters.rec=!_uvFilters.rec}
+  else if(a==='nc'){_uvFiltClear();_uvFilters.result='fail'}
+  else if(a==='rec'){_uvFiltClear();_uvFilters.rec=true;_autoQ='all'}   // 1.2: ca la probe (_acCard)
   else if(a==='cov'){_acCovOpen=!_acCovOpen}
+  if(a!=='cov')_acView='lst';   // Probe P2: tot / neconforme / recurente deschid Lista
   _autoPage=0;render();
 }
 function _uvClr(k){if(k==='all')_uvFiltClear();else _uvFilters[k]=k==='rec'?false:'';_autoPage=0;render()}
 async function _uvCellFilter(col,sec){
-  _uvFilters.sec=sec;_uvFilters.surface=col;_autoPage=0;
+  _uvFilters.sec=sec;_uvFilters.surface=col;_autoPage=0;_acView='lst';   // Probe P2: celula deschide Lista, filtrata
   await render();
   var t=document.getElementById('ac-tbl');if(t&&t.scrollIntoView)t.scrollIntoView({block:'start'});
 }
@@ -94,30 +95,32 @@ function _uvSkFilter(data,year){
 async function renderUvSkel(isEN){
   // 0.38 (P6): structurile paginii (D3) restrang sectiile si verificarile
   const sections=_acGrpSecs(CFG.sections||[]);
-  const year=_acGrpRecs((await ga('uvcheck')).filter(r=>r.year===A.year).sort((a,b)=>(b.date||'').localeCompare(a.date||'')),sections);
+  const _uvAll=await ga('uvcheck');
+  const year=_acGrpRecs(_uvAll.filter(r=>r.year===A.year).sort((a,b)=>(b.date||'').localeCompare(a.date||'')),sections);
   const data=year.filter(_uvInPeriod),f=_uvFilters,conf=CFG.uv_surface_types||[];
   // coloanele: suprafetele configurate, plus orice valoare din an care nu e una dintre ele (suprafata stearsa, nume vechi necunoscut)
   const cols=conf.slice();
   year.forEach(r=>{var k=_uvKey(r);if(k&&!cols.some(c=>c.id===k))cols.push({id:k,name:_cfgItemName(conf,k)})});
-  const qLabels={'all':isEN?'Full Year':'Anul complet','1':isEN?'Q1':'T1','2':isEN?'Q2':'T2','3':isEN?'Q3':'T3','4':isEN?'Q4':'T4','year':isEN?'Full Year':'Anul complet'};
   const n=data.length,pass=data.filter(r=>r.result==='pass').length,fail=n-pass,pct=n?Math.round(pass/n*1000)/10:0;
-  const press=function(on){return on?' aria-pressed="true"':' aria-pressed="false"'};
   const tSec=new Set(data.map(r=>r.section)),tCol=new Set(data.map(_uvKey));
   const nCol=conf.length,cCol=conf.filter(c=>tCol.has(c.id)).length;
-  const secCov=sections.filter(s=>tSec.has(s.id)).length,secPct=sections.length?Math.round(secCov/sections.length*100):0;
-  const colPct=nCol?Math.round(cCol/nCol*100):0,rec=_uvRecKeys(year).size;
-  const bar=function(p){return '<div class="ac-kpi-bar"><div class="ac-kpi-fill" style="width:'+p+'%;background:'+(p>=80?'var(--c-ok)':p>=50?'var(--c-warn)':'var(--c-alarm)')+'"></div></div>'};
+  const secCov=sections.filter(s=>tSec.has(s.id)).length;
+  const rec=_uvRecKeys(year).size;
   let h='';
-  // ── 1. carduri ──
-  h+='<div class="kg">'+
-    '<button type="button" class="kc'+kcState('n')+'" onclick="_uvCard(\'all\')"'+press(!_uvFiltAny()&&!_acCovOpen)+'>'+kcIco('hash')+'<div class="kl">'+(isEN?'UV checks':'Verificari UV')+' ('+(qLabels[_autoQ]||qLabels.all)+')</div><div class="kv">'+n+'</div><div class="kgo">'+(isEN?'Show all':'Arata tot')+'</div></button>'+
-    '<button type="button" class="kc'+kcState(pct>=80?'ok':pct>=60?'av':'al',pct,n)+'" onclick="_uvCard(\'nc\')"'+press(f.result==='fail'&&!f.rec)+'>'+kcIco('circle-check')+'<div class="kl">'+(isEN?'Pass Rate':'Rata trecere')+'</div><div class="kv">'+pctOrDash(pct,n,pct+'%')+'</div>'+
-      '<div class="ks">'+(n?pass+' Pass / '+fail+' Fail':(isEN?'no checks':'fara verificari'))+'</div><div class="kgo">'+(fail?(isEN?'Show the '+fail+' failed':'Arata cele '+fail+' esuate'):(isEN?'No failed check':'Nicio verificare esuata'))+'</div></button>'+
-    '<button type="button" class="kc'+kcState('n')+'" onclick="_uvCard(\'cov\')"'+press(_acCovOpen)+'>'+kcIco('building')+'<div class="kl">'+(isEN?'Ward Coverage':'Acoperire Sectii')+'</div><div class="kv">'+secCov+'/'+sections.length+'</div>'+bar(secPct)+'<div class="kgo">'+(_acCovOpen?(isEN?'Hide untested wards':'Ascunde sectiile netestate'):(isEN?'Show untested wards':'Arata sectiile netestate'))+'</div></button>'+
-    '<div class="kc'+kcState('n')+'">'+kcIco('percent')+'<div class="kl">'+(isEN?'Surface coverage':'Acoperire suprafete')+'</div><div class="kv">'+cCol+'/'+nCol+'</div>'+bar(colPct)+'</div>'+
-    '<button type="button" class="kc'+kcState('al',rec)+'" onclick="_uvCard(\'rec\')"'+press(!!f.rec)+'>'+kcIco('bell')+'<div class="kl">'+(isEN?'Recurring NC':'NC Recurente')+'</div><div class="kv">'+rec+'</div><div class="ks">'+(isEN?'same ward and surface, two quarters or more':'aceeasi sectie si aceeasi suprafata, doua trimestre sau mai multe')+'</div><div class="kgo">'+(rec?(isEN?'Show them':'Arata-le'):(isEN?'None this year':'Niciuna anul acesta'))+'</div></button>'+
-  '</div>';
-  if(_acCovOpen){
+  // ── 0. vederile (Probe 2026-12-13, P2): Situatia (cifrele, graficul, matricea) / Lista verificarilor (filtrele, tabelul) ──
+  const lst=_acView==='lst',rows=_uvSkFilter(data,year);
+  h+=_acViewBar(isEN,rows.length,isEN?'Check list':'Lista verificarilor','','<button class="btn bp" onclick="editUv()">+ '+(isEN?'Add UV Check':'Adaug\u0103 Verificare UV')+'</button>');
+  // ── 1. povestea (Probe P3; in locul cardurilor), aceeasi ca la probele microbiologice (_acStoryHTML) ──
+  if(!lst){
+    const mo=r=>+(String(r.date||'').slice(5,7)),mm=_acStoryMonths(data.map(mo));
+    const prev=_acGrpRecs(_uvAll.filter(r=>r.year===A.year-1),sections).filter(r=>mo(r)>=mm[0]&&mo(r)<=mm[1]);
+    const bad=data.filter(_uvNc);
+    h+=_acStoryHTML({isEN:isEN,fam:'uv',act:'_uvCard',per:periodLabel(mm[0],mm[1])+' '+A.year,perP:periodLabel(mm[0],mm[1])+' '+(A.year-1),
+      cur:acFamCount('uv',data),prev:acFamCount('uv',prev),
+      cols:_acStoryTop(bad,_uvKey,x=>{const c=cols.find(y=>y.id===x);return c?sn(c):_cfgItemName(conf,x)}),secs:_acStoryTop(bad,r=>r.section,x=>rSec(x)),rec:rec,
+      cov:{sec:secCov,secT:sections.length,col:cCol,colT:nCol}});
+  }
+  if(_acCovOpen&&!lst){
     const un=sections.filter(s=>!tSec.has(s.id)),unC=conf.filter(c=>!tCol.has(c.id));
     const grpL={spital:isEN?'Hospital':'Spital',spzi:isEN?'Day Hospital':'Spitalizare de Zi',ambul:isEN?'Outpatient':'Ambulatoriu'};
     h+='<div class="pn ac-cov"><div class="pb"><h4>'+(isEN?'Wards with no UV check in the period':'Sectii fara nicio verificare UV in perioada')+' ('+un.length+')</h4>';
@@ -128,7 +131,7 @@ async function renderUvSkel(isEN){
     h+='</div></div>';
   }
   // ── 2. perioada si filtrele (aceleasi campuri ca in 14.19; datele cu garda anului, _handleUvDateInput) ──
-  h+='<div class="ac-filters ac-f-row">'+_acPeriodFg(isEN)+_uvFilterFieldsHTML(isEN,cols)+'</div>';   // 0.38 (P6): perioada si structurile paginii (D3)
+  h+='<div class="ac-filters ac-f-row">'+_acPeriodFg(isEN)+(lst?_uvFilterFieldsHTML(isEN,cols):'')+'</div>';   // P2: filtrele in Lista   // 0.38 (P6): perioada si structurile paginii (D3)
   const chips=[];
   if(f.sec)chips.push(['sec',(isEN?'Ward: ':'Sectie: ')+rSec(f.sec)]);
   if(f.surface){const c=cols.find(x=>x.id===f.surface);chips.push(['surface',(isEN?'Surface: ':'Suprafata: ')+(c?sn(c):_cfgItemName(conf,f.surface))])}
@@ -136,11 +139,11 @@ async function renderUvSkel(isEN){
   if(f.rec)chips.push(['rec',isEN?'Recurring NC':'NC Recurente']);
   if(f.dateFrom)chips.push(['dateFrom',(isEN?'From ':'De la ')+fmtDate(f.dateFrom)]);
   if(f.dateTo)chips.push(['dateTo',(isEN?'To ':'Pana la ')+fmtDate(f.dateTo)]);
-  h+=_acChipsRow(chips,'_uvClr',isEN?'No filter — all UV checks in the period.':'Fara filtru — toate verificarile UV din perioada.','<button class="btn bp" onclick="editUv()">+ '+(isEN?'Add UV Check':'Adaug\u0103 Verificare UV')+'</button>',isEN);
+  if(lst)h+=_acChipsRow(chips,'_uvClr',isEN?'No filter — all UV checks in the period.':'Fara filtru — toate verificarile UV din perioada.','',isEN);
   // ── 3. graficul pe suprafete: pass / fail ──
   const mx={};cols.forEach(c=>{mx[c.id]={};sections.forEach(x=>{mx[c.id][x.id]={total:0,nc:0}})});
   data.forEach(r=>{const c=mx[_uvKey(r)]&&mx[_uvKey(r)][r.section];if(c){c.total++;if(_uvNc(r))c.nc++}});
-  if(cols.length){
+  if(cols.length&&!lst){
     h+='<div class="acs-mb14"><div class="ac-collapse-hdr ac-chart-hdr acs-cdef"><span class="acs-b7">'+(isEN?'UV checks by surface':'Verificari UV pe suprafete')+'</span></div>'+
       '<div class="ac-collapse-body open"><div class="acs-chartpb">'+
       '<div class="ac-type-chart-box acs-chart220"><canvas id="ac-uv-chart"></canvas></div></div></div></div>';
@@ -149,10 +152,11 @@ async function renderUvSkel(isEN){
     setTimeout(function(){_uvRenderChart(labels,sets,isEN)},50);
   }
   // ── 4. matricea sectie × suprafata ──
-  if(sections.length&&cols.length)h+=_acMatrixBlock({isEN:isEN,title:isEN?'Ward × surface':'Sectie × suprafata',cols:cols,sections:sections,matrix:mx,
+  if(sections.length&&cols.length&&!lst)h+=_acMatrixBlock({isEN:isEN,title:isEN?'Ward × surface':'Sectie × suprafata',cols:cols,sections:sections,matrix:mx,
     filt:_uvMxFilt,filtVar:'_uvMxFilt',cell:function(c,x){const m=mx[c.id][x.id];return _acCellClass(m.total,m.nc,true,isEN)},click:'_uvCellFilter',sel:[f.sec,f.surface],na:false});
   // ── 5. tabelul, paginat sus si jos (A3) ──
-  const rows=_uvSkFilter(data,year),pages=Math.max(1,Math.ceil(rows.length/AC_PAGE_SIZE));
+  if(lst){   // ── 5. tabelul (doar in Lista) ──
+  const pages=Math.max(1,Math.ceil(rows.length/AC_PAGE_SIZE));
   if(_autoPage>=pages)_autoPage=pages-1;
   const unit=isEN?'checks':'verificari';
   h+='<div id="ac-tbl">'+_acPagHTML(rows.length,pages,isEN,null,null,unit,unit)+'<div class="acs-scroll">';
@@ -172,6 +176,7 @@ async function renderUvSkel(isEN){
     h+='</tbody></table>';
   }
   h+='</div>'+_acPagHTML(rows.length,pages,isEN,null,null,unit,unit)+'</div>';
+  }
   h+='<div class="ib inf acs-mt14">'+(isEN?'UV Check verifies the effectiveness of cleaning using fluorescent markers. Apply UV marker before cleaning, then check under UV light after. Pass = marker removed, Fail = marker still visible.':'Verificarea UV evalueaz\u0103 eficacitatea cur\u0103\u021Beniei folosind markeri fluorescen\u021Bi. Se aplic\u0103 markerul UV \u00EEnainte de cur\u0103\u021Benie, apoi se verific\u0103 sub lumin\u0103 UV dup\u0103. Pass = marker \u00EEndep\u0103rtat, Fail = marker \u00EEnc\u0103 vizibil.')+'</div>';
   return h;
 }

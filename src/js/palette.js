@@ -13,6 +13,19 @@ var PAL_DOC={neutral:'#12354E',ok:'#1A7F5A',warn:'#B7791F','warn-ink':'#92600F',
   s1:'#0072B2',s2:'#D55E00',s3:'#009E73',s4:'#CC79A7',s5:'#E69F00',s6:'#56B4E9','chart-text':'#4C5C66','chart-grid':'rgba(14,38,54,.08)',
   surface:'#FFFFFF',overlay:'rgba(0,0,0,.5)',paper:'#FFFFFF',
   rule:'#CCCCCC',ink:'#000000'};   // 0.43 (C), doar documente: rule = chenarele tabelelor Word, ink = textul negru al formularului oficial (Figura 2)  // surface: fundalul cardului (inelul unui donut); paper: fundalul graficelor din Word
+// TEME (generat de dev-tools/eu-tools/teme_css.js din dev-tools/eu-tools/ref/teme/culori-teme.json; nu se editeaza)
+// THEMES: id si numele (ro / en) din cardul „Aspect” (mostrele sunt clase in blocul TEME din styles.css); THEME_MENUS: felurile meniului.
+var THEMES=[{id:'bleumarin',ro:'Bleumarin',en:'Navy'},
+  {id:'mare',ro:'Mare',en:'Sea'},
+  {id:'padure',ro:'Padure',en:'Forest'},
+  {id:'maslin',ro:'Maslin',en:'Olive'},
+  {id:'pamant',ro:'Pamant',en:'Earth'},
+  {id:'visina',ro:'Visina',en:'Cherry'},
+  {id:'liliac',ro:'Liliac',en:'Lilac'},
+  {id:'ardezie',ro:'Ardezie',en:'Slate'},
+  {id:'contrast',ro:'Contrast',en:'High contrast'}];
+var THEME_MENUS=['alb','nuantat','colorat'],THEME_DEFAULT='bleumarin',THEME_MENU_DEFAULT='colorat';
+// /TEME
 // pal(rol) - culoarea de rol pentru ecran, din tema curenta; pal(rol,true) - culoarea pentru documente (fixa, deschisa).
 function pal(role,doc){
   if(doc||typeof document==='undefined'||!document.body)return PAL_DOC[role];

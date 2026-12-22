@@ -7,11 +7,9 @@
 // DASHBOARD
 // ═══════════════════════════════════════════════════════════════
 async function rDash(el){
-  var _dashOmZile=0;
-  try{if(typeof getOmZileForPeriod==='function')_dashOmZile=await getOmZileForPeriod(A.year,1,12)||0}catch(e){}
   // v13.96 (G-59) - externatii vin tot din Statistici Spital; campul vechi din deseuri (`pac_ext`) nu e
   // scris de nimeni, deci cardul „kg deseuri / pacient externat" nu aparea niciodata.
-  var _dashExt=0;try{if(typeof getExternatiForPeriod==='function')_dashExt=await getExternatiForPeriod(A.year,1,12)||0}catch(e){}
+  const _haWr=await getHospitalActivity(A.year);
   // v0.7 - cazurile infirmate nu sunt IAAM: nu intra nici in card, nici in rata, nici in grafice (ca in Statistici).
   const y=A.year,ia=iaamRateCases((await ga('iaam')).filter(r=>r.year===y)),au=(await ga('autocontrol')).filter(r=>r.year===y),
     de=(await ga('deseuri')).filter(r=>r.year===y),bi=(await ga('biocide')).filter(r=>r.year===y);
@@ -22,16 +20,21 @@ async function rDash(el){
   // 1.0 G3 (N2 ii): cazurile IAAM se compara pe lunile cu zile-pacient ale anului (haPeriod), aceleasi in ambii ani; cardul arata totalul anului
   const _haD=(typeof haPeriod==='function')?await haPeriod(y,1,12):null,_hmD=(_haD&&!_haD.none)?_haD.months:null;
   const _vsH=_hmD?' vs '+((_hmD.length===12&&!_haD.missing.length)?'':_haD.label+' ')+(y-1):null;
-  const pIa=iaamRateCases((await ga('iaam')).filter(r=>r.year===y-1&&_inP(r)&&(!_hmD||haInMonths([r],_hmD).length))),pAu=(await ga('autocontrol')).filter(r=>r.year===y-1&&_inP(r)),
-    pDe=(await ga('deseuri')).filter(r=>r.year===y-1&&_inP(r)),pBi=(await ga('biocide')).filter(r=>r.year===y-1&&_inP(r));
+  const pIa=iaamRateCases((await ga('iaam')).filter(r=>r.year===y-1&&_inP(r)&&(!_hmD||haInMonths([r],_hmD).length))),
+    // 1.2 (verificarea de ansamblu): deseurile pe lunile cu cantitati in AMBII ani, biocidele pana la ultima luna cu miscari a anului (nu pana la
+    // luna de azi): ian–sep fata de un an intreg arata o scadere care nu exista
+    _wq=r=>(CFG.waste_codes||[]).some(w=>w.active!==false&&+r[w.id]>0),pDeA=(await ga('deseuri')).filter(r=>r.year===y-1&&_inP(r)&&_wq(r)),
+    _wM=[...new Set(de.filter(_wq).map(r=>+r.month))].filter(m=>pDeA.some(r=>+r.month===m)).sort((a,b)=>a-b),pDe=pDeA.filter(r=>_wM.indexOf(+r.month)>=0),deC=de.filter(r=>_wM.indexOf(+r.month)>=0),
+    _bE=dataLastMonth(bi,y)||_lm,pBi=(await ga('biocide')).filter(r=>r.year===y-1&&!(r.month>_bE));
+  const _lblM=ms=>' vs '+(ms.length===12?'':haMonthsLabel(ms)+' ')+(y-1),_vsD=_lblM(_wM),_vsB=' vs '+(_bE<12?periodLabel(1,Math.max(_bE,1))+' ':'')+(y-1);
   const docs=await ga('documents'),dls=await ga('deadlines');
   const conf=au.filter(p=>p.result==='conform').length,totP=au.length,
     totD=de.reduce((s,r)=>s+(CFG.waste_codes||[]).filter(w=>w.active!==false).reduce((a,w)=>a+(+r[w.id]||0),0),0),
     consBio=bi.filter(b=>b.type==='iesire').reduce((s,b)=>s+(+b.value_lei||0),0);
   const wb=getTotalWeightedBeds(y);
   // Previous year KPI values
-  const pIaC=pIa.length,pAuC=pAu.length,pConf=pAu.filter(p=>p.result==='conform').length,
-    pTotD=pDe.reduce((s,r)=>s+(CFG.waste_codes||[]).filter(w=>w.active!==false).reduce((a,w)=>a+(+r[w.id]||0),0),0),
+  const pIaC=pIa.length,
+    _wSum=L=>L.reduce((s,r)=>s+(CFG.waste_codes||[]).filter(w=>w.active!==false).reduce((a,w)=>a+(+r[w.id]||0),0),0),pTotD=_wSum(pDe),
     pConsBio=pBi.filter(b=>b.type==='iesire').reduce((s,b)=>s+(+b.value_lei||0),0);
   // Trend helper: returns HTML for trend arrow. lessIsBetter=true means decrease is good
   function kpiTrend(cur,prev,lessIsBetter,prevHasData,curHasData,lbl){var _vsLbl=lbl||_vsLblAll;
@@ -44,15 +47,6 @@ async function rDash(el){
     // v0.7 - sageata spune sensul; cifra e diferenta absoluta (inainte „↓ -21”, semn dublu)
     return '<div class="kpi-trend '+cls+'" title="'+_trendTitle(/good/.test(cls))+'">'+arrow+' '+fn(Math.abs(diff))+_vsLbl+'</div>';
   }
-  function kpiTrendPct(curN,curD,prevN,prevD){
-    // 0.34 (53) - fara probe in anul curent nu exista procent: o sageata „↓ 92%” fata de anul trecut ar fi o scadere falsa
-    if(prevD===0||curD===0)return '';
-    if(curD===0&&prevD===0)return '';
-    const curP=curD?Math.round(curN/curD*100):0,prevP=prevD?Math.round(prevN/prevD*100):0;
-    const diff=curP-prevP;if(diff===0)return '<div class="kpi-trend neutral">='+_vsLbl+'</div>';
-    const up=diff>0,arrow=up?'&#8593;':'&#8595;';
-    return '<div class="kpi-trend '+(up?'up-good':'down-bad')+'" title="'+_trendTitle(up)+'">'+arrow+' '+Math.abs(diff)+'%'+_vsLbl+'</div>';
-  }
   // 0.32 (38) - cuvantul de langa simbolul ✓ / ! al sagetii (title): sensul sagetii nu spune singur daca e bine
   function _trendTitle(good){return CFG.lang==='en'?(good?'Favourable trend':'Unfavourable trend'):(good?'Evolutie favorabila':'Evolutie nefavorabila')}
   // 1.0 G2-b (K2) - datele se citesc cu parseDate (helpers.js), ca peste tot. Pana la 1.0 aici era o copie locala (v13.9) care muta o data
@@ -60,32 +54,8 @@ async function rDash(el){
   // Acum o data imposibila sau necitita = null: documentul nu e numarat nici valabil, nici expirat, ca pe pagina Documente.
   const _today0=new Date();_today0.setHours(0,0,0,0);
   const docsValid=docs.filter(d=>{if(!d.date_expiry)return true;const dt=parseDate(d.date_expiry);return dt&&dt>=_today0}).length;
-  const docsExpSoon=docs.filter(d=>{const dt=parseDate(d.date_expiry);if(!dt)return false;const end=new Date(_today0.getTime()+31*86400000);return dt>=_today0&&dt<end}).length;
-  const docsExpired=docs.filter(d=>{const dt=parseDate(d.date_expiry);return dt&&dt<_today0}).length;
-  // v13.9 / 1.0 G2-b - parseDate (records vechi pot avea ISO complet, format RO, etc.)
-  function _isInDays(dStr,days){
-    var dt=parseDate(dStr);if(!dt)return false;
-    var end=new Date(_today0.getTime()+(days+1)*86400000);
-    return dt>=_today0&&dt<end;
-  }
-  // v13.14 - count-uri pentru 3 ferestre: 30, 60, 90 zile (user comuta in tabs)
-  const _allEvts=await ga('events');
-  const _allTrains=await ga('trainings');
-  const _allAudits=await ga('audits');
-  function _evtsUpFor(d){return _allEvts.filter(e=>{if(!_isInDays(e.date,d))return false;const cat=e.category||'general';return cat!=='audit'&&cat!=='training'}).length}
-  function _trainsUpFor(d){return _allEvts.filter(e=>e.category==='training'&&_isInDays(e.date,d)).length+_allTrains.filter(t=>_isInDays(t.date,d)).length}
-  function _auditsUpFor(d){return _allEvts.filter(e=>e.category==='audit'&&_isInDays(e.date,d)).length+_allAudits.filter(a=>_isInDays(a.date,d)).length}
-  function _dlsUpFor(d){return dls.filter(x=>{if(!x.due_date||x.status==='trimis'||x.status==='finalizat'||x._isTemplate)return false;return _isInDays(x.due_date,d)}).length}
-  function _docsExpSoonFor(d){var end=new Date(_today0.getTime()+(d+1)*86400000);return docs.filter(x=>{var dt=parseDate(x.date_expiry);if(!dt)return false;return dt>=_today0&&dt<end}).length}
-  const _periods=[30,60,90];
-  const _curPeriod=[30,60,90].includes(+(CFG.dash_period))?+CFG.dash_period:30;
-  const _counts={};_periods.forEach(p=>{_counts[p]={dls:_dlsUpFor(p),docs:_docsExpSoonFor(p),evts:_evtsUpFor(p),trains:_trainsUpFor(p),audits:_auditsUpFor(p)}});
-  const dlsUp=_counts[_curPeriod].dls, docsExpSoonP=_counts[_curPeriod].docs, evtsUp=_counts[_curPeriod].evts, trainsUp=_counts[_curPeriod].trains, auditsUp=_counts[_curPeriod].audits;
   // Sparkline data: IAAM per month
   const ibm=Array(12).fill(0);ia.forEach(r=>{if(r.month>=1&&r.month<=12)ibm[r.month-1]++});
-  // 0.34 (52, D9) - sparkline-ul QC deseneaza conformitatea % pe luna (conforme / probe); luna fara probe nu are procent (null)
-  const qcn=Array(12).fill(0),qcc=Array(12).fill(0);au.forEach(r=>{if(r.month>=1&&r.month<=12){qcn[r.month-1]++;if(r.result==='conform')qcc[r.month-1]++}});
-  const qcm=qcn.map((n,i)=>n>0&&i<_lm?Math.round(qcc[i]/n*1000)/10:null);
   // tendinta (sparkTrend): rosu doar in directia rea, >= 25 % si >= o unitate, pe lunile incheiate; deseurile si biocidele raman neutre
   const _mc=monthsComplete(y),_spk=t=>t==='bad'?pal('alarm'):pal('neutral');
   // Sparkline data: deseuri per month
@@ -117,35 +87,23 @@ async function rDash(el){
   // pasi cu starea fiecaruia, plus sectiile cand lipsesc. Dispare cand sunt toti facuti sau la „Ascunde” (CFG.dash_start_hidden,
   // alegerea calculatorului). Pe demo toti sunt facuti, deci panoul nu apare in capturi.
   if(!CFG.dash_start_hidden){const _st=await dashStartState(y);if(!dashStartDone(_st))h+=dashStartHTML(_st,isEN)}
+  if(dashThemeHintOn())h+=dashThemeHintHTML(isEN);   // 1.2 (PLAN_TEME): anuntul despre temele de culori, pana la „Am inteles”
   // v13.14 - CONFIG BAR redesign: buton cu icon gear + badge count + panou cu toggle switches grupate pe categorii cu mini-icon
   const _dw=CFG.dash_widgets||{};
-  const _dwGroups=[
-    {title:isEN?'Indicators':'Indicatori',items:[
-      ['kpi',ico('chart-column','solo'),isEN?'Main KPIs':'KPI-uri principale'],
-      ['docsKpi',ico('calendar','solo'),isEN?'Documents & Reporting':'Documente & Raportari'],
-      ['audKpi',ico('circle-check','solo'),isEN?'Audits & Trainings':'Audituri & Instruiri'],
-      ['atpKpi',ico('droplet','solo'),isEN?'ATP / proteins / UV':'ATP / proteine / UV'],   // 1.0 G5-d (K9): grupul are si testele de proteine (0.37); cheia atpKpi ramane
-      ['acMethods',ico('circle-check','solo'),isEN?'Quality control by method':'Autocontrol pe metode']   // 0.43 (K1)
-    ]},
-    {title:isEN?'Calendar & Activity':'Calendar & Activitate',items:[
-      ['miniCal',ico('calendar','solo'),isEN?'Calendar & Events':'Calendar & Evenimente'],
-      ['activity',ico('bell','solo'),isEN?'Recent Activity':'Activitate Recenta']
-    ]},
-    {title:isEN?'Charts':'Grafice',items:[
-      ['charts',ico('trending-up','solo'),isEN?'HAI / Quality control':'IAAM / Autocontrol'],
-      ['desChart',ico('clipboard-list','solo'),isEN?'Waste / Sections':'Deseuri / Sectii']
-    ]}
-  ];
+  // Dashboard 14.12.2026 (cererea userului): „Personalizeaza” arata doar sectiunile vederii deschise (dashWidgetGroups). Cheile si valorile
+  // salvate raman aceleasi (CFG.dash_widgets); cheia atpKpi a iesit odata cu randurile ATP / proteine / UV din panou.
+  const _dwGroups=dashWidgetGroups(dashView(),isEN);
   const _totalWidgets=_dwGroups.reduce((s,g)=>s+g.items.length,0);
   const _activeWidgets=_dwGroups.reduce((s,g)=>s+g.items.filter(([k])=>_dw[k]!==false).length,0);
-  h+='<div class="dash-cfg-bar"><button id="dash-cfg-btn" class="dash-cfg-btn-pretty" onclick="toggleDashCfg()" title="'+(isEN?'Configure sections':'Configureaza sectiuni')+'">'+
+  // 15.12.2026: fara nimic de ascuns (vederea „Pe sectie”) butonul nu apare; bara pastreaza comutatorul vederilor
+  h+='<div class="dash-cfg-bar">'+(!_totalWidgets?'':'<button id="dash-cfg-btn" class="dash-cfg-btn-pretty" onclick="toggleDashCfg()" title="'+(isEN?'Configure sections':'Configureaza sectiuni')+'">'+
     '<span class="dash-cfg-icon">'+ico('settings','solo')+'</span>'+
     '<span class="dash-cfg-text">'+(isEN?'Customise dashboard':'Personalizeaza dashboard')+'</span>'+
     '<span class="dash-cfg-count" id="dash-cfg-count">'+_activeWidgets+'/'+_totalWidgets+'</span>'+
     '<span class="dash-cfg-caret">&#9660;</span>'+
-  '</button>'+
+  '</button>')+
   // 0.34 (50) - comutatorul vederilor; handlerul se numeste dashOrder (captura apasa orice onclick cu „tab” / „view”)
-  '<span class="dash-view-sw">'+tabBar([{id:'azi',label:isEN?'Today':'Astazi',onclick:"dashOrder('azi')"},{id:'situatia',label:isEN?'Overview':'Situatia',onclick:"dashOrder('situatia')"}],dashView(),'pill','tb-inline')+'</span>'+
+  '<span class="dash-view-sw">'+tabBar([{id:'azi',label:isEN?'Today':'Astazi',onclick:"dashOrder('azi')"},{id:'situatia',label:isEN?'Overview':'Situatia',onclick:"dashOrder('situatia')"},{id:'sectie',label:isEN?'By ward':'Pe sectie',onclick:"dashOrder('sectie')"}],dashView(),'pill','tb-inline')+'</span>'+
   '</div>';
   h+='<div id="dash-cfg-panel" class="dash-cfg-panel">';
   _dwGroups.forEach(g=>{
@@ -188,28 +146,16 @@ async function rDash(el){
   _cut('alerts');
   // 4. KPI cards
   h+='<div class="dash-section'+(_dw.kpi===false?' hidden':'')+'" data-dw="kpi"><div class="kg">'+
-    // 1.0+ J3 - „Cazuri IAAM” e cardul plin al vederii „Astazi” (coloana „Principal”, KPI_CARDS_0.32.md, aprobat de user la 03.12.2026); neutru.
-    // Vederea „Situatia” arata si grila asta, dar acolo cardul plin e „IAAM / 1000 zile-pacient”: un singur card plin pe pagina.
-    '<div class="kc'+kcState('n')+(dashView()==='azi'?' k-main':'')+'" onclick="nav(\'iaam\')">'+kcIco('hash')+'<div class="kl"><span>'+T('kpi_iaam')+'</span>'+sparkSVG(ibm,50,16,_spk(sparkTrend(ibm,_mc,'up',1)))+'</div><div class="kv">'+ia.length+'</div><div class="ks">'+y+'</div>'+kpiTrend(_hmD?haInMonths(ia,_hmD).length:ia.length,pIaC,true,pIa.length>0,undefined,_vsH)+'</div>'+
-    '<div class="kc'+kcState('n')+'" onclick="nav(\'autocontrol\')">'+kcIco('hash')+'<div class="kl"><span>'+T('kpi_autocontrol')+'</span>'+sparkSVG(qcm,50,16,_spk(sparkTrend(qcm,_mc,'down',1,2)))+'</div><div class="kv">'+totP+'</div><div class="ks">'+T('kpi_conf')+': '+fp(conf,totP)+'</div>'+kpiTrendPct(conf,totP,pConf,pAuC)+'</div>'+
-    '<div class="kc'+kcState('n')+'" onclick="nav(\'deseuri\')">'+kcIco('weight')+'<div class="kl"><span>'+T('kpi_deseuri')+'</span>'+sparkSVG(dbm,50,16,pal('neutral'))+'</div><div class="kv">'+(de.length?fnr(totD,1)+' kg':nd())+'</div><div class="ks">'+y+'</div>'+kpiTrend(Math.round(totD),Math.round(pTotD),true,pDe.length>0,de.length>0)+'</div>'+
-    '<div class="kc'+kcState('n')+'" onclick="nav(\'biocide\')">'+kcIco('banknote')+'<div class="kl"><span>'+T('kpi_biocide')+'</span>'+sparkSVG(bbm,50,16,pal('neutral'))+'</div><div class="kv">'+(bi.length?fn(Math.round(consBio))+' '+CUR:nd())+'</div><div class="ks">'+y+'</div>'+kpiTrend(Math.round(consBio),Math.round(pConsBio),true,pBi.length>0,bi.length>0)+'</div>'+
+    // Dashboard 14.12.2026 (PLAN_DASH): cardurile anului stau doar in „Situatia”, unde cardul plin e „IAAM / 1000 zile-pacient” (indicatorii-cheie);
+    // „Cazuri IAAM” (cardul plin al vederii „Astazi” din J3) e neutru, iar cardurile dublate cu indicatorii-cheie au iesit: „Probe autocontrol”
+    // (= „Conformitate autocontrol — microbiologic”) si „IAAM/1000 zile spit.” (= „IAAM / 1000 zile-pacient”).
+    '<div class="kc'+kcState('n')+'" onclick="nav(\'iaam\')">'+kcIco('hash')+'<div class="kl"><span>'+T('kpi_iaam')+'</span>'+sparkSVG(ibm,50,16,_spk(sparkTrend(ibm,_mc,'up',1)))+'</div><div class="kv">'+ia.length+'</div><div class="ks">'+y+'</div>'+kpiTrend(_hmD?haInMonths(ia,_hmD).length:ia.length,pIaC,true,pIa.length>0,undefined,_vsH)+'</div>'+
+    '<div class="kc'+kcState('n')+'" onclick="nav(\'deseuri\')">'+kcIco('weight')+'<div class="kl"><span>'+T('kpi_deseuri')+'</span>'+sparkSVG(dbm,50,16,pal('neutral'))+'</div><div class="kv">'+(de.length?fnr(totD,1)+' kg':nd())+'</div><div class="ks">'+y+'</div>'+kpiTrend(Math.round(_wSum(deC)),Math.round(pTotD),true,pDe.length>0,de.length>0,_vsD)+'</div>'+
+    '<div class="kc'+kcState('n')+'" onclick="nav(\'biocide\')">'+kcIco('banknote')+'<div class="kl"><span>'+T('kpi_biocide')+'</span>'+sparkSVG(bbm,50,16,pal('neutral'))+'</div><div class="kv">'+(bi.length?fn(Math.round(consBio))+' '+CUR:nd())+'</div><div class="ks">'+y+'</div>'+kpiTrend(Math.round(consBio),Math.round(pConsBio),true,pBi.length>0,bi.length>0,_vsB)+'</div>'+
     // A1-05: zilele-pacient vin din Statistici Spital (sursa unica din v12.35). Pe campul vechi
     // din deseuri erau mereu 0, deci cele doua carduri de rate nu se afisau niciodata.
-    (()=>{const tzs=_dashOmZile||de.reduce((s,r)=>s+(+r.zile_spit||0),0);const iaam1000=tzs>0?fnd((ia.length*1000)/tzs,2):'—';const tpe=_dashExt||de.reduce((s,r)=>s+(+r.pac_ext||0),0);const des1000=tzs>0?fnd((totD*1000)/tzs,2):'—';const desPe=tpe>0?fnd(totD/tpe,2):'—';return (tzs>0?(isEN?'<div class="kc'+kcState('n')+'" onclick="nav(\'iaam\')">'+kcIco('activity')+'<div class="kl">HAI/1000 patient-days</div><div class="kv">':'<div class="kc'+kcState('n')+'" onclick="nav(\'iaam\')">'+kcIco('activity')+'<div class="kl">IAAM/1000 zile spit.</div><div class="kv">')+iaam1000+(isEN?'</div></div><div class="kc'+kcState('n')+'" onclick="nav(\'deseuri\')">'+kcIco('activity')+'<div class="kl">kg waste/1000 patient-days</div><div class="kv">':'</div></div><div class="kc'+kcState('n')+'" onclick="nav(\'deseuri\')">'+kcIco('activity')+'<div class="kl">kg des/1000 zile spit.</div><div class="kv">')+des1000+'</div></div>':'')+(tpe>0?(isEN?'<div class="kc'+kcState('n')+'" onclick="nav(\'deseuri\')">'+kcIco('activity')+'<div class="kl">kg waste/discharge</div><div class="kv">':'<div class="kc'+kcState('n')+'" onclick="nav(\'deseuri\')">'+kcIco('activity')+'<div class="kl">kg des/pac. ext.</div><div class="kv">')+desPe+'</div></div>':'')})()+'</div></div>';
+    /* 1.2: lunile cu cantitati si cu numitor (wasteRates, ca Statistici si rapoartele) */(()=>{const wr=wasteRates(de,_haWr,y,null,true),tzs=wr.omz,tpe=wr.ext;const des1000=wr.perDay===null?'—':fnd(wr.perDay*1000,2);const desPe=wr.perExt===null?'—':fnd(wr.perExt,2);return (tzs>0?(isEN?'<div class="kc'+kcState('n')+'" onclick="nav(\'deseuri\')">'+kcIco('activity')+'<div class="kl">kg waste/1000 patient-days</div><div class="kv">':'<div class="kc'+kcState('n')+'" onclick="nav(\'deseuri\')">'+kcIco('activity')+'<div class="kl">kg des/1000 zile spit.</div><div class="kv">')+des1000+'</div></div>':'')+(tpe>0?(isEN?'<div class="kc'+kcState('n')+'" onclick="nav(\'deseuri\')">'+kcIco('activity')+'<div class="kl">kg waste/discharge</div><div class="kv">':'<div class="kc'+kcState('n')+'" onclick="nav(\'deseuri\')">'+kcIco('activity')+'<div class="kl">kg des/pac. ext.</div><div class="kv">')+desPe+'</div></div>':'')})()+'</div></div>';
   _cut('kpi');
-  // 5. Docs & deadlines KPI - v13.14: tab bar 30/60/90 zile peste cardurile PROXIME (motiv: viza anuala mediu si alte raportari au fereastra 30-60 zile pentru depunere documente)
-  // Total counts pentru fiecare perioada inscrise pe tabs (user vede diferenta dintre 30/60/90 instant)
-  const _totFor=p=>_counts[p].dls+_counts[p].docs+_counts[p].evts+_counts[p].trains+_counts[p].audits;
-  // 0.33 (60): pastile mici (tabBar), cu numarul; setDashPeriod (ui.js) comuta starea fara redesenare
-  var _periodTabs='<div class="dash-period-tabs">'+
-    '<span class="dash-period-label">'+(isEN?'Time window:':'Fereastra:')+'</span>'+
-    tabBar(_periods.map(p=>({id:p,label:p+' '+(isEN?'days':'zile'),n:_totFor(p),onclick:'setDashPeriod('+p+')'})),_curPeriod,'pill','tb-inline')+
-  '</div>';
-  // 0.34 (51) - randurile ferestrei intra in panoul „Perioada aceasta”, construit dupa ATP / UV (mai jos)
-  // Expune _counts pe window pentru setDashPeriod() (definita in ui.js)
-  window._dashPeriodCounts=_counts;
-  _cut('docsKpi');
   // 6. Audituri + Instruire KPI
   const audits=(await ga('audits')).filter(r=>r.year===y);
   const trains=(await ga('trainings')).filter(r=>r.year===y);
@@ -222,48 +168,20 @@ async function rDash(el){
     '<div class="kc'+kcState('n')+'" onclick="nav(\'instruire\')">'+kcIco('hash')+'<div class="kl">'+(isEN?'Trainings':'Instruiri')+'</div><div class="kv">'+trains.length+'</div><div class="ks">'+(isEN?'Staff trained':'Personal instruit')+': '+(trCov.pct===null?'—':indFmt(trCov.pct,'%')+' ('+trCov.trained+'/'+trCov.target+')')+'</div></div>'+
   '</div></div>';
   _cut('audKpi');
-  // ATP/UV KPI
-  // v14.15 (CPIAAM, portat la 0.37) - store-ul tine ATP + proteine; verdictul vine din atpVerdict, ca in rapoarte. Regula proprie
-  // de aici (pragul din CFG.atp_surface_types) dadea „conform” unei probe pe o suprafata stearsa din lista, pe care rapoartele o
-  // socoteau neconforma la pragul implicit.
-  const atpAll=(await ga('atp')).filter(r=>r.year===y);
-  const atpData=atpAll.filter(r=>atpTestType(r)==='atp');
-  const uvData=(await ga('uvcheck')).filter(r=>r.year===y);
-  const atpNC=atpData.filter(r=>atpVerdict(r)==='neconform').length;
-  const protData=atpAll.filter(r=>atpTestType(r)==='protein');   // v14.15
-  const protNC=protData.filter(r=>atpVerdict(r)==='neconform').length;
-  // v13.94 (G-30) - uvcheck salveaza `result:'pass'|'fail'`; `neconform` nu exista, deci cardul
-  // spunea mereu „Toate conforme".
-  const uvNC=uvData.filter(r=>r.result==='fail'||r.result==='neconform').length;
-  // 0.34 (51) - panoul „Perioada aceasta”: ce nu are rata sau comparatie trece din carduri in randuri (eticheta · numar · vezi).
-  // Fiecare rand pastreaza cheia veche din „Personalizeaza” (docsKpi, atpKpi, kpi pentru paturi), deci o configurare salvata ascunde
-  // exact ce ascundea; panoul dispare doar cand toate randurile lui sunt ascunse (dashPanelRefresh). Punctul de stare doar cand e > 0.
-  // 0.38 (P8) - editia EU: „vezi” pe randurile ATP / proteine / UV (o.fam) deschide fila familiei, nu pagina principala a Autocontrolului
-  const _row=o=>'<div class="dp-row'+(o.st?' dp-'+o.st:'')+(o.dwk?' dash-up-card':'')+(_dw[o.dw]===false?' hidden':'')+'" data-dw="'+o.dw+'"'+(o.dwk?' data-dwk="'+o.dwk+'"':'')+(o.kst?' data-kst="'+o.kst+'"':'')+'>'+
-    '<span class="dp-dot">'+(o.st?icoDot(o.st==='al'?'alarm':'warn'):'')+'</span><span class="dp-l">'+o.l+'</span><span class="dp-v dup-val">'+o.v+'</span>'+
-    (o.x?'<span class="dp-x">'+o.x+'</span>':'')+'<a href="#" class="dp-go" onclick="'+(o.fam?'_acGoFam('+_jsArg(o.fam)+')':'nav('+_jsArg(o.go)+')')+';return false">'+(isEN?'see':'vezi')+'</a></div>';
-  const _dd='<span class="dup-d">'+_curPeriod+'</span> '+(isEN?'days':'zile');
+  // Panoul „Documente si capacitate” (doar in „Situatia”; dashboard 14.12.2026, PLAN_DASH). Pana atunci era „Perioada aceasta” (0.34, 51): fereastra
+  // 30/60/90 cu termenele si planificarile (aceleasi ca lista „Evenimente” de pe „Astazi”), documentele expirate (si in caseta de alerte),
+  // ATP / proteine / UV (si in „Autocontrol pe metode”). Au ramas cele doua randuri care nu apar altundeva. Fiecare rand pastreaza cheia lui din
+  // „Personalizeaza” (docsKpi, kpi pentru paturi); panoul dispare doar cand ambele sunt ascunse (dashPanelRefresh).
+  const _row=o=>'<div class="dp-row'+(_dw[o.dw]===false?' hidden':'')+'" data-dw="'+o.dw+'">'+
+    '<span class="dp-dot"></span><span class="dp-l">'+o.l+'</span><span class="dp-v">'+o.v+'</span>'+
+    '<a href="#" class="dp-go" onclick="nav('+_jsArg(o.go)+');return false">'+(isEN?'see':'vezi')+'</a></div>';
   const _rows=[
-    _row({dw:'docsKpi',dwk:'dls',l:(isEN?'Deadlines / reports ≤ ':'Termene / raportari ≤ ')+_dd,v:dlsUp,go:'calendar'}),
-    _row({dw:'docsKpi',dwk:'docs',kst:'av',st:docsExpSoonP>0?'av':'',l:(isEN?'Documents expiring ≤ ':'Documente care expira ≤ ')+_dd,v:docsExpSoonP,go:'documente'}),
-    _row({dw:'docsKpi',dwk:'evts',l:(isEN?'Events / meetings ≤ ':'Evenimente / sedinte ≤ ')+_dd,v:evtsUp,go:'calendar'}),
-    _row({dw:'docsKpi',dwk:'trains',l:(isEN?'Trainings planned ≤ ':'Instruiri planificate ≤ ')+_dd,v:trainsUp,go:'calendar'}),
-    _row({dw:'docsKpi',dwk:'audits',l:(isEN?'Audits planned ≤ ':'Audituri planificate ≤ ')+_dd,v:auditsUp,go:'calendar'}),
     _row({dw:'docsKpi',l:isEN?'Valid documents':'Documente valabile',v:docsValid,go:'documente'}),
-    _row({dw:'docsKpi',st:docsExpired>0?'al':'',l:isEN?'Expired documents':'Documente expirate',v:docsExpired,go:'documente'}),
-    atpData.length>0?_row({dw:'atpKpi',st:atpNC>0?'av':'',l:_acFamName('atp',isEN)+' ('+y+')',v:atpData.length,
-      x:atpNC>0?atpNC+(isEN?' non-compliant':' neconforme'):(isEN?'all compliant':'toate conforme'),go:'autocontrol',fam:'atp'}):'',
-    // 0.37 - testele de proteine: rand propriu dupa ATP, cheia atpKpi (o configurare salvata il ascunde odata cu ATP si UV)
-    protData.length>0?_row({dw:'atpKpi',st:protNC>0?'av':'',l:_acFamName('prot',isEN)+' ('+y+')',v:protData.length,
-      x:protNC>0?protNC+(isEN?' non-compliant':' neconforme'):(isEN?'all compliant':'toate conforme'),go:'autocontrol',fam:'prot'}):'',
-    uvData.length>0?_row({dw:'atpKpi',st:uvNC>0?'av':'',l:_acFamName('uv',isEN)+' ('+y+')',v:uvData.length,
-      x:uvNC>0?uvNC+(isEN?' failed':' nereusite'):(isEN?'all passed':'toate trecute'),go:'autocontrol',fam:'uv'}):'',
     _row({dw:'kpi',l:isEN?'Weighted beds ('+y+')':'Paturi ponderate ('+y+')',v:wb.toFixed(0),go:'config'})
   ].join('');
-  h+='<div class="pn dash-section dp-panel" id="dash-docsKpi-wrap"><div class="ph"><h3>'+(isEN?'This period':'Perioada aceasta')+'</h3></div><div class="pb">'+
-    '<div'+(_dw.docsKpi===false?' class="hidden"':'')+' data-dw="docsKpi">'+_periodTabs+'</div><div class="dp-rows">'+_rows+'</div></div></div>';
-  _cut('atpKpi');
-  S.docsKpi=S.atpKpi;S.atpKpi='';   // panoul sta in locul ferestrei (docsKpi) in ordinea vederilor
+  h+='<div class="pn dash-section dp-panel" id="dash-docsKpi-wrap"><div class="ph"><h3>'+(isEN?'Documents and capacity':'Documente si capacitate')+'</h3></div><div class="pb">'+
+    '<div class="dp-rows">'+_rows+'</div></div></div>';
+  _cut('docsKpi');
   // 7. Charts IAAM/Auto
   h+='<div class="dash-section'+(_dw.charts===false?' hidden':'')+'" data-dw="charts"><div class="cr">'+
     '<div class="cb"><h4>'+T('ch_iaam_lunar')+'</h4><div class="cc"><canvas id="c1"></canvas></div>'+
@@ -297,6 +215,8 @@ async function rDash(el){
   // „Situatia”: alertele, cei 5 indicatori-cheie (calculati doar aici, prin functiile Raportului Anual), „HAI — monthly”, calendarul,
   // restul in ordinea veche. Indicatorii au data-dw="kpi": „Personalizeaza” ii ascunde cu cardurile principale, ca pana acum.
   if(dashView()==='situatia')S.key=await dashKeyIndicators(y,isEN);
+  if(dashView()==='azi')S.todo=await dashTodoHTML(y,isEN,_dw.todo===false);
+  if(dashView()==='sectie')S.sectie=await dashSecHTML(y,isEN);
   h=_pre+dashSectionOrder(dashView()).map(k=>S[k]||'').join('');
   el.innerHTML=h;
   dashPanelRefresh();
@@ -424,6 +344,19 @@ async function dashStartState(y){
     cal:(await ga('deadlines')).some(function(d){return d._isTemplate})};
 }
 function dashStartDone(st){return st.secs&&st.stats&&st.iaam&&st.lab&&st.cal}
+// 1.2 (PLAN_TEME) - anuntul despre temele de culori (cererea userului, 15.12.2026: „sa-i si anuntam acest lucru, poate multi trec cu vederea”).
+// O caseta sus pe dashboard, pe fiecare calculator, pana la „Am inteles”, pana la „Alege tema” sau pana cand cineva isi alege tema ori meniul
+// (setTheme / setMenuStyle). Cheia e locala (LSP+'theme_hint'): fiecare coleg vede anuntul o data, pe calculatorul lui; resetul o sterge.
+function dashThemeHintOn(){try{return !localStorage.getItem(LSP+'theme_hint')}catch(e){return false}}
+function dashThemeHintDone(){try{localStorage.setItem(LSP+'theme_hint','1')}catch(e){}var b=document.getElementById('dash-theme-hint');if(b)b.remove()}
+function _goCfgPref(){dashThemeHintDone();_cfgTab='pref';nav('config')}
+function dashThemeHintHTML(isEN){
+  return '<div class="ib inf th-hint" id="dash-theme-hint">'+ico('palette')+'<span class="th-hint-t">'+(isEN?
+    '<strong>New: you choose the colours.</strong> In Settings → Preferences → Appearance: 9 colour themes, a white, tinted or coloured menu, and Light or Dark mode. The choice stays on this computer only, so each colleague can have their own.':
+    '<strong>Nou: culorile le alegi tu.</strong> In Configurare → Preferinte → Aspect: 9 teme de culori, meniul alb, nuantat sau colorat si modul Deschis sau Inchis. Alegerea ramane doar pe acest calculator, deci fiecare coleg isi pune culorile lui.')+
+    '</span><span class="th-hint-act"><button class="btn bo bsm" onclick="_goCfgPref()">'+(isEN?'Choose a theme':'Alege tema')+'</button>'+
+    '<button class="btn bo bsm" onclick="dashThemeHintDone()">'+(isEN?'Got it':'Am inteles')+'</button></span></div>';
+}
 function dashStartHTML(st,isEN){
   var steps=[];
   if(!st.secs)steps.push({k:'secs',ok:false,t:isEN?'The hospital wards and structures — every record is attached to one.':'Sectiile si structurile spitalului — fiecare inregistrare se leaga de una.',
@@ -458,12 +391,38 @@ function dashStartGo(k){
 async function dashStartHide(){CFG.dash_start_hidden=true;await saveCfg();render()}
 
 // 0.34 (50) - vederea dashboard-ului: alegerea calculatorului (CFG.dash_view, protectedKeys), implicit „Astazi”.
-function dashView(){return CFG.dash_view==='situatia'?'situatia':'azi'}
-function dashSectionOrder(v){
-  return v==='situatia'?['alerts','key','charts','miniCal','kpi','docsKpi','audKpi','atpKpi','desChart','activity']
-    :['alerts','miniCal','docsKpi','kpi','audKpi','atpKpi','charts','desChart','activity'];
+function dashView(){return CFG.dash_view==='situatia'||CFG.dash_view==='sectie'?CFG.dash_view:'azi'}   // 15.12.2026: a treia vedere, „Pe sectie”
+// Grupurile din „Personalizeaza” pe vedere: fiecare cheie apare doar in vederea in care are ce ascunde (dashSectionOrder). Alertele nu se ascund.
+function dashWidgetGroups(v,isEN){
+  if(v==='situatia')return [
+    {title:isEN?'Indicators':'Indicatori',items:[
+      ['kpi',ico('chart-column','solo'),isEN?'Key indicators and year cards':'Indicatori-cheie si cardurile anului'],
+      ['acMethods',ico('circle-check','solo'),isEN?'Quality control by method':'Autocontrol pe metode'],   // 0.43 (K1)
+      ['audKpi',ico('circle-check','solo'),isEN?'Audits & Trainings':'Audituri & Instruiri'],
+      ['docsKpi',ico('calendar','solo'),isEN?'Documents and capacity':'Documente si capacitate']
+    ]},
+    {title:isEN?'Charts':'Grafice',items:[
+      ['charts',ico('trending-up','solo'),isEN?'HAI / Quality control':'IAAM / Autocontrol'],
+      ['desChart',ico('clipboard-list','solo'),isEN?'Waste / Sections':'Deseuri / Sectii']
+    ]}
+  ];
+  if(v==='sectie')return [];   // 15.12.2026: vederea „Pe sectie” are o singura sectiune, deci nimic de ascuns (butonul nu apare)
+  return [
+    {title:isEN?'To do':'De lucru',items:[['todo',ico('clipboard-list','solo'),isEN?'To do':'De lucru']]},
+    {title:isEN?'Calendar & Activity':'Calendar & Activitate',items:[
+      ['miniCal',ico('calendar','solo'),isEN?'Calendar & Events':'Calendar & Evenimente'],
+      ['activity',ico('bell','solo'),isEN?'Recent Activity':'Activitate Recenta']
+    ]}
+  ];
 }
-async function dashOrder(v){CFG.dash_view=v==='situatia'?'situatia':'azi';await saveCfg();render()}
+function dashSectionOrder(v){
+  // Dashboard 14.12.2026 (PLAN_DASH, cererea userului): nicio sectiune in ambele vederi. „Astazi” = ce e de facut (alertele, calendarul cu
+  // „Evenimente”, activitatea); „Situatia” = indicatorii si graficele. Pana atunci (0.34, punctul 50) ambele aveau toate sectiunile.
+  // 15.12.2026: „De lucru” (todo) pe Astazi, sub alerte; vederea „Pe sectie” are o singura sectiune.
+  return v==='situatia'?['key','charts','kpi','audKpi','docsKpi','desChart']
+    :v==='sectie'?['sectie']:['alerts','todo','miniCal','activity'];
+}
+async function dashOrder(v){CFG.dash_view=v==='situatia'||v==='sectie'?v:'azi';await saveCfg();render()}
 // Cei 5 indicatori-cheie din „Situatia”. Fiecare din functiile paginii lui sau ale Raportului Anual (nu calcul nou); comparatia pe
 // ACEEASI perioada din anul trecut (regula 0.7), cu zilele-pacient si consumul acelor luni (D7). PPS fara comparatie (ancheta punctuala).
 async function dashKeyIndicators(y,isEN){
@@ -472,15 +431,18 @@ async function dashKeyIndicators(y,isEN){
   // 1.0 G3 (N2 ii): rata IAAM pe lunile cu zile-pacient (d.iaR, d.haP), comparata cu ACELEASI luni din anul trecut (zilele-pacient ale lor)
   const iaRt=d.iaR?iaamRateCases(d.iaR):ia,hm=(d.haP&&!d.haP.none)?d.haP.months:null;
   const vsH=' vs '+(d.iaPer?d.iaPer+' ':(lm<12?periodLabel(1,Math.max(lm,1))+' ':''))+(y-1);
-  let pDaysH=0;if(hm){for(const m of hm)pDaysH+=await getOmZileForPeriod(y-1,m,m)||0}else pDaysH=await getOmZileForPeriod(y-1,1,lm)||0;
+  // 1.2 (verificarea de ansamblu): sageata ratei doar pe lunile cu zile-pacient in AMBII ani, si doar cand anul trecut are cazuri inregistrate
+  const haPv=await getHospitalActivity(y-1),hmP=hm?hm.filter(m=>{const mo=haPv.months[m-1];return mo&&+mo.omzile>0}):[];
+  let pDaysH=0,cDaysH=0;for(const m of hmP){pDaysH+=await getOmZileForPeriod(y-1,m,m)||0;cDaysH+=await getOmZileForPeriod(y,m,m)||0}
+  const _hAll=hm&&hmP.length===hm.length,vsR=_hAll?vsH:' vs '+haMonthsLabel(hmP)+' '+(y-1);
   const days=_zilePacient(d.omZile,d.de);
-  const rate=ratePer1000(iaRt.length,days),pRate=ratePer1000(pia.length,pDaysH);
-  const mdr=ia.filter(r=>r.mdr).length,pMdr=pia.filter(r=>r.mdr).length;
+  const rate=ratePer1000(iaRt.length,days),pRate=iaamRateCases(d.pIa).length&&hmP.length?ratePer1000(haInMonths(pia,hmP).length,pDaysH):null,cRate=_hAll?rate:ratePer1000(haInMonths(iaRt,hmP).length,cDaysH);
+  const mdS=iaamMdrStats(ia),pMdS=iaamMdrStats(pia);   // 1.2: din cazurile cu germeni care pot fi MDR
   const conf=d.au.filter(p=>p.result==='conform').length,pConf=d.pAuP.filter(p=>p.result==='conform').length;
   const mx=buildConsumMatrix(d.atb,y,null,null,null,null).totals;
+  // 1.2: % Access pe lunile cu consum in ambii ani (dddAccessYoY, ca pagina Consum)
   const _ml=[];for(let i=1;i<=lm;i++)_ml.push(i);
-  const pAtb=(await ga('atb_consum')).filter(r=>r.year===y-1&&r.month<=lm);
-  const pmx=buildConsumMatrix(pAtb,y-1,null,null,_ml,null).totals;
+  const aX=dddAccessYoY(await ga('atb_consum'),y,_ml),vsA=' vs '+(aX.months.length===12?'':haMonthsLabel(aX.months)+' ')+(y-1),vsQ=' vs '+(d.pAuLabel||(y-1));
   const pp=ppsTotals(d.pps);
   const pct=(n,dd)=>dd>0?n/dd*100:null;
   // sageata: sensul + diferenta, aceeasi clasa ca pe cardurile anului (up-good / up-bad ...); fara una din valori, nimic
@@ -492,21 +454,21 @@ async function dashKeyIndicators(y,isEN){
     return '<div class="kpi-trend '+cls+'">'+(up?'&#8593;':'&#8595;')+' '+fnd(Math.abs(diff),dec)+(unit||'')+V+'</div>';
   };
   const qc=pct(conf,d.au.length),pqc=pct(pConf,d.pAuP.length);
-  const acc=mx.j01DDD>0?mx.pctAccess:null,pacc=pmx.j01DDD>0?pmx.pctAccess:null;
+  const acc=mx.j01DDD>0?mx.pctAccess:null;
   // fiecare card scris intreg (testul 47g: kcState in clasa, glifa cardului chiar inaintea etichetei)
   const tail=(ks,trend)=>'</div>'+(ks?'<div class="ks">'+ks+'</div>':'')+trend+'</div>';
   return '<div class="dash-section'+(widgetVisible('kpi')?'':' hidden')+'" data-dw="kpi"><div class="dash-key-t">'+(isEN?'Key indicators':'Indicatori-cheie')+' '+y+'</div><div class="kg dash-key">'+
     // 1.0+ J3 - „IAAM / 1000 zile-pacient” e cardul plin al vederii „Situatia” (coloana „Principal”, aprobat de user la 03.12.2026); neutru
     '<div class="kc'+kcState('n')+' k-main" onclick="nav(\'iaam\')">'+kcIco('activity')+'<div class="kl">'+(isEN?'HAI / 1000 patient-days':'IAAM / 1000 zile-pacient')+'</div><div class="kv">'+(rate==null?nd():fnd(rate,2))+
-      tail(iaRt.length+' / '+(days>0?fn(days):'—'),tr(rate,pRate,true,2,'',vsH))+
-    '<div class="kc'+kcState('n')+'" onclick="nav(\'iaam\')">'+kcIco('percent')+'<div class="kl">'+(isEN?'MDR (HAI cases)':'MDR (cazuri IAAM)')+'</div><div class="kv">'+pctOrDash(mdr,ia.length)+
-      tail(mdr+' / '+ia.length,tr(pct(mdr,ia.length),pct(pMdr,pia.length),true,1,' pp'))+
+      tail(iaRt.length+' / '+(days>0?fn(days):'—'),tr(cRate,pRate,true,2,'',vsR))+
+    '<div class="kc'+kcState('n')+'" onclick="nav(\'iaam\')">'+kcIco('percent')+'<div class="kl">'+(isEN?'MDR (HAI cases)':'MDR (cazuri IAAM)')+'</div><div class="kv">'+pctOrDash(mdS.mdr,mdS.elig)+
+      tail(mdS.mdr+' / '+mdS.elig+(isEN?' that can be MDR':' care pot fi MDR'),tr(mdS.pct,pMdS.pct,true,1,' pp',vsH))+
     '<div class="kc'+kcState(qc>=80?'ok':qc>=60?'av':'al',qc,d.au.length)+'" onclick="nav(\'autocontrol\')">'+kcIco('circle-check')+'<div class="kl">'+(isEN?'Quality control conformity — microbiological':'Conformitate autocontrol — microbiologic')+'</div><div class="kv">'+pctOrDash(conf,d.au.length)+
-      tail(conf+' / '+d.au.length,tr(qc,pqc,false,1,' pp'))+
+      tail(conf+' / '+d.au.length,tr(qc,pqc,false,1,' pp',vsQ))+
     await dashAcMethodsCard(y,d.au,isEN)+
     // 1.0 G3-d (b2): cardul „% Access” neutru — verdele la ≥ 60 % (tinta fara document) a iesit
     '<div class="kc'+kcState('n')+'" onclick="nav(\'consum_atb\')">'+kcIco('percent')+'<div class="kl">'+(isEN?'% Access (DDD J01 and AWaRe non-J01)':'% Access (DDD J01 si AWaRe non-J01)')+'</div><div class="kv">'+(acc==null?nd():fnd(acc,1)+'%')+
-      tail('',tr(acc,pacc,false,1,' pp'))+
+      tail('',tr(aX.cur,aX.prev,false,1,' pp',vsA))+
     '<div class="kc'+kcState('n')+'" onclick="nav(\'pps\')">'+kcIco('percent')+'<div class="kl">'+(isEN?'HAI prevalence (PPS)':'Prevalenta IAAM (PPS)')+'</div><div class="kv">'+pctOrDash(pp.hai,pp.pat)+
       tail(pp.pat>0?pp.hai+' / '+pp.pat:'','')+
   '</div></div>';
@@ -530,7 +492,100 @@ async function dashAcMethodsCard(y,au,isEN){
 
 // 0.34 (51) - panoul „Perioada aceasta” se ascunde doar cand toate randurile lui sunt ascunse din „Personalizeaza”.
 function dashPanelRefresh(){
-  var p=document.querySelector('.dp-panel');if(!p)return;
+  // 15.12.2026: doar panoul „Documente si capacitate” (randuri cu chei); „De lucru” are clasa dp-panel, dar se ascunde intreg prin cheia lui
+  var p=document.getElementById('dash-docsKpi-wrap');if(!p)return;
   var rows=[].slice.call(p.querySelectorAll('.dp-row'));
   p.classList.toggle('hidden',!rows.some(function(r){return !r.classList.contains('hidden')}));
+}
+
+// Dashboard 15.12.2026 (cererea userului, macheta aleasa „Amandoua”; PLAN_DASH §„De lucru si Pe sectie”) - panoul „De lucru” pe Astazi:
+// ce arata datele ca a ramas deschis. Functie pura pe date (testata in test_pure): d = {iaam (anul y), outbreaks, alerts (amr_alert),
+// ha (getHospitalActivity(y)), deseuri, atb (anul y), auto (anul y), secs}; mc = lunile incheiate (monthsComplete), q = trimestrul in curs
+// (0 = anul nu e cel in curs). Un rand apare doar cu ceva deschis (n > 0). Masurile din audituri nu intra: nu au o stare „facut”.
+// st: 'al' = alarma (masuri de focar cu termenul depasit), 'av' = avertisment, '' = de introdus (informativ).
+function dashTodoFrom(d,y,mc,q,isEN){
+  const rows=[],per=a=>a.length>3?periodLabel(a[0],a[a.length-1]):a.map(m=>periodLabel(m,m)).join(', ');
+  const ia=d.iaam||[];
+  const inc=ia.filter(r=>(r.completion===undefined||r.completion===null?calcIaamCompletion(r).total:+r.completion)<100).length;
+  if(inc)rows.push({k:'iaamInc',st:'av',n:inc,go:'iaam',l:isEN?'HAI case forms not complete':'Fise IAAM necompletate',sub:isEN?'filled in below 100 %':'completate sub 100 %'});
+  const nv=ia.filter(r=>r.classification!=='infirmat'&&!r.validated_by).length;
+  if(nv)rows.push({k:'iaamVal',st:'av',n:nv,go:'iaam',l:isEN?'HAI cases not validated':'Cazuri IAAM nevalidate',sub:isEN?'no “validated by” yet':'fara „validat de”'});
+  const fo=(d.outbreaks||[]).filter(f=>f.status!=='inchis');
+  if(fo.length){const open=[].concat.apply([],fo.map(f=>(f.actions||[]).filter(a=>a.status!=='finalizat'))),late=open.filter(focActionLate).length;
+    if(open.length)rows.push({k:'focare',st:late?'al':'av',n:open.length,go:'focare',l:isEN?'Open outbreak: measures not finished':'Focar deschis: masuri nefinalizate',sub:late?(isEN?late+' past the deadline':late+' cu termenul depasit'):''})}
+  const xa=(d.alerts||[]).filter(r=>r.kind==='amr_alert'&&r.status!=='inchis').length;
+  if(xa)rows.push({k:'xdr',st:'av',n:xa,go:'xdr',l:isEN?'XDR alerts still open':'Alerte XDR deschise',sub:isEN?'initial or under monitoring':'initiale sau in monitorizare'});
+  const miss=f=>{const o=[];for(let m=1;m<=mc;m++)if(!f(m))o.push(m);return o};
+  const hm=(d.ha&&d.ha.months)||[];
+  const mO=miss(m=>hm[m-1]&&+hm[m-1].omzile>0),mA=miss(m=>(d.atb||[]).some(r=>r.month===m)),mD=miss(m=>(d.deseuri||[]).some(r=>r.month===m));
+  if(mO.length)rows.push({k:'omzile',st:'',n:mO.length,go:'statistici',l:isEN?'Patient-days to enter (Hospital statistics)':'Zile-pacient de introdus (Statistici spital)',sub:per(mO)});
+  if(mA.length)rows.push({k:'atb',st:'',n:mA.length,go:'consum_atb',l:isEN?'Antibiotic consumption to enter':'Consum de antibiotice de introdus',sub:per(mA)});
+  if(mD.length)rows.push({k:'deseuri',st:'',n:mD.length,go:'deseuri',l:isEN?'Medical waste to enter':'Deseuri medicale de introdus',sub:per(mD)});
+  if(q){const secs=(d.secs||[]).filter(s=>secGroupOf(s)==='spital'),au=(d.auto||[]).filter(r=>Math.ceil((+r.month||0)/3)===q);
+    const nt=secs.filter(s=>!au.some(r=>r.section===s.id)).length;
+    if(nt)rows.push({k:'auto',st:'',n:nt,of:secs.length,go:'autocontrol',l:isEN?'Wards without a microbiological sample this quarter':'Sectii fara proba microbiologica in trimestrul acesta',sub:(isEN?'Q':'T')+q})}
+  return rows;
+}
+async function dashTodoHTML(y,isEN,hidden){
+  const now=new Date(),q=y===now.getFullYear()?Math.ceil((now.getMonth()+1)/3):0;
+  const rows=dashTodoFrom({iaam:(await ga('iaam')).filter(r=>r.year===y),outbreaks:await ga('outbreaks'),alerts:await ga('ipc_registry'),ha:await getHospitalActivity(y),
+    deseuri:(await ga('deseuri')).filter(r=>r.year===y),atb:(await ga('atb_consum')).filter(r=>r.year===y),auto:(await ga('autocontrol')).filter(r=>r.year===y),secs:CFG.sections||[]},y,monthsComplete(y),q,isEN);
+  const dot={al:'alarm',av:'warn','':'info'};
+  const body=rows.length?'<div class="dp-rows">'+rows.map(o=>'<div class="dp-row'+(o.st?' dp-'+o.st:'')+'" data-todo="'+o.k+'"><span class="dp-dot">'+icoDot(dot[o.st])+'</span>'+
+      '<span class="dp-l">'+o.l+(o.sub?'<span class="dp-sub">'+esc(o.sub)+'</span>':'')+'</span><span class="dp-v">'+o.n+(o.of?'/'+o.of:'')+'</span>'+
+      '<a href="#" class="dp-go" onclick="nav('+_jsArg(o.go)+');return false">'+(isEN?'open':'deschide')+'</a></div>').join('')+'</div>'
+    :'<div class="dp-none">'+(isEN?'Nothing open in the data of '+y+'.':'Nimic deschis in datele anului '+y+'.')+'</div>';
+  return '<div class="pn dash-section dp-panel dp-todo'+(hidden?' hidden':'')+'" data-dw="todo"><div class="ph"><h3>'+(isEN?'To do':'De lucru')+'</h3>'+
+    '<span class="dp-hint">'+(isEN?'what the data show is still open':'ce arata datele ca a ramas deschis')+'</span></div><div class="pb">'+body+'</div></div>';
+}
+
+// Vederea „Pe sectie” (15.12.2026): tot ce tine de o sectie, pe anul ales. Sectia aleasa e a calculatorului (CFG.dash_sec, protectedKeys).
+// dashSecFrom e pura (test_pure): d = {iaam, atb, audits, trainings (anul y, toate sectiile), ha (getHospitalActivity(y))}, lm = yearLastMonth(y).
+// Rata IAAM si DDD / 100 zile-pacient pe aceleasi luni: cele in care sectia are zile-pacient introduse (regula ratei din 1.0 G3, pe sectie);
+// cazurile din afara lor se numara separat (out). Fara nicio luna: rata si DDD-ul sunt null („—”).
+function dashSecFrom(d,secId,y,lm){
+  const hm=(d.ha&&d.ha.months)||[],M=[],ML=[];let pd=0;for(let m=1;m<=lm;m++)ML.push(m);
+  for(let m=1;m<=lm;m++){const mo=hm[m-1],sd=mo&&(mo.sections||[]).find(x=>x.section_id===secId);if(sd&&+sd.omzile>0){M.push(m);pd+=+sd.omzile}}
+  const ia=iaamRateCases((d.iaam||[]).filter(r=>r.section===secId)),inM=ia.filter(r=>M.indexOf(+r.month)>=0);
+  // 1.2: DDD / 100 pe lunile cu consum in spital si zile-pacient ale sectiei (dddPeriodFrom, ca pagina Consum)
+  const dp=dddPeriodFrom((d.atb||[]).map(r=>r.year===undefined?Object.assign({year:y},r):r),d.ha,y,secId,ML),ac=(d.atb||[]).filter(r=>r.section===secId&&dp.months.indexOf(+r.month)>=0),ddd=ac.reduce((t,r)=>t+_dddRec(r),0);
+  const aud=(d.audits||[]).filter(r=>r.section===secId),audN=aud.filter(r=>r.compliance_pct!=null&&r.compliance_pct!=='');
+  const last=ia.slice().sort((a,b)=>String(b.date_confirmed||'').localeCompare(String(a.date_confirmed||''))).slice(0,5);
+  return {cases:ia.length,out:ia.length-inM.length,months:M.length,of:lm,pd:pd||null,rate:pd?ratePer1000(inM.length,pd):null,
+    ddd:ddd,ddd100:dp.pd&&ac.length?ddd/dp.pd*100:null,dddMonths:dp.months.length,aud:aud.length,audAvg:audN.length?audN.reduce((t,r)=>t+(+r.compliance_pct),0)/audN.length:null,
+    trainings:(d.trainings||[]).filter(r=>r.section===secId).length,last:last};
+}
+// sectia vederii: cea aleasa pe acest calculator; altfel prima sectie / compartiment cu paturi (alfabetic), apoi prima structura a spitalului
+function dashSecId(){const s=CFG.sections||[],by=f=>s.filter(f).sort((a,b)=>sn(a).localeCompare(sn(b)))[0];
+  return s.some(x=>x.id===CFG.dash_sec)?CFG.dash_sec:((by(x=>x.type==='sectie'||x.type==='compartiment')||by(x=>secGroupOf(x)==='spital')||s[0]||{}).id||null)}
+async function dashSecPick(v){CFG.dash_sec=v;await saveCfg();render()}
+async function dashSecHTML(y,isEN){
+  const id=dashSecId();
+  if(!id)return '<div class="pn dash-section"><div class="pb">'+emptyState(isEN?'No wards configured yet.':'Nu exista inca nicio sectie configurata.',{label:isEN?'Configure wards':'Configureaza sectiile',onclick:"nav('config')",ico:'settings'},'config')+'</div></div>';
+  const lm=yearLastMonth(y),R=dashSecFrom({iaam:(await ga('iaam')).filter(r=>r.year===y),atb:(await ga('atb_consum')).filter(r=>r.year===y),
+    audits:(await ga('audits')).filter(r=>r.year===y),trainings:(await ga('trainings')).filter(r=>trainingYear(r)===y),ha:await getHospitalActivity(y)},id,y,lm);
+  const occ=lm?await secOccupancyDetail(id,y,1,lm):{pct:null};
+  const part=R.months&&R.months<R.of?' ('+R.months+(isEN?' of ':' din ')+R.of+(isEN?' months)':' luni)'):'';
+  const partD=R.dddMonths&&R.dddMonths<R.of?' ('+R.dddMonths+(isEN?' of ':' din ')+R.of+(isEN?' months)':' luni)'):'';
+  // 15.12.2026: cardurile sectiei sunt neutre (numaratori si rate fara prag); glifa dupa notiune (KPI_CARDS_0.32.md, „Glifa”)
+  const kv=(v,s)=>'<div class="kv">'+v+'</div><div class="ks">'+(s||'')+'</div></div>';
+  let h='<div class="pn dash-section dash-sec"><div class="ph"><h3>'+(isEN?'Ward':'Sectia')+'</h3>'+
+    '<select class="dash-sec-sel" aria-label="'+(isEN?'Ward':'Sectia')+'" onchange="dashSecPick(this.value)">'+secOptsGrouped(id)+'</select></div><div class="pb">';
+  h+='<div class="kg">'+
+    '<div class="kc'+kcState('n')+'">'+kcIco('hash')+'<div class="kl">'+(isEN?'HAI cases':'Cazuri IAAM')+'</div>'+kv(R.cases,String(y))+
+    '<div class="kc'+kcState('n')+'">'+kcIco('activity')+'<div class="kl">'+(isEN?'HAI / 1000 patient-days':'IAAM / 1000 zile-pacient')+'</div>'+kv(R.rate==null?nd():fnd(R.rate,2),
+      R.pd?fn(R.pd)+(isEN?' patient-days':' zile-pacient')+part+(R.out?(isEN?' · '+R.out+' cases outside these months':' · '+R.out+' cazuri in afara acestor luni'):''):(isEN?'no patient-days entered':'fara zile-pacient introduse'))+
+    '<div class="kc'+kcState('n')+'">'+kcIco('percent')+'<div class="kl">'+(isEN?'Bed occupancy':'Ocuparea paturilor')+'</div>'+kv(occ.pct==null?nd():fnd(occ.pct,1)+'%',occ.n&&occ.n<occ.of?'('+occ.n+(isEN?' of ':' din ')+occ.of+(isEN?' months)':' luni)'):'')+
+    '<div class="kc'+kcState('n')+'">'+kcIco('activity')+'<div class="kl">'+(isEN?'DDD / 100 patient-days':'DDD / 100 zile-pacient')+'</div>'+kv(R.ddd100==null?nd():fnd(R.ddd100,1),R.ddd100==null?'':fn(Math.round(R.ddd))+' DDD'+partD)+
+    '<div class="kc'+kcState('n')+'">'+kcIco('hash')+'<div class="kl">'+(isEN?'IPC audits':'Audituri IPC')+'</div>'+kv(R.aud,R.audAvg==null?'':(isEN?'mean compliance ':'conformitate medie ')+fnd(R.audAvg,1)+'%')+
+    '<div class="kc'+kcState('n')+'">'+kcIco('hash')+'<div class="kl">'+(isEN?'Training sessions':'Instruiri')+'</div>'+kv(R.trainings,'')+'</div>';
+  const fams=await _acHomeFams([{id:id}],{whole:true,year:y});
+  h+='<h4 class="dash-sec-h">'+(isEN?'Self-inspection in '+y:'Autocontrol in '+y)+'</h4><div class="dp-rows acm-rows">'+fams.map(f=>{const c=_acSecCount(f,id);
+    return '<div class="dp-row acm-row'+(c&&c.bad?' dp-al':'')+'" onclick="_acGoFam('+_jsArg(f.k)+')"><span class="dp-dot">'+icoDot(!c?'nodata':c.bad?'alarm':'ok')+'</span>'+
+      '<span class="dp-l">'+_acFamName(f.k,isEN)+'</span><span class="dp-sub dp-sub-r">'+(c?_acCountTxt(c)+' · '+(isEN?'last ':'ultimul ')+fmtDate(c.last):(isEN?'not tested':'netestat'))+'</span></div>'}).join('')+'</div>';
+  h+='<h4 class="dash-sec-h">'+(isEN?'Latest HAI cases':'Ultimele cazuri IAAM')+'</h4>';
+  h+=R.last.length?'<table class="dt"><thead><tr><th>'+(isEN?'Confirmed':'Confirmat')+'</th><th>'+(isEN?'Patient':'Pacient')+'</th><th>'+(isEN?'Type':'Tip')+'</th><th>'+(isEN?'Organism':'Germen')+'</th></tr></thead><tbody>'+
+    R.last.map(r=>'<tr class="dash-sec-row" onclick="editIAAM('+_jsArg(r.id)+')"><td>'+fmtDate(r.date_confirmed)+'</td><td>'+esc(r.patient_initials||'')+'</td><td>'+esc(iaamCatCode(r))+'</td><td>'+esc((r.germeni&&r.germeni.length?r.germeni[0].name:r.organism)||'—')+'</td></tr>').join('')+'</tbody></table>'
+    :'<div class="dp-none">'+(isEN?'No HAI cases in this ward in '+y+'.':'Niciun caz IAAM in aceasta sectie in '+y+'.')+'</div>';
+  return h+'</div></div>';
 }

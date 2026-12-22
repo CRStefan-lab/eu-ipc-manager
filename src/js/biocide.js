@@ -602,6 +602,7 @@ function bioQuickAddProduct(){
   openM(isEN?'+ New catalogue product':'+ Produs nou in catalog',h,
     (isEN?'<button class="btn bp" onclick="bioQuickAddProductSave()">Save product</button>':'<button class="btn bp" onclick="bioQuickAddProductSave()">Salveaza produs</button>')+
     (isEN?'<button class="btn bo" onclick="bioQuickAddProductCancel()">Cancel</button>':'<button class="btn bo" onclick="bioQuickAddProductCancel()">Anuleaza</button>'));
+  attachDirtyTracking();
   setTimeout(function(){var el=document.getElementById('bqap-name');if(el)el.focus()},100);
 }
 var _bioRecSnapshot=null;
@@ -722,7 +723,7 @@ function uploadBioAttModal(key){
     for(const f of files){
       if(f.size>10*1024*1024){alert(_Mf('Fisierul {n} depaseste 10MB.',{n:f.name}));continue}
       if(!_attDirHandle){
-        alert(CFG.lang==='en'?'Please configure the attachments folder first.\nGo to: Configure > Data & Backup > Storage Attachments > Choose folder':'Configureaza mai intai folderul de atasamente.\nMergi la: Configurare > Date & Backup > Stocare Atasamente > Alege folder atasamente');
+        alert(CFG.lang==='en'?'Please configure the attachments folder first.\nGo to: Configure > Files & Backup > Storage Attachments > Choose folder':'Configureaza mai intai folderul de atasamente.\nMergi la: Configurare > Fisiere si backup > Stocare Atasamente > Alege folder atasamente');
         return;
       }
       const idx=_editBioRec.attachments[key].length;
@@ -892,7 +893,8 @@ function bioEditProduct(pid){
   '</div>';
   openM((isEN?'Edit product: ':'Editare produs: ')+esc(p.name||''),h,
     '<button class="btn bp" onclick="bioSaveProduct(\''+String(pid).replace(/\x27/g,"\\x27")+(isEN?'\')">Save</button>':'\')">Salveaza</button>')+
-    (isEN?'<button class="btn bo" onclick="closeM()">Close</button>':'<button class="btn bo" onclick="closeM()">Inchide</button>'));
+    (isEN?'<button class="btn bo" onclick="safeCloseM()">Close</button>':'<button class="btn bo" onclick="safeCloseM()">Inchide</button>'));
+  attachDirtyTracking();
   // v12.94 — modal mai lat (1100px) pentru tabel Profile + sectiunea Fuzioneaza colapsata
   setTimeout(function(){var m=document.getElementById('mdc');if(m)m.classList.add('bio-wide-modal')},20);
 }
@@ -1251,7 +1253,7 @@ function bioAddProductDoc(pid,key){
   var inp=document.createElement('input');inp.type='file';inp.accept='.pdf,.doc,.docx,.jpg,.png,.jpeg';inp.multiple=true;
   inp.onchange=async function(e){
     var files=Array.from(e.target.files);if(!files.length)return;
-    if(!_attDirHandle){alert(_M('Configureaza mai intai folderul de atasamente: Configurare → Date & Backup → Stocare Atasamente'));return}
+    if(!_attDirHandle){alert(_M('Configureaza mai intai folderul de atasamente: Configurare → Fisiere si backup → Stocare Atasamente'));return}
     for(var i=0;i<files.length;i++){var f=files[i];
       if(f.size>10*1024*1024){alert(_Mf('Fisierul {n} depaseste 10MB.',{n:f.name}));continue}
       try{
@@ -1451,7 +1453,7 @@ function uploadBioAtt(id,key){
     for(const f of files){
       if(f.size>10*1024*1024){alert(_Mf('Fisierul {n} depaseste 10MB.',{n:f.name}));continue}
       if(!_attDirHandle){
-        alert(CFG.lang==='en'?'Please configure the attachments folder first.\nGo to: Configure > Data & Backup > Storage Attachments > Choose folder':'Configureaza mai intai folderul de atasamente.\nMergi la: Configurare > Date & Backup > Stocare Atasamente > Alege folder atasamente');
+        alert(CFG.lang==='en'?'Please configure the attachments folder first.\nGo to: Configure > Files & Backup > Storage Attachments > Choose folder':'Configureaza mai intai folderul de atasamente.\nMergi la: Configurare > Fisiere si backup > Stocare Atasamente > Alege folder atasamente');
         return;
       }
       const idx=rec.attachments[key].length;
@@ -1824,7 +1826,8 @@ function _showBioImportPreview(){
   h+='</div>';
   openM(isEN?'Biocide Stock Balance Import — Preview':'Import Balanta Biocide — Previzualizare',h,
     (isEN?'<button class="btn bp" onclick="_doBioImport()">'+ico('check')+'Import</button>':'<button class="btn bp" onclick="_doBioImport()">'+ico('check')+'Importa</button>')+
-    (isEN?'<button class="btn bo" onclick="_bioImportData=null;closeM()">Cancel</button>':'<button class="btn bo" onclick="_bioImportData=null;closeM()">Anuleaza</button>'));
+    (isEN?'<button class="btn bo" onclick="safeCloseM()">Cancel</button>':'<button class="btn bo" onclick="safeCloseM()">Anuleaza</button>'));
+  attachDirtyTracking();
 }
 async function _doBioImport(){
   var isEN=CFG.lang==='en';

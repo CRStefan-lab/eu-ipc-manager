@@ -40,7 +40,9 @@ async function checks(p, nat, tag) {
     console.log('\n── ' + tag + ', ' + lang.toUpperCase() + ' ──');
     // haiCaseForm
     await pageText(p, 'iaam');
-    const doc = await docText(p, '#app-mn button[onclick^="genFisaIAAM("]');
+    await p.locator('#app-mn .iaam-dt details.mdd summary').first().scrollIntoViewIfNeeded(); await p.waitForTimeout(300);   // o derulare inchide meniul
+    await p.click('#app-mn .iaam-dt tbody tr >> nth=0 >> details.mdd summary');   // 1.2: fisa e in meniul „Mai mult” (PR 41)
+    const doc = await docText(p, '#app-mn details.mdd[open] button[onclick*="genFisaIAAM("]');
     ok('fisa de caz IAAM: ' + (nat ? 'Figura 2 (fisa nationala)' : 'campurile ECDC, fara Figura 2'), /Figur[ae] 2/.test(doc), nat);
     // cdi
     const icd = await pageText(p, 'icd');

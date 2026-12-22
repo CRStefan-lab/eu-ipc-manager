@@ -16,11 +16,12 @@
 //                      rata celuilalt (1.0 G5-c, K7)
 //   secdays            aceeasi sectie creata pe ambele calculatoare: zilele-pacient pe sectie introduse pe fiecare intra in totalul
 //                      sectiei pe celalalt (1.0 G5, verificarea Fable a lui G5-c)
+//   foreign            fisierul scris de cealalta aplicatie (CPIAAM Management) e refuzat; cel al acestei aplicatii, cu sau fara camp, trece (G0)
 const path=require('path'),boot=require('./boot.js'),fakefile=require('./fakefile.js');
 const DEMO=path.join(__dirname,'..','..','demo_data.json');
 const argv=process.argv.slice(2),opt=(k,d)=>{const i=argv.indexOf('--'+k);if(i<0)return d;const v=argv[i+1];argv.splice(i,2);return v};
 let PORT=+opt('port',4800);const OLD=opt('old',null),POLL=+opt('poll',3);
-const DIST=argv.shift();let names=argv.length&&argv[0]!=='all'?argv:['s1','s2','s3','s3legacy','m7','mergetime','inject','pollstart','pingpong','idle','m2','odb','nobase','devdays','secdays'].concat(OLD?['mixed']:[]);
+const DIST=argv.shift();let names=argv.length&&argv[0]!=='all'?argv:['s1','s2','s3','s3legacy','m7','mergetime','inject','pollstart','pingpong','idle','m2','odb','nobase','devdays','secdays','foreign'].concat(OLD?['mixed']:[]);
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const nextPort=()=>{PORT+=2;return PORT-2};
 // asteapta pana nu mai scrie nimeni in fisier `ms` milisecunde (cel mult 60 s)
@@ -48,6 +49,50 @@ async function editRec(c,store,i,val){return c.p.evaluate(async([s,i,v])=>{const
 async function recVal(c,store,id){return c.p.evaluate(async([s,id])=>((await gaAll(s)).find(x=>x.id===id)||{}).observations,[store,id])}
 
 const SC={
+  // G0 (13.12.2026): fisierul de sincronizare scris de cealalta aplicatie (CPIAAM Management). A (demo RO) e legat la un fisier care tine alte
+  // inregistrari (demo-ul englezesc, id-uri cu prefixul cp_, `_demo` scos), in patru forme: (1) `version` 14.27 fara camp de aplicatie (un fisier
+  // CPIAAM real), (2) campul `app` al lui CPIAAM, (3) campul `app` al acestei aplicatii, (4) fara camp, `version` 1.1 (un fisier al acestei
+  // aplicatii scris inainte de G0). Pe fiecare: citirea pe care o face sondajul / reconectarea (`_importFromHandle`), apoi o scriere (`syncWrite`).
+  // PASS: (1) si (2) refuzate — nimic intrat in baza, nimic scris in fisier, legatura scoasa —, (3) si (4) imbinate ca pana acum.
+  // Pe build-ul de dinainte de G0 (1) si (2) se imbina tacut si fisierul CPIAAM primeste inregistrarile spitalului.
+  async foreign(){const fs=require('fs'),EN=JSON.parse(fs.readFileSync(path.join(__dirname,'..','..','demo_data_en.json'),'utf8'));
+    const mk=(app,ver)=>{const j=JSON.parse(JSON.stringify(EN));delete j._demo;delete j._generated;delete j._disclaimer;
+      for(const k of Object.keys(j))if(Array.isArray(j[k]))j[k].forEach(r=>{if(r&&r.id!=null)r.id='cp_'+r.id});
+      j.version=ver;if(app)j.app=app;j.exported=new Date().toISOString();j.exportedBy='Colega';j._writeId='wX';return JSON.stringify(j,null,2)};
+    const cases=[['cpiaam_fara_camp',null,'14.27',false],['cpiaam_cu_camp',{id:'cpiaam-management',name:'CPIAAM Management'},'14.27',false],
+      ['ipcm_cu_camp',{id:'ipc-manager',name:'IPC Manager',version:'1.1',format:1},'1.1',true],['ipcm_fara_camp',null,'1.1',true],
+      ['ipcm_format_nou',{id:'ipc-manager',name:'IPC Manager',version:'9.9',format:99},'9.9','newer']];
+    const out=[];let ok=true;
+    for(const [tag,app,ver,accept] of cases){const F=fakefile(),A=await boot(DIST,nextPort(),DEMO);try{await F.attach(A.p,'A');
+      F.setRaw('X',mk(app,ver));const n0=F.st.log.length;
+      const r=await A.p.evaluate(async()=>{const cnt=async()=>{let n=0,cp=0;for(const s of ST){if(s==='config')continue;const l=await gaAll(s);n+=l.length;cp+=l.filter(x=>String(x.id).indexOf('cp_')===0).length}return [n,cp]};
+        const before=await cnt();let err=null;_lastSyncRead=0;_lastSyncSize=0;CFG.sync_file_name=_fileHandle.name;
+        try{await _importFromHandle(_fileHandle,true)}catch(e){err=e&&(e.code||e.message)||'?'}
+        try{clearTimeout(_syncTimer);await syncWrite()}catch(e){}
+        const after=await cnt();return {before,after,err,linked:!!_fileHandle,name:CFG.sync_file_name||''}});
+      const w=F.writesSince(n0).filter(x=>x.who==='A').length,j=F.json(),fv=j.version,fRecs=Object.keys(j).filter(k=>Array.isArray(j[k])).reduce((a,k)=>a+j[k].filter(x=>x&&String(x.id).indexOf('cp_')!==0).length,0);
+      const imported=r.after[1]-r.before[1];
+      // acceptat: imbinat, iar fisierul rescris poarta eticheta acestei aplicatii; 'newer': refuzat, dar numele fisierului ramane (reconectare dupa
+      // actualizare); refuzat: nimic intrat, nimic scris, legatura uitata. Mesajul refuzului: o data, cu numele aplicatiei care a scris fisierul.
+      const msg=A.dialogs.filter(x=>/scris de|written by/.test(x));
+      const pass=accept===true?(imported>0&&j.app&&j.app.id==='ipc-manager'&&j.app.format===1&&j._writeId!=='wX')
+        :accept==='newer'?(imported===0&&w===0&&!r.linked&&r.name==='sync_test.json'&&msg.length===1)
+        :(imported===0&&w===0&&!r.linked&&r.name===''&&msg.length===1&&msg[0].indexOf('CPIAAM Management 14.27')>=0);
+      if(!pass)ok=false;
+      out.push(tag+': '+(pass?'ok':'NU')+' — intrate in baza '+imported+', scrieri A '+w+', fisierul dupa: version '+fv+(j.app?' app '+j.app.id+'/'+j.app.format:'')+', inregistrari ale spitalului in el '+fRecs+', legat '+r.linked+(r.name?' ('+r.name+')':'')+(r.err?', refuz '+r.err:'')+', mesaje '+msg.length)}
+      finally{await A.close()}}
+    // fisierul legat, rescris de CPIAAM in timpul lucrului: sondajul il refuza, scoate legatura, nu mai scrie; mesajul o singura data
+    {const F=fakefile(),A=await boot(DIST,nextPort(),DEMO);try{await F.attach(A.p,'A');
+      await A.p.evaluate(async p=>{CFG.sync_file_name=_fileHandle.name;clearTimeout(_syncTimer);await syncWrite();CFG.sync_poll_interval=p;startSyncPoll()},POLL);await sleep(6500);
+      F.writeAs('CPIAAM',j=>{delete j.app;j.version='14.27';j.iaam.push({id:'cp_NOU',year:2026,observations:'DIN_CPIAAM'});j.exported=new Date().toISOString();return j});
+      const n0=F.st.log.length;await sleep(POLL*2000+6000);
+      await editRec(A,'iaam',0,'EDIT_DUPA_REFUZ');await sleep(POLL*2000+6000);
+      const r=await A.p.evaluate(async()=>({cp:!!(await gaAll('iaam')).find(x=>x.id==='cp_NOU'),linked:!!_fileHandle,name:CFG.sync_file_name||''}));
+      const w=F.writesSince(n0).filter(x=>x.who==='A').length,msg=A.dialogs.filter(x=>/scris de|written by/.test(x)).length;
+      const pass=!r.cp&&!r.linked&&r.name===''&&w===0&&msg===1&&!F.has('EDIT_DUPA_REFUZ');if(!pass)ok=false;
+      out.push('rescris_de_cpiaam: '+(pass?'ok':'NU')+' — inregistrarea CPIAAM in baza '+r.cp+', legat '+r.linked+', scrieri A dupa '+w+', mesaje '+msg)}
+    finally{await A.close()}}
+    return {ok,info:out.join(' | ')}},
   // 1.0 G5: ca devdays, pentru sectii. A si B creeaza fiecare „Sectie X” (id-uri diferite); A introduce 300 de zile-pacient pe sectie in ianuarie,
   // B (dupa ce a primit inregistrarea) 200 in februarie. Pe fiecare calculator, sectia lui locala are 500 de zile ian–feb, intr-un singur rand pe
   // luna, si exista o singura „Sectie X”. Inainte: `months[].sections[].section_id` nu se remapa (B 200, A 300).
