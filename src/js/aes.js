@@ -262,6 +262,7 @@ function _aesL(o){return (CFG.lang==='en'&&o&&o.en)?o.en:(o?o.ro:'')}
 // vaccinare” NU e in clauza 6**: e regula aplicatiei (in profilul RO din Ord. 1101/2016, Anexa 3: CPIAAM „urmareste vaccinarea persoanei
 // expuse si finalizarea schemei de vaccinare”); textele EU o leaga de clauza 6 doar prin „vaccinarea se ofera”.
 function _aesEu(){return methodOf('aes')==='eu'}   // 0.40 M1: prin methodOf
+function _aesLc(t){return t.charAt(0).toLowerCase()+t.slice(1)}   // eticheta in mijlocul frazei
 function _aesName(arr,v){var o=arr.find(function(x){return x.v===v});return o?_aesL(o):(v||'—')}
 
 // Tipul expunerii NU se alege dintr-un selector: se DEDUCE din natura consemnata in fisa, exact
@@ -365,12 +366,20 @@ async function aesUnitSheet(year){
   out.omZile=areActivitate?await getOmZileForPeriod(year,1,12):null;
   var ps=0,pc=0;(ha.months||[]).forEach(function(m){if(m&&m.paturi_medii){ps+=+m.paturi_medii;pc++}});
   out.paturi=pc?Math.round(ps/pc*10)/10:null;
-  out.rataMiiZile=(out.omZile>0)?Math.round(out.total/out.omZile*1000*100)/100:null;
+  // 1.2+ (povestea pe AES) - rata doar pe lunile cu zile-pacient introduse (haPeriod, ca la IAAM): expunerile altor luni ar umfla-o. Aceeasi cifra pe
+  // pagina si in analiza Word. rata = {n, omz, label, months, missing}; out.total ramane totalul anului.
+  var hp=await haPeriod(year,1,12),omzR=0;
+  if(!hp.none)hp.months.forEach(function(m){omzR+=+ha.months[m-1].omzile||0});
+  var evR=hp.none?ev:_aesInMonths(ev,hp.months);
+  out.rata={n:evR.length,omz:omzR,label:hp.label,months:hp.none?[]:hp.months,missing:hp.none?[]:hp.missing};
+  out.rataMiiZile=(omzR>0)?Math.round(evR.length/omzR*1000*100)/100:null;
   out.rataSutaPaturi=(out.paturi>0)?Math.round(out.total/out.paturi*100*10)/10:null;
 
   out.fig2=fig2;
   return out;
 }
+// expunerile din lunile date, dupa data lor (o expunere fara data citibila ramane, ca un caz IAAM fara luna)
+function _aesInMonths(list,ms){return list.filter(function(r){var m=+String(r.date||'').slice(5,7);return !(m>=1&&m<=12)||ms.indexOf(m)>=0})}
 function _aesPct(n,total){return (total>0)?Math.round(n/total*1000)/10:null}
 
 // ═══ CE SE FACE CU CIFRELE ═══
@@ -381,80 +390,94 @@ function _aesConstatari(f){
   var isEN=CFG.lang==='en';var out=[];
   if(!f.total)return out;
   var p=function(n){return _aesPct(n,f.total)};
-  var add=function(cond,grav,t,fix){if(cond)out.push({grav:grav,t:t,f:fix})};
+  // s = forma scurta pentru poveste, [ro, en, cifra]; fara ea (fisele de transmis) constatarea are fraza ei in poveste
+  var add=function(cond,grav,t,fix,s){if(cond)out.push({grav:grav,t:t,f:fix,s:s?[isEN?s[1]:s[0],s[2]]:null})};
 
   add(f.recapisonare>0,'r',
-    isEN?f.recapisonare+' '+enPl(f.recapisonare,'exposure','exposures')+' while recapping the needle':f.recapisonare+' expunere(i) la recapisonarea acului',
+    isEN?f.recapisonare+' '+enPl(f.recapisonare,'exposure','exposures')+' while recapping the needle':roNum(f.recapisonare,'expuneri','expunere')+' la recapisonarea acului',
     isEN?'Recapping should not occur at all. Audit “Injection safety”, item 12.'
-        :'Recapisonarea nu ar trebui sa se intample deloc. Auditul „Siguranta injectiilor", itemul 12.');
+        :'Recapisonarea nu ar trebui sa se intample deloc. Auditul „Siguranta injectiilor", itemul 12.',
+    ['recapisonarea acului','needle recapping',f.recapisonare]);
   add(p(f.laEliminare)!==null&&p(f.laEliminare)>=25,'a',
     isEN?p(f.laEliminare)+'% of exposures happen while disposing into the container'
         :fp(f.laEliminare,f.total)+' din expuneri se produc la eliminarea in cutie',
     isEN?'This points at container placement and filling, not at training. Audit “Injection safety”, items 11 and 13.'
-        :'Asta arata spre amplasarea si umplerea cutiilor, nu spre instruire. Auditul „Siguranta injectiilor", itemii 11 si 13.');
+        :'Asta arata spre amplasarea si umplerea cutiilor, nu spre instruire. Auditul „Siguranta injectiilor", itemii 11 si 13.',
+    ['eliminarea in cutie','disposal into the container',fp(f.laEliminare,f.total)]);
   add(f.colectareDeseuri>0,'r',
     isEN?f.colectareDeseuri+' '+enPl(f.colectareDeseuri,'exposure','exposures')+' during sharps waste collection or transport'
-        :f.colectareDeseuri+' expunere(i) la colectarea sau transportul deseurilor intepatoare',
+        :roNum(f.colectareDeseuri,'expuneri','expunere')+' la colectarea sau transportul deseurilor intepatoare',
     isEN?'The problem is upstream — containers closed and filled correctly. Module “Waste” and audit “Injection safety”, item 13.'
-        :'Problema e mai sus pe circuit — cutii inchise si umplute corect. Modulul „Deseuri" si auditul „Siguranta injectiilor", itemul 13.');
+        :'Problema e mai sus pe circuit — cutii inchise si umplute corect. Modulul „Deseuri" si auditul „Siguranta injectiilor", itemul 13.',
+    ['colectarea deseurilor intepatoare','sharps waste collection',f.colectareDeseuri]);
   add(f.faraCutieLaPunct>0,'r',
     isEN?f.faraCutieLaPunct+' '+enPl(f.faraCutieLaPunct,'exposure','exposures')+' with no sharps container at the point of care'
-        :f.faraCutieLaPunct+' expunere(i) fara cutie pentru intepatoare la punctul de ingrijire',
+        :roNum(f.faraCutieLaPunct,'expuneri','expunere')+' fara cutie pentru intepatoare la punctul de ingrijire',
     isEN?'Audit “Injection safety”, item 11 — a container at the point of care, max 3/4 full.'
-        :'Auditul „Siguranta injectiilor", itemul 11 — cutie la punctul de ingrijire, max 3/4 plina.');
+        :'Auditul „Siguranta injectiilor", itemul 11 — cutie la punctul de ingrijire, max 3/4 plina.',
+    ['lipsa cutiei la punctul de ingrijire','no sharps container at the point of care',f.faraCutieLaPunct]);
   add(f.cutieSupra>0,'a',
-    isEN?f.cutieSupra+' '+enPl(f.cutieSupra,'exposure','exposures')+' with an overfilled container':f.cutieSupra+' expunere(i) cu cutia supraincarcata',
+    isEN?f.cutieSupra+' '+enPl(f.cutieSupra,'exposure','exposures')+' with an overfilled container':roNum(f.cutieSupra,'expuneri','expunere')+' cu cutia supraincarcata',
     isEN?'Audit “Injection safety”, item 13 — full containers are closed and removed.'
-        :'Auditul „Siguranta injectiilor", itemul 13 — cutiile pline se inchid si se elimina.');
+        :'Auditul „Siguranta injectiilor", itemul 13 — cutiile pline se inchid si se elimina.',
+    ['cutia supraincarcata','overfilled containers',f.cutieSupra]);
   add(f.faraPrecautiuni>0,'r',
     isEN?f.faraPrecautiuni+' '+enPl(f.faraPrecautiuni,'exposure','exposures')+' recorded with standard precautions NOT applied'
-        :f.faraPrecautiuni+' expunere(i) inregistrate cu precautiunile standard NEAPLICATE',
+        :roNum(f.faraPrecautiuni,'expuneri inregistrate','expunere inregistrata')+' cu precautiunile standard NEAPLICATE',
     _aesEu()?(isEN?'This is the field the exposure record asks for, and it is the shortest route to a corrective measure. Module “Training”.'
         :'E campul cerut de inregistrarea expunerii, si e drumul cel mai scurt spre o masura corectiva. Modulul „Instruire”.'):
     (isEN?'This is the field the official form asks for, and it is the shortest route to a corrective measure. Module “Training”.'
-        :'E campul cerut de fisa oficiala, si e drumul cel mai scurt spre o masura corectiva. Modulul „Instruire".'));
+        :'E campul cerut de fisa oficiala, si e drumul cel mai scurt spre o masura corectiva. Modulul „Instruire".'),
+    ['precautiunile standard neaplicate','standard precautions not applied',f.faraPrecautiuni]);
   add(f.sigNeactivat>0,'a',
     isEN?f.sigNeactivat+' of '+f.sigExista+' exposures with a safety device had the mechanism NOT activated'
         :f.sigNeactivat+' din '+f.sigExista+' expuneri cu dispozitiv de siguranta au avut mecanismul NEACTIVAT',
     isEN?'The device exists but is not used as designed — targeted training on that device, not general training.'
-        :'Dispozitivul exista dar nu e folosit cum trebuie — instruire tintita pe dispozitivul acela, nu instruire generala.');
+        :'Dispozitivul exista dar nu e folosit cum trebuie — instruire tintita pe dispozitivul acela, nu instruire generala.',
+    ['dispozitivul de siguranta neactivat','safety device not activated',f.sigNeactivat]);
   add(f.mucosale>0&&f.faraEPP>0,'a',
-    isEN?f.faraEPP+' '+enPl(f.faraEPP,'exposure','exposures')+' recorded with no PPE worn':f.faraEPP+' expunere(i) inregistrate fara niciun EPP purtat',
+    isEN?f.faraEPP+' '+enPl(f.faraEPP,'exposure','exposures')+' recorded with no PPE worn':roNum(f.faraEPP,'expuneri inregistrate','expunere inregistrata')+' fara niciun EPP purtat',
     isEN?'Mucosal exposures are prevented by a face shield. Audit “PPE”.'
-        :'Expunerile mucoase se previn cu protectorul facial. Auditul „EPP".');
+        :'Expunerile mucoase se previn cu protectorul facial. Auditul „EPP".',
+    ['lipsa echipamentului de protectie','no PPE worn',f.faraEPP]);
   add(p(f.inUrgenta)!==null&&p(f.inUrgenta)>=40,'a',
     isEN?p(f.inUrgenta)+'% of exposures happen during emergency situations'
         :fp(f.inUrgenta,f.total)+' din expuneri se produc in situatii de urgenta',
     isEN?'Prevention has to be built into the emergency procedure itself, not taught separately.'
-        :'Prevenirea trebuie pusa in procedura de urgenta, nu predata separat.');
+        :'Prevenirea trebuie pusa in procedura de urgenta, nu predata separat.',
+    ['situatiile de urgenta','emergency situations',fp(f.inUrgenta,f.total)]);
   add(p(f.vechimeSub1An)!==null&&p(f.vechimeSub1An)>=30,'a',
     isEN?p(f.vechimeSub1An)+'% of exposures involve staff with under one year in the current post'
         :fp(f.vechimeSub1An,f.total)+' din expuneri sunt la personal cu sub un an in serviciul actual',
     isEN?'The gap is in induction training, not in the annual session. Module “Training”.'
-        :'Lipsa e in instruirea la angajare, nu in sesiunea anuala. Modulul „Instruire".');
+        :'Lipsa e in instruirea la angajare, nu in sesiunea anuala. Modulul „Instruire".',
+    ['personalul cu sub un an in post','staff with under one year in post',fp(f.vechimeSub1An,f.total)]);
   add(f.neprotejati!=null&&f.neprotejati>0,'r',
     isEN?f.neprotejati+' of '+f.total+' exposures occurred in staff not vaccinated or with an incomplete HBV scheme'
         :f.neprotejati+' din '+f.total+' expuneri s-au produs la personal nevaccinat sau cu schema HVB incompleta',
     _aesEu()?(isEN?'This is where the vaccination coverage gap turns into actual risk. It belongs in the staff vaccination coverage sheet and in the discussion with occupational health.':'Aici se transforma golul de acoperire vaccinala in risc real. Locul lui e in fisa de acoperire vaccinala a personalului si in discutia cu medicina muncii.'):
     isEN?'This is where the vaccination coverage gap turns into actual risk. It belongs in the unit vaccination sheet (figure 3) and in the discussion with occupational health.'
-        :'Aici se transforma golul de acoperire vaccinala in risc real. Locul lui e in fisa unitatii (figura 3) si in discutia cu medicina muncii.');
+        :'Aici se transforma golul de acoperire vaccinala in risc real. Locul lui e in fisa unitatii (figura 3) si in discutia cu medicina muncii.',
+    ['personalul neprotejat HVB','staff not protected against HBV',f.neprotejati]);
   add(f.schemaNeterminata!=null&&f.schemaNeterminata>0,'a',
     isEN?f.schemaNeterminata+' '+enPl(f.schemaNeterminata,'exposed person','exposed people')+' started the vaccination scheme and have not completed it'
-        :f.schemaNeterminata+' persoana(e) expusa(e) au inceput schema de vaccinare si nu au finalizat-o',
+        :(f.schemaNeterminata===1?'1 persoana expusa a inceput schema de vaccinare si nu a finalizat-o':roNum(f.schemaNeterminata,'persoane expuse')+' au inceput schema de vaccinare si nu au finalizat-o'),
     _aesEu()?(isEN?'Directive 2010/32/EU (Annex, clause 6): vaccination is offered where the risk assessment shows a risk; follow the completion of the scheme together with occupational health.':'Directiva 2010/32/UE (anexa, clauza 6): vaccinarea se ofera unde evaluarea riscului arata un risc; finalizarea schemei se urmareste impreuna cu medicina muncii.'):
     isEN?(cpv('regulations.mainOrder')+': the infection prevention team follows the vaccination of the exposed person and the completion of the scheme.')
-        :'Ord. 1101/2016: CPIAAM urmareste vaccinarea persoanei expuse si finalizarea schemei de vaccinare.');
+        :'Ord. 1101/2016: CPIAAM urmareste vaccinarea persoanei expuse si finalizarea schemei de vaccinare.',
+    ['schema de vaccinare neterminata','unfinished vaccination scheme',f.schemaNeterminata]);
   add(f.nevalidate>0||f.netransmise>0,'a',
     isEN?f.nevalidate+' '+enPl(f.nevalidate,'file','files')+' not yet validated, '+f.netransmise+' not yet transmitted'
-        :f.nevalidate+' fisa(e) nevalidate, '+f.netransmise+' netransmise',
+        :roNum(f.nevalidate,'fise nevalidate','fisa nevalidata')+', '+f.netransmise+(f.netransmise===1?' netransmisa':' netransmise'),
     _aesEu()?(isEN?'Directive 2010/32/EU (Annex, clause 9): every sharps injury is reported immediately under the employer\'s procedure; the forms are transmitted as the national rules require.':'Directiva 2010/32/UE (anexa, clauza 9): orice ranire cu obiecte ascutite se raporteaza imediat, dupa procedura angajatorului; fisele se transmit cum cer regulile nationale.'):
     isEN?(cpv('regulations.mainOrder')+': the completed forms are collected and sent monthly, by the 5th, for the previous month.')
         :'Ord. 1101/2016: fisele completate se colecteaza si se trimit lunar, pana in data de 5, pentru luna anterioara.');
   add(f.coduriRepetate.length>0,'a',
     isEN?f.coduriRepetate.length+' '+enPl(f.coduriRepetate.length,'code','codes')+' with more than one exposure this year ('+f.expuneriRepetate+' events)'
-        :f.coduriRepetate.length+' cod(uri) cu mai mult de o expunere in acest an ('+f.expuneriRepetate+' evenimente)',
+        :roNum(f.coduriRepetate.length,'coduri','cod')+' cu mai mult de o expunere in acest an ('+f.expuneriRepetate+' evenimente)',
     isEN?'A repeat exposure is a signal about the workstation or the procedure, not about the person.'
-        :'O expunere repetata e un semnal despre postul de lucru sau despre procedura, nu despre om.');
+        :'O expunere repetata e un semnal despre postul de lucru sau despre procedura, nu despre om.',
+    ['expunerile repetate la acelasi cod','repeat exposures on the same code',f.coduriRepetate.length]);
   return out;
 }
 
@@ -496,7 +519,7 @@ function _aesTableHTML(all){
     '<th>'+(isEN?'Mechanism':'Mecanismul')+'</th><th>'+(isEN?'File':'Fisa')+'</th><th></th></tr></thead><tbody>';
   list.forEach(function(r){
     var t=aesTipExpunere(r);
-    h+='<tr><td>'+aesFmtDate(r.date)+'</td>'+
+    h+='<tr><td>'+esc(aesFmtDate(r.date))+'</td>'+
       '<td><strong>'+esc(r.cod||'—')+'</strong></td>'+
       '<td>'+esc(_aesName(AES_CATEG,r.categorie))+'</td>'+
       '<td>'+esc(r.section?rSec(r.section):'—')+'</td>'+
@@ -511,6 +534,68 @@ function _aesTableHTML(all){
   return h+'</tbody></table>';
 }
 
+// 1.2+ (povestea pe AES, 23.12.2026) - in locul cardurilor si al panoului pliat „Ce spun cifrele”: rata fata de aceleasi luni din anul trecut, cate
+// expuneri si ce fel, unde si cand, ce e de corectat (constatarile din _aesConstatari, cate doua, cele grave intai), fisele. Lista intreaga a
+// constatarilor, cu locul unde se rezolva fiecare, e in fereastra aesFindings. Schimbarea fata de anul trecut ramane FARA culoare: mai putine
+// expuneri declarate nu inseamna neaparat mai putine accidente (poate fi subraportare).
+function _aesStF(k,v){_aesFilters={q:'',mecanism:'',moment:'',stare:''};if(k)_aesFilters[k]=v;render()}
+async function aesFindings(){
+  var isEN=CFG.lang==='en',c=_aesConstatari(await aesUnitSheet(A.year));
+  openM((isEN?'What the numbers say — and where it gets fixed':'Ce spun cifrele — si unde se rezolva'),
+    c.map(function(x){return '<div class="ib '+(x.grav==='r'?'wrn':'inf')+' aesd-find"><span><strong>'+esc(x.t)+'</strong><br>'+esc(x.f)+'</span></div>'}).join(''),
+    '<button class="btn bo" onclick="closeM()">'+(isEN?'Close':'Inchide')+'</button>');
+}
+async function _aesStoryHTML(f,constatari,evs,isEN){
+  var E=isEN,y=A.year,R=f.rata,n=f.total;
+  var prevAll=(await ga('aes_events')).filter(function(r){return r.kind==='event'&&r.year===y-1}),haP=await getHospitalActivity(y-1);
+  // anul trecut pe aceleasi luni; rata lui doar daca are zile-pacient in toate (tiparul povestii IAAM), altfel fraza pe lunile comune
+  var omz=function(ha,L){return L.reduce(function(t,m){return t+(+((ha.months[m-1]||{}).omzile)||0)},0)};
+  var msP=R.months.filter(function(m){var mo=haP.months[m-1];return mo&&_haEntered(mo.omzile)});
+  var ms=R.months.length?R.months:null,prev=ms?_aesInMonths(prevAll,ms):prevAll,hasP=prevAll.length>0,same=ms&&msP.length===ms.length,omzP=omz(haP,msP);
+  var rt=f.rataMiiZile,rtP=hasP&&same&&omzP>0?prev.length/omzP*1000:null,tr=stTrend(rt,rtP,'rel','down',E,2);
+  var per=(ms?R.label+' ':'')+y,perP=(ms?R.label+' ':'')+(y-1),ex=function(k){return E?k+' '+enPl(k,'exposure','exposures'):roNum(k,'expuneri','expunere')};
+  var title=rt!=null?(E?'Accidental exposure rate in '+per+': ':'Rata expunerilor accidentale in '+per+': ')+stW('b',fnd(rt,2))+(E?' per 1000 patient-days':' la 1000 zile-pacient')+
+      (tr?', '+tr.word+(tr.d?' ('+fnd(rtP,2)+')':''):'')
+    :(E?'Accidental exposures in '+y+': ':'Expuneri accidentale in '+y+': ')+stW('b',n);
+  var P=[],k1=[];
+  // (1) cate, fata de anul trecut, si ce fel de expunere
+  if(f.percutanate)k1.push([E?'percutaneous':(f.percutanate===1?'percutanata':'percutanate'),f.percutanate]);
+  if(f.mucosale)k1.push([E?'mucosal':(f.mucosale===1?'mucoasa':'mucoase'),f.mucosale]);
+  if(f.cutanate)k1.push([E?'cutaneous':(f.cutanate===1?'cutanata':'cutanate'),f.cutanate]);
+  if(f.aerosoli)k1.push([E?'by aerosols':'prin aerosoli',f.aerosoli]);
+  P.push((E?'<b>'+ex(n)+'</b> recorded in '+y:'S-au inregistrat <b>'+ex(n)+'</b> in '+y)+(hasP?' ('+prev.length+' in '+perP+')':'')+
+    (k1.length?': '+k1.map(function(x){return x[1]+' '+x[0]}).join(', '):'')+'.'+
+    (rt==null?(E?' Patient-days are missing: enter them in ':' Lipsesc zilele-pacient: se introduc in ')+stA("nav('statistici')",E?'Hospital Statistics':'Statistici Spital')+'.':''));
+  // (2) unde (sectiile) si cand (momentul: legatura = filtrul momentului)
+  var secs=stTop(evs,function(r){return r.section}),mom=stTop(evs,function(r){return r.moment});
+  var one=secs.length>2&&secs[0][1]===1;   // cate una pe sectie: numele a doua dintre ele n-ar spune nimic
+  if(secs.length)P.push((one?(E?'One exposure in each of '+secs.length+' wards':'Cate o expunere in '+roNum(secs.length,'sectii','sectie')):(E?'By ward: ':'Pe sectii: ')+stList(secs.map(function(s){return [rSec(s[0]),s[1]]}),'b',E,E?['wards','ward']:['sectii','sectie']))+
+    (mom.length?(E?'; the most frequent moment: ':'; momentul cel mai frecvent: ')+stA('_aesStF(\'moment\','+_jsArg(mom[0][0])+')',esc(_aesLc(_aesName(AES_MOMENT,mom[0][0]))))+' ('+mom[0][1]+')':'')+'.');
+  // (3) ce e de corectat: constatarile cu forma scurta, cele grave intai
+  var cs=constatari.filter(function(c){return c.s}).sort(function(a,b){return (a.grav==='r'?0:1)-(b.grav==='r'?0:1)}),rest=cs.length-2;
+  P.push(cs.length?(E?'To correct first: ':'De corectat intai: ')+cs.slice(0,2).map(function(c){return stW(c.grav==='r'?'al':'wn',esc(c.s[0]))+' ('+esc(String(c.s[1]))+')'}).join(rest>0?', ':(E?' and ':' si '))+
+      (rest>0?(E?' and '+rest+' more '+enPl(rest,'finding','findings'):' si inca '+roNum(rest,'observatii','observatie')):'')+'. '+stA('aesFindings()',E?'See where each is fixed':'Vezi unde se rezolva fiecare')+'.'
+    :stW('ok',E?'No finding to correct in the recorded circumstances.':'Nimic de corectat in circumstantele inregistrate.'));
+  // (4) fisele netransmise / nevalidate
+  var nt=f.netransmise,nv=f.nevalidate,nvT=nv?(E?' and '+stW('wn',nv+' '+enPl(nv,'is','are')+' not validated'):', iar '+stW('wn',nv+(nv===1?' nu este validata':' nu sunt validate'))):'';
+  P.push(nt?stW('al',E?nt+' '+enPl(nt,'form is','forms are')+' not transmitted':roNum(nt,'fise','fisa')+(nt===1?' nu este transmisa':' nu sunt transmise'))+nvT+'. '+
+      stA('_aesStF(\'stare\',\'netransmise\')',E?'Show them':'Arata-le')+'.'
+    :nv?(E?'All forms are transmitted':'Toate fisele sunt transmise')+nvT+'. '+stA('_aesStF(\'stare\',\'nevalidate\')',E?'Show them':'Arata-le')+'.'
+    :stW('ok',E?'All forms are validated and transmitted.':'Toate fisele sunt validate si transmise.'));
+  // (5) expunerile din lunile fara zile-pacient; lunile comune cand anul trecut are zile-pacient doar pe o parte
+  var out=R.missing.length?evs.length-R.n:0,p5=[];
+  if(out>0){var lb=haMonthsLabel(R.missing)+' '+y;p5.push(E?ex(out)+' in '+lb+' '+enPl(out,'is','are')+' not in the rate: patient-days are not entered for '+(R.missing.length===1?'that month':'those months')+' yet.'
+    :ex(out)+' din '+lb+' nu intra in rata: zilele-pacient nu sunt introduse inca pentru '+(R.missing.length===1?'acea luna':'acele luni')+'.')}
+  if(hasP&&ms&&!same&&omzP>0){var haC=await getHospitalActivity(y),oc=omz(haC,msP);
+    if(oc>0)p5.push(yoyPartNote(msP,y,fnd(_aesInMonths(evs,msP).length/oc*1000,2),fnd(_aesInMonths(prevAll,msP).length/omzP*1000,2),E))}
+  if(p5.length)P[4]=p5.join(' ');
+  return stBox({title:title,paras:P,figs:[
+    {v:n,l:E?'exposures':'expuneri',sub:hasP?prev.length+' in '+perP:'',on:'_aesStF()'},
+    {v:rt!=null?fnd(rt,2):nd(),l:E?'per 1000 patient-days':'la 1000 zile-pacient',sub:rtP!=null?fnd(rtP,2)+' in '+perP:''},
+    {v:f.percutanate,l:E?'percutaneous':'percutanate',sub:stPct(f.percutanate,n)},
+    {v:f.netransmise,l:E?'forms to transmit':'fise de transmis',st:f.netransmise?'al':'',on:'_aesStF(\'stare\',\'netransmise\')',
+      sub:_aesEu()?(isEN?'as the national rules require':'cum cer regulile nationale'):(isEN?('monthly, by the 5th ('+esc(cpv('regulations.mainOrder'))+')'):'lunar, pana in 5 (Ord. 1101/2016)')}]});
+}
 // 1.0+ J7e (sistemul J) - pagina Expuneri pe clase aes-* (styles.css, „J7e”), aceleasi valori; cardul plin „Total expuneri” (aprobat de user la
 // 04.12.2026). Dialogurile (expunerea, Figura 2, Figura 3) raman pentru trecerea prin dialoguri.
 async function rAES(el){
@@ -519,16 +604,7 @@ async function rAES(el){
   const f=await aesUnitSheet(A.year);
   const constatari=_aesConstatari(f);
 
-  let h='<div class="kg">'+
-    '<div class="kc'+kcState('n')+' k-main">'+kcIco('hash')+'<div class="kl">'+(isEN?'TOTAL EXPOSURES':'TOTAL EXPUNERI')+'</div><div class="kv">'+f.total+'</div><div class="ks">'+A.year+'</div></div>'+
-    '<div class="kc'+kcState('n')+'">'+kcIco('hash')+'<div class="kl">'+(isEN?'PERCUTANEOUS':'PERCUTANATE')+'</div><div class="kv">'+f.percutanate+'</div><div class="ks">'+
-      fp(f.percutanate,f.total)+'</div></div>'+
-    '<div class="kc'+kcState('n')+'">'+kcIco('hash')+'<div class="kl">'+(isEN?'MUCOSAL / CUTANEOUS':'MUCOSALE / CUTANATE')+'</div><div class="kv">'+(f.mucosale+f.cutanate)+'</div></div>'+
-    '<div class="kc'+kcState('n')+'">'+kcIco('activity')+'<div class="kl">'+(isEN?'RATE / 1000 PATIENT-DAYS':'RATA / 1000 ZILE-PACIENT')+'</div><div class="kv">'+
-      (f.rataMiiZile!==null?indFmt(f.rataMiiZile):'—')+'</div><div class="ks">'+
-      (f.rataMiiZile!==null?'':(isEN?'no patient-days recorded':'fara om-zile inregistrate'))+'</div></div>'+
-    '<div class="kc'+kcState('al',f.netransmise)+'">'+kcIco('file-text')+'<div class="kl">'+(isEN?'FILES TO TRANSMIT':'FISE DE TRANSMIS')+'</div><div class="kv">'+f.netransmise+'</div><div class="ks">'+(_aesEu()?(isEN?'as the national rules require':'cum cer regulile nationale'):(isEN?('monthly, by the 5th ('+cpv('regulations.mainOrder')+')'):'lunar, pana in 5 (Ord. 1101/2016)'))+'</div></div>'+
-  '</div>';
+  let h=f.total?await _aesStoryHTML(f,constatari,all,isEN):'';
 
   // Delimitarea, scrisa pe ecran — ca sa nu fie nevoie sa o caute nimeni in documentatie.
   // v0.10 - pliabila, cu starea retinuta (explOpen): textul de delimitare impingea tabelul in jos la fiecare vizita
@@ -543,20 +619,6 @@ async function rAES(el){
     h+='<div class="ib wrn aes-mb12"><span><strong>'+f.neincadrate+'</strong> '+
       (isEN?enPl(f.neincadrate,'exposure','exposures')+' cannot be typed — the nature of the exposure (needlestick, cut, fluid contact) is not filled in. They count in the total but in none of the type figures.'
            :'expunere(i) nu se pot incadra ca tip — natura expunerii (intepare, taiere, contact cu fluid) nu e completata. Intra in total, dar in niciuna dintre cifrele pe tipuri.')+'</span></div>';
-  }
-
-  if(constatari.length){
-    // 1.2 (paginile incarcate) - observatiile stau pliate intr-un singur rand, cu numarul lor si cate cer atentie (galben); lista se
-    // deschide la click, iar alegerea se pastreaza pe calculator (explOpen). Inainte, 8 casete ocupau un ecran intre carduri si lista.
-    var _nr=constatari.filter(function(c){return c.grav==='r'}).length,_nc=constatari.length;
-    h+='<details class="pn expl aes-find aes-mb14" data-k="aes_findings"'+(explOpen('aes_findings',false)?' open':'')+' ontoggle="explToggle(this)">'+
-      '<summary class="ph"><h3>'+(isEN?'What the numbers say — and where it gets fixed':'Ce spun cifrele — si unde se rezolva')+'</h3>'+
-      '<span class="aes-find-n">'+(_nr?icoDot('warn'):'')+(isEN?_nc+' '+enPl(_nc,'finding','findings')+(_nr?', '+_nr+' '+enPl(_nr,'needs','need')+' attention':''):
-        roNum(_nc,'observatii','observatie')+(_nr?', '+_nr+' '+(_nr===1?'cere atentie':'cer atentie'):''))+ico('chevron-down')+'</span></summary><div class="pb">';
-    constatari.forEach(function(c){
-      h+='<div class="ib '+(c.grav==='r'?'wrn':'inf')+' aes-mb8"><span><strong>'+esc(c.t)+'</strong><br>'+esc(c.f)+'</span></div>';
-    });
-    h+='</div></details>';
   }
 
   h+='<div class="ac-filters">'+
@@ -587,14 +649,10 @@ async function rAES(el){
   if(f.total){
     var tabel=function(titlu,obj){
       var chei=Object.keys(obj).sort(function(a,b){return obj[b]-obj[a]});
-      var t='<div class="pn"><div class="ph"><h3>'+titlu+'</h3></div><div class="pb"><table class="dt"><tbody>';
-      chei.forEach(function(k){
-        t+='<tr><td>'+esc(k)+'</td><td class="aes-taright-b700-w60">'+obj[k]+'</td>'+
-          '<td class="aes-taright-w64">'+fp(obj[k],f.total)+'</td></tr>';
-      });
-      return t+'</tbody></table></div></div>';
+      // 1.2+ (graficele): barele cu numarul si procentul pe rand, in locul tabelului fara antet
+      return '<div class="ch-card">'+chHead(titlu)+barList(chei.map(function(k){return {l:k,segs:[{n:obj[k],c:'neutral'}],v:obj[k]+' <small>('+stPct(obj[k],f.total)+')</small>'}}))+'</div>';
     };
-    h+='<div class="rg aes-mt16">'+
+    h+='<div class="ch-grid aes-mt16">'+
       tabel(isEN?'By ward':'Pe sectii',f.peSectie)+
       tabel(isEN?'By professional category':'Pe categorii profesionale',f.peCategorie)+
       tabel(_aesEu()?(isEN?'By mechanism':'Pe mecanism'):(isEN?'By mechanism (official form)':'Pe mecanism (fisa oficiala)'),f.peMecanism)+
@@ -723,7 +781,7 @@ async function editAES(id){
       '<div class="ib inf aesd-fs11"><span>'+
         (_aesEu()?(isEN?'Directive 2010/32/EU (Annex, clauses 9 and 10): the injury is <strong>reported immediately</strong> and followed up — assessment, post-exposure prophylaxis, follow-up — under the employer\'s procedure, by occupational health. The form circuit below (received / validated / transmitted) follows the national rules.'
                   :'Directiva 2010/32/UE (anexa, clauzele 9 si 10): ranirea se <strong>raporteaza imediat</strong> si se urmareste — evaluare, profilaxie post-expunere, monitorizare — dupa procedura angajatorului, de medicina muncii. Circuitul fisei de mai jos (primita / validata / transmisa) urmeaza regulile nationale.'):
-        isEN?(cpv('regulations.mainOrder')+' — in force: the completed forms are collected and sent <strong>monthly, by the 5th</strong>, for the previous month. The draft order moves this to an annual centralised situation; both are supported, so nothing is lost when it changes.')
+        isEN?(esc(cpv('regulations.mainOrder'))+' — in force: the completed forms are collected and sent <strong>monthly, by the 5th</strong>, for the previous month. The draft order moves this to an annual centralised situation; both are supported, so nothing is lost when it changes.')
              :'Ord. 1101/2016, in vigoare: fisele completate se colecteaza si se trimit <strong>lunar, pana in data de 5</strong>, pentru luna anterioara. Proiectul de ordin muta asta la o situatie centralizata anuala; aplicatia le acopera pe amandoua, deci nu se pierde nimic cand se schimba.')+
         '</span></div>'+
     '</div></div>'+
@@ -1012,7 +1070,7 @@ async function aesEditFig3(){
   let h='<div class="ib inf aesd-mb10"><span>'+
     (_aesEu()?(isEN?'Staff vaccination coverage, drawn up by the IPC team with occupational health for the hospital management (Directive 2010/32/EU, Annex, clause 6: vaccination is offered where the risk assessment shows a risk). It covers <strong>all employed staff</strong>, not only those accidentally exposed. The figures are entered in aggregate; the application keeps no one\'s individual vaccination status.'
                :'Acoperirea vaccinala a personalului, intocmita de echipa IPC cu medicina muncii, pentru conducerea spitalului (Directiva 2010/32/UE, anexa, clauza 6: vaccinarea se ofera unde evaluarea riscului arata un risc). Acopera <strong>tot personalul angajat</strong>, nu doar pe cei expusi accidental. Cifrele se introduc agregat; aplicatia nu tine statusul vaccinal individual al nimanui.'):
-    isEN?(cpv('regulations.mainOrder')+', Annex 3: the infection prevention team <strong>draws up and transmits</strong> this sheet to the public health authority every year, and its head signs it alongside the manager. It covers <strong>all employed staff</strong>, not only those accidentally exposed — a different denominator from the occupational-medicine table. The figures are entered in aggregate; the app holds no individual vaccination status.')
+    isEN?(esc(cpv('regulations.mainOrder'))+', Annex 3: the infection prevention team <strong>draws up and transmits</strong> this sheet to the public health authority every year, and its head signs it alongside the manager. It covers <strong>all employed staff</strong>, not only those accidentally exposed — a different denominator from the occupational-medicine table. The figures are entered in aggregate; the app holds no individual vaccination status.')
          :'Ord. 1101/2016, Anexa 3: CPIAAM <strong>intocmeste si transmite</strong> anual fisa asta la DSP, iar seful serviciului o semneaza alaturi de manager. Acopera <strong>tot personalul angajat</strong>, nu doar pe cei expusi accidental — alt numitor decat tabelul de la medicina muncii. Cifrele se introduc agregat; aplicatia nu tine statusul vaccinal individual al nimanui.')+
     '</span></div>';
   h+='<div class="aesd-oxauto"><table class="dt"><thead><tr><th>'+(isEN?'Category':'Categoria')+'</th>'+

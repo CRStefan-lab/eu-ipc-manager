@@ -769,7 +769,7 @@ function _xdrUndeSingle(isEN){
 
 // Fraza „Ce face pagina” in editia cu profil: autoritatea din profil, regula „la un singur caz” legata de profil.
 function _xdrIntroPf(isEN){
-  var a=cpv('authorities.publicHealthDir'),one=xdrSingleCase(),
+  var a=esc(cpv('authorities.publicHealthDir')),one=xdrSingleCase(),
       pdr=' (with at least 90 % of the categories tested, key categories included)';
   if(isEN)return '<strong>What this page does:</strong> it applies the Magiorakos (ECDC/CDC 2012) definition to the isolates already imported into the laboratory module, and singles out the cases that must be reported to '+a+' — '+
     (one?'<strong>confirmed XDR</strong>, <strong>suspected PDR</strong>'+pdr+' and <strong>every Candidozyma (Candida) auris</strong>, one case being enough, HAI or not, as required by the country profile. MDR alone is not reported here; it is reported as an outbreak, from the Outbreaks module.'
@@ -974,6 +974,55 @@ function setXdrTab(t){_xdrTab=t;_xdrPage=0;render()}
 function setXdrPage(p){_xdrPage=p;render()}
 function setXdrQ(q){_xdrQ=q;_xdrPage=0;render()}
 
+// 1.2+ (povestea pe XDR, 23.12.2026) - in locul cardurilor: cate izolate se raporteaza si pe ce clase, cate nu sunt inca in registrul de alerte, unde
+// sunt, posibil XDR (de completat antibiograma), cat e „cel putin MDR” din izolatele clasificabile, fata de aceleasi luni din anul trecut.
+// Cifrele sunt ale lui xdrRun / xdrMDRSummary, pe perioada aleasa. _xdrGo = fila (fara „tab” in nume: capture.js apasa acele onclick-uri).
+function _xdrGo(t){setXdrTab(t)}
+function _xdrMonth(r){return +String(r.date||'').slice(5,7)||0}
+// „cel putin MDR” din izolatele clasificabile, fata de aceleasi luni din anul trecut (pana la ultima luna cu izolate din perioada lui d; izolatele fara
+// data raman in amandoi anii). Aceeasi cifra pe pagina XDR si pe Antibiograma locala. d = xdrRun(an, trimestru).
+async function _xdrMdrCmp(d,isEN){
+  var mx=d.rezultate.reduce(function(m,r){return Math.max(m,_xdrMonth(r))},0)||12,q=d.trimestru,y=d.an-1;
+  var dp=await xdrRun(y,q),pc=function(t){return t.clasificate>0?t.mdrPlus/t.clasificate*100:null};
+  var t=xdrMDRSummary(d).total,tp=xdrMDRSummary({rezultate:dp.rezultate.filter(function(r){return _xdrMonth(r)<=mx})}).total,a=pc(t),b=pc(tp);
+  return {t:t,tp:tp,p:a,pp:b,tr:stTrend(a,b,'pp','down',isEN,1),mx:mx,perP:(q?(isEN?'Q':'T')+q+' ':mx<12?periodLabel(1,mx)+' ':'')+y};
+}
+async function _xdrStoryHTML(d,inRegistru,isEN){
+  var E=isEN,y=d.an,K=d.kpi,n=K.raportabile,per=(d.trimestru?(E?'Q':'T')+d.trimestru+' ':'')+y;
+  var auth=E?esc(cpv('authorities.publicHealthDir')):esc(phDir('n')),iso=function(k){return E?k+' '+enPl(k,'isolate','isolates'):roNum(k,'izolate','izolat')};
+  var M=await _xdrMdrCmp(d,E),T=M.t,p1=M.p,p0=M.pp,tr=M.tr;
+  var title=n?stW('al',iso(n))+(E?' to report to '+auth+' in '+per:' de raportat la '+auth+' in '+per)
+    :stW('ok',E?'No isolate to report to '+auth:'Niciun izolat de raportat la '+auth)+' in '+per;
+  var P=[],rap=d.rezultate.filter(function(r){return r.raportabil});
+  if(n){
+    // (1) pe clase si pe sectii
+    var cl=stTop(rap,function(r){return r.clasa==='CAURIS'?'C. auris':xdrClassLabel(r.clasa)}),sec=stTop(rap,function(r){return r.section||''});
+    P.push((E?'By class: ':'Pe clase: ')+cl.map(function(c){return '<b>'+esc(c[0])+'</b> ('+c[1]+')'}).join(', ')+
+      (sec.length?(E?'; by ward: ':'; pe sectii: ')+stList(sec.map(function(s){return [_xdrSecName(s[0]),s[1]]}),'b',E,E?['wards','ward']:['sectii','sectie']):'')+'.');
+    // (2) registrul de alerte: ce nu e inca inscris
+    var ns=rap.filter(function(r){return !inRegistru[r.iso_key]}).length;
+    P.push(ns?stW('wn',E?iso(ns)+' '+enPl(ns,'is','are')+' not in the alert register yet':ns===1?'1 izolat nu este inca in registrul de alerte':iso(ns)+' nu sunt inca in registrul de alerte')+
+        (E?': enter '+(ns===1?'it':'them')+' from the list below.':ns===1?': se inscrie din lista de mai jos.':': se inscriu din lista de mai jos.')
+      :stW('ok',E?'All are in the alert register.':'Toate sunt in registrul de alerte.'));
+  }
+  // (3) posibil XDR: la laborator, nu la autoritate
+  if(K.posibil)P.push(stW('wn',iso(K.posibil))+(E?' could be XDR, but the antibiogram is incomplete: ask the laboratory for extended testing. ':(K.posibil===1?' ar putea fi XDR':' ar putea fi XDR')+
+    ', dar antibiograma nu este completa: se cere laboratorului testarea extinsa. ')+stA("_xdrGo('posibil')",E?'Show them':'Arata-le')+'.');
+  // (4) cel putin MDR, din izolatele clasificabile
+  P.push(T.clasificate?(E?'At least MDR: ':'Cel putin MDR: ')+'<b>'+T.mdrPlus+'</b>'+(E?' of '+T.clasificate+' classifiable isolates (':' din '+roNum(T.clasificate,'izolate clasificabile','izolat clasificabil')+' (')+
+      stW(tr?tr.cls:'b',fnd(p1,1)+'%')+')'+(tr?', '+tr.word+(tr.d?' ('+fnd(p0,1)+'%)':''):'')+(E?'. MDR alone is not reported, only an outbreak. ':'. MDR singur nu se raporteaza, doar un focar. ')+
+      stA("_xdrGo('mdr')",E?'See the overview':'Vezi situatia')+'.'
+    :(E?'No isolate belongs to a species with a classification table, so MDR and XDR cannot be computed.':'Niciun izolat nu e dintr-o specie cu tabel de clasificare, deci MDR si XDR nu se pot calcula.'));
+  // (5) profilul tarii fara raportare la un singur caz
+  if(!xdrSingleCase()&&K.xdr+K.pdr)P.push(E?'The country profile asks for XDR and suspected PDR to be reported only as an outbreak: XDR '+K.xdr+', suspected PDR '+K.pdr+'.'
+    :'Profilul tarii cere raportarea XDR si a suspiciunii de PDR doar ca focar: XDR '+K.xdr+', suspiciune PDR '+K.pdr+'.');
+  return stBox({title:title,paras:P,figs:[
+    {v:n,l:E?'to report':'de raportat',st:n?'al':'',sub:xdrSingleCase()?(isEN?'XDR + suspected PDR + C. auris':'XDR + suspiciune PDR + C. auris'):'C. auris'},
+    {v:K.posibil,l:E?'possible XDR':'posibil XDR',st:K.posibil?'wn':'',sub:isEN?'extended antibiogram needed':'de completat antibiograma',on:"_xdrGo('posibil')"},
+    {v:p1!=null?fnd(p1,1)+'%':nd(),l:E?'at least MDR':'cel putin MDR',st:tr?(tr.cls==='b'?'':tr.cls):'',sub:p0!=null?fnd(p0,1)+'% in '+M.perP:'',on:"_xdrGo('mdr')"},
+    {v:K.clasificate,l:E?'classified':'clasificate',sub:(isEN?'of ':'din ')+(E?iso(d.total):roNum(d.total,'izolate','izolat')),on:"_xdrGo('toate')"}]});
+}
+
 // 1.0+ J5b (sistemul J) - pagina XDR pe clase (styles.css, „XDR (J5)”): asezarea ramane cea de azi; pe element raman doar culoarea calculata din
 // legenda (x.uc, o data) si marginea unui buton (regula D9). Tabelul MDR pierde dungile (sistemul J: tabelele .dt fara dungi). Dialogul xdrEditAlert ramane.
 async function rXDR(el){
@@ -1012,23 +1061,14 @@ async function rXDR(el){
     h+='<div class="ib wrn"><span>'+(isEN
       ?'<strong>'+(_reg28?'Regulation (EU) 2026/2097 applies since 1 July 2028 — the PDR rule in this application must be updated.':'Regulation (EU) 2026/2097 — PDR rule from 1 July 2028.')+'</strong> '+
         (_nPdr28?_nPdr28+' '+enPl(_nPdr28,'isolate is','isolates are')+' “'+_pn.pos.et+'” ('+_pn.pos.crit+'). ':'')+
-        'Until then the current rule stays: “'+_pn.susp.et+'” ('+_pn.susp.crit+'), and “'+_pn.conf.et+'” ('+_pn.conf.crit+'). The regulation concerns EU surveillance of invasive isolates (blood, CSF). Marked &#9873; in “To report” and “All isolates”.'
+        'Until then the current rule stays: “'+_pn.susp.et+'” ('+esc(_pn.susp.crit)+'), and “'+_pn.conf.et+'” ('+_pn.conf.crit+'). The regulation concerns EU surveillance of invasive isolates (blood, CSF). Marked &#9873; in “To report” and “All isolates”.'
       :'<strong>'+(_reg28?'Reg. (UE) 2026/2097 se aplica din 1 iulie 2028 — regula PDR din aplicatie trebuie actualizata.':'Reg. (UE) 2026/2097 — regula PDR de la 1 iulie 2028.')+'</strong> '+
         (_nPdr28?_nPdr28+' izolat(e) sunt „'+_pn.pos.et+'” ('+_pn.pos.crit+'). ':'')+
-        'Pana atunci ramane regula actuala: „'+_pn.susp.et+'” ('+_pn.susp.crit+'), iar „'+_pn.conf.et+'” e '+_pn.conf.crit+'. Regulamentul priveste supravegherea UE a izolatelor invazive (sange, LCR). Marcate cu &#9873; in „De raportat” si „Toate izolatele”.')+
+        'Pana atunci ramane regula actuala: „'+_pn.susp.et+'” ('+esc(_pn.susp.crit)+'), iar „'+_pn.conf.et+'” e '+_pn.conf.crit+'. Regulamentul priveste supravegherea UE a izolatelor invazive (sange, LCR). Marcate cu &#9873; in „De raportat” si „Toate izolatele”.')+
       '</span></div>';
   }
-  // KPI
-  // 1.2 (pagini incarcate) - cardurile doar pe prima fila (pe celelalte file datele incep imediat sub file); fila „De raportat” poarta numarul
-  if(_xdrTab==='alerte')h+='<div class="kg">'+
-    '<div class="kc'+kcState('al',d.kpi.raportabile)+'">'+kcIco('bell')+'<div class="kl">'+(isEN?'TO REPORT TO '+cpv('authorities.publicHealthDir').toUpperCase():'DE RAPORTAT LA '+cpv('authorities.publicHealthDir').toUpperCase())+'</div><div class="kv">'+d.kpi.raportabile+'</div><div class="ks">'+(isEN?'XDR + suspected PDR + C. auris':'XDR + suspiciune PDR + C. auris')+'</div></div>'+
-    '<div class="kc'+kcState('al',d.kpi.pdr)+'">'+kcIco('microscope')+'<div class="kl">'+(isEN?'SUSPECTED PDR':'SUSPICIUNE PDR')+'</div><div class="kv">'+d.kpi.pdr+'</div></div>'+
-    '<div class="kc'+kcState('n')+'">'+kcIco('microscope')+'<div class="kl">XDR</div><div class="kv">'+d.kpi.xdr+'</div></div>'+
-    '<div class="kc'+kcState('al',d.kpi.cauris)+'">'+kcIco('bell')+'<div class="kl">C. AURIS</div><div class="kv">'+d.kpi.cauris+'</div></div>'+
-    '<div class="kc'+kcState('av',d.kpi.posibil)+'">'+kcIco('microscope')+'<div class="kl">'+(isEN?'POSSIBLE XDR':'POSIBIL XDR')+'</div><div class="kv">'+d.kpi.posibil+'</div><div class="ks">'+(isEN?'extended antibiogram needed':'de completat antibiograma')+'</div></div>'+
-    '<div class="kc'+kcState('n')+'">'+kcIco('microscope')+'<div class="kl">MDR</div><div class="kv">'+d.kpi.mdr+'</div><div class="ks">'+(isEN?'NOT reported to '+cpv('authorities.publicHealthDir'):'NU se raporteaza la '+esc(phDir('n')))+'</div></div>'+
-    '<div class="kc'+kcState('n')+'">'+kcIco('microscope')+'<div class="kl">'+(isEN?'CLASSIFIED':'CLASIFICATE')+'</div><div class="kv">'+d.kpi.clasificate+'</div><div class="ks">'+(isEN?'of ':'din ')+d.total+(isEN?' isolates':' izolate')+'</div></div>'+
-  '</div>';
+  // 1.2+ (povestea pe XDR, 23.12.2026) - in locul celor sapte carduri, tot doar pe prima fila (pe celelalte datele incep imediat sub file)
+  if(_xdrTab==='alerte'&&d.total)h+=await _xdrStoryHTML(d,inRegistru,isEN);
 
   // Perioada + importul.
   // Butonul de import e AICI, nu doar in Antibiograma Locala: colegele nu il gaseau, si e firesc —
@@ -1050,7 +1090,7 @@ async function rXDR(el){
   }
 
   // Tab-uri
-  const tabs=[['alerte',isEN?'To report to '+cpv('authorities.publicHealthDir'):'De raportat la '+phDir('n')],
+  const tabs=[['alerte',isEN?'To report to '+esc(cpv('authorities.publicHealthDir')):'De raportat la '+esc(phDir('n'))],
     ['posibil',isEN?'Possible XDR':'Posibil XDR'],
     ['mdr',isEN?'MDR — overview':'Multirezistenta (MDR)'],
     ['registru',isEN?'Alert register':'Registrul de alerte'],
@@ -1072,6 +1112,7 @@ async function rXDR(el){
   else                            h+=_xdrTabReferinta(isEN);
 
   el.innerHTML=h;
+  if(_xdrTab==='registru')plcMount('xdr-play');
 }
 
 // ── Legenda incadrarilor ──
@@ -1134,7 +1175,7 @@ function _xdrLegend(isEN){
   });
   h+='<div class="xdr-leg-n">'+
     // 0.19 - „posibil XDR” e clasa; „posibil PDR” e marcajul regulamentului; „suspiciune PDR” e clasa raportabila (xdrPdrNames)
-    (isEN?'<strong>“Possible XDR”, “possible PDR” and “suspected PDR” are three different things.</strong> “Possible XDR” means <em>we cannot say</em> — the data is missing, so it goes to the laboratory. “Possible PDR” (&#9873;) is the marker of Regulation (EU) 2026/2097 for an isolate R or I to every antibiotic tested; it keeps its Magiorakos class and goes to the laboratory for an extended antibiogram. “Suspected PDR” means <em>we assert it</em> and it goes to '+cpv('authorities.publicHealthDir')+'; the word is there because the final confirmation comes from the reference laboratory.'
+    (isEN?'<strong>“Possible XDR”, “possible PDR” and “suspected PDR” are three different things.</strong> “Possible XDR” means <em>we cannot say</em> — the data is missing, so it goes to the laboratory. “Possible PDR” (&#9873;) is the marker of Regulation (EU) 2026/2097 for an isolate R or I to every antibiotic tested; it keeps its Magiorakos class and goes to the laboratory for an extended antibiogram. “Suspected PDR” means <em>we assert it</em> and it goes to '+esc(cpv('authorities.publicHealthDir'))+'; the word is there because the final confirmation comes from the reference laboratory.'
          :'<strong>„posibil" si „suspiciune" nu sunt doua trepte ale aceluiasi lucru.</strong> „Posibil XDR" inseamna <em>nu putem afirma</em> — lipsesc datele, deci merge la laborator. „Suspiciune PDR" inseamna <em>afirmam</em>, si merge la '+esc(phDir('n'))+'; cuvantul e acolo pentru ca ultima confirmare o da laboratorul de referinta.')+
     '<br>'+
     // 1.0 G3-c (D-I5) - regula noua: „I” la MDR / XDR dupa standardul laboratorului (sau profil); PDR pe R sau I
@@ -1167,7 +1208,7 @@ function _xdrTabAlerte(d,inRegistru,isEN){
         :'Actiune: anunta '+esc(phDir('n'))+' prin e-mail ca nu exista alerte noi pe perioada.')+'</p></div>';
   }
   var h='<div class="xdr-actr"><button class="btn bw bsm" onclick="xdrExportAlerte()">'+
-    (isEN?'Export the '+cpv('authorities.publicHealthDir')+' register (Excel)':'Export registrul '+esc(phDir('a'))+' (Excel)')+'</button></div>';
+    (isEN?'Export the '+esc(cpv('authorities.publicHealthDir'))+' register (Excel)':'Export registrul '+esc(phDir('a'))+' (Excel)')+'</button></div>';
   h+='<div class="pn"><div class="pb xdr-scroll"><table class="dt"><thead><tr>'+
     '<th>#</th><th>'+(isEN?'Bulletin':'Buletin')+'</th><th>'+(isEN?'Organism':'Microorganism')+'</th><th>'+(isEN?'Classification':'Incadrare')+'</th>'+
     '<th>'+(isEN?'Ward':'Sectia')+'</th><th>'+(isEN?'Sample':'Proba')+'</th><th>'+(isEN?'Date':'Data')+'</th>'+
@@ -1181,7 +1222,7 @@ function _xdrTabAlerte(d,inRegistru,isEN){
       '<td><span class="bdg '+xdrClassCls(r.clasa)+'">'+esc(xdrClassLabel(r.clasa))+'</span>'+_xdrPdr28Badge(c,isEN)+'</td>'+
       '<td class="xdr-td">'+esc(_xdrSecName(r.section))+'</td>'+
       '<td class="xdr-td">'+esc(labSampleLabel(r.sample_type,CFG.lang==='en')||'—')+'</td>'+
-      '<td class="xdr-td">'+(r.date?fmtDate(r.date):'—')+'</td>'+
+      '<td class="xdr-td">'+(r.date?esc(fmtDate(r.date)):'—')+'</td>'+
       '<td>'+(c?c.catSensibile+' / '+c.nrTestate:'—')+'</td>'+
       '<td>'+(a?'<span class="bdg '+xdrStatusCls(a.status)+'">'+esc(xdrStatusLabel(a.status))+'</span>':'<span class="xdr-sub">'+(isEN?'not entered':'neinscris')+'</span>')+'</td>'+
       '<td class="act">'+(a
@@ -1203,7 +1244,7 @@ function _xdrTabPosibil(d,isEN){
   var pos=d.rezultate.filter(function(r){return r.clasa==='posibil_XDR'});
   if(!pos.length)return '<div class="es"><p>'+(isEN?'No isolate with an XDR-compatible profile and an incomplete antibiogram.':'Niciun izolat cu profil compatibil XDR si antibiograma incompleta.')+'</p></div>';
   var h='<div class="ib wrn"><span>'+
-    (isEN?'These isolates look extensively resistant, but the definition cannot be applied to them — either too few categories were tested, or the key categories are missing, or the batch records only resistances. <strong>They are not reported to '+cpv('authorities.publicHealthDir')+' in this state.</strong> Send the list below to the laboratory and ask for the missing categories.'
+    (isEN?'These isolates look extensively resistant, but the definition cannot be applied to them — either too few categories were tested, or the key categories are missing, or the batch records only resistances. <strong>They are not reported to '+esc(cpv('authorities.publicHealthDir'))+' in this state.</strong> Send the list below to the laboratory and ask for the missing categories.'
          :'Izolatele de mai jos par extensiv rezistente, dar definitia nu li se poate aplica — ori s-au testat prea putine categorii, ori lipsesc categoriile-cheie, ori lotul contine doar rezistentele. <strong>In starea asta nu se raporteaza la '+esc(phDir('n'))+'.</strong> Trimite lista laboratorului si cere categoriile care lipsesc.')+'</span></div>'+
     '<div class="xdr-actr"><button class="btn bo bsm" onclick="xdrExportPosibil()">'+
     (isEN?'Export the request (Excel)':'Export solicitarea (Excel)')+'</button></div>';
@@ -1213,7 +1254,7 @@ function _xdrTabPosibil(d,isEN){
   pos.forEach(function(r,i){
     var c=r.clasificare;
     h+='<tr><td>'+(i+1)+'</td><td>'+esc(r.nr_buletin||'—')+'</td><td><i>'+esc(r.organism)+'</i></td>'+
-      '<td class="xdr-td">'+esc(labSampleLabel(r.sample_type,CFG.lang==='en')||'—')+'</td><td class="xdr-td">'+(r.date?fmtDate(r.date):'—')+'</td>'+
+      '<td class="xdr-td">'+esc(labSampleLabel(r.sample_type,CFG.lang==='en')||'—')+'</td><td class="xdr-td">'+(r.date?esc(fmtDate(r.date)):'—')+'</td>'+
       '<td>'+c.nrTestate+' / '+c.nrTotal+'</td>'+
       '<td class="xdr-td">'+(c.cheieLipsa.length?esc(c.cheieLipsa.map(_xdrCatL).join(', ')):(r.poateConfirma?'—':(isEN?'(batch records only resistances)':'(lotul contine doar rezistentele)')))+'</td></tr>';
   });
@@ -1448,19 +1489,28 @@ function xdrAlertClassNow(r,dAn){
   var c=x&&x.clasificare&&x.clasificare.clasa;
   return (c&&r.clasa&&c!==r.clasa)?c:null;
 }
+// 1.2+ (Play) - alertele cu acelasi germen, la pacienti internati in acelasi timp (xdrPlayGroups); mai multe grupuri = pastile. Fara suprapuneri: nimic
+var _xdrPlayI=0;
+function _xdrPlayGo(i){_xdrPlayI=i;render()}
+function _xdrPlayHTML(alerte,isEN){
+  var G=xdrPlayGroups(alerte,A.year);if(!G.length)return plcHTML('xdr-play',null);
+  if(_xdrPlayI>=G.length)_xdrPlayI=0;
+  return (G.length>1?tabBar(G.map(function(g,i){return {id:i,label:esc(g.org),n:g.P.length,onclick:'_xdrPlayGo('+i+')'}}),_xdrPlayI,'pill','tb-inline'):'')+plcHTML('xdr-play',xdrPlay(G[_xdrPlayI],A.year,isEN));
+}
 function _xdrTabRegistru(alerte,isEN,dAn){
   if(!alerte.length){
     return '<div class="es"><p>'+(isEN?'The alert register is empty for ':'Registrul de alerte e gol pentru ')+A.year+'.</p>'+
-      '<p class="xdr-note">'+(isEN?'Entries are added from the “To report to '+cpv('authorities.publicHealthDir')+'” tab, with the classification already filled in — or by hand, for a case that did not come through the laboratory import.'
+      '<p class="xdr-note">'+(isEN?'Entries are added from the “To report to '+esc(cpv('authorities.publicHealthDir'))+'” tab, with the classification already filled in — or by hand, for a case that did not come through the laboratory import.'
         :'Inregistrarile se adauga din tabul „De raportat la '+esc(phDir('n'))+'", cu incadrarea deja completata — sau manual, pentru un caz care nu a venit prin importul de laborator.')+'</p>'+
       '<button class="btn bp" onclick="xdrEditAlert()">+ '+(isEN?'Manual entry':'Inregistrare manuala')+'</button></div>';
   }
   var h='<div class="xdr-bar">'+
     '<button class="btn bo bsm" onclick="xdrExportRegistru()">'+(isEN?'Export the register (Excel)':'Export registrul (Excel)')+'</button>'+
     '<button class="btn bp" onclick="xdrEditAlert()">+ '+(isEN?'Manual entry':'Inregistrare manuala')+'</button></div>';
+  h+=_xdrPlayHTML(alerte,isEN);
   h+='<div class="pn"><div class="pb xdr-scroll"><table class="dt"><thead><tr>'+
     '<th>#</th><th>'+(isEN?'Initials':'Initiale')+'</th><th>'+(isEN?'Organism':'Microorganism')+'</th><th>'+(isEN?'Class':'Incadrare')+'</th>'+
-    '<th>'+(isEN?'Ward':'Sectia')+'</th><th>'+(isEN?'Sampled':'Recoltat')+'</th><th>'+(isEN?'Reported to '+cpv('authorities.publicHealthDir'):'Raportat la '+esc(phDir('n')))+'</th>'+
+    '<th>'+(isEN?'Ward':'Sectia')+'</th><th>'+(isEN?'Sampled':'Recoltat')+'</th><th>'+(isEN?'Reported to '+esc(cpv('authorities.publicHealthDir')):'Raportat la '+esc(phDir('n')))+'</th>'+
     '<th>'+(isEN?'Status':'Status')+'</th><th>'+(isEN?'Actions':'Actiuni')+'</th></tr></thead><tbody>';
   alerte.slice().sort(function(a,b){return (b.date_sample||'').localeCompare(a.date_sample||'')}).forEach(function(r,i){
     h+='<tr><td>'+(i+1)+'</td>'+
@@ -1469,10 +1519,10 @@ function _xdrTabRegistru(alerte,isEN,dAn){
       '<td><span class="bdg '+xdrClassCls(r.clasa)+'">'+esc(_xdrAlertLabel(r))+'</span>'+
         (function(c){return c?'<br><span class="xdr-sub">'+(isEN?'Class under the current rule: ':'Incadrarea dupa regula de acum: ')+esc(xdrClassLabel(c))+'</span>':''})(xdrAlertClassNow(r,dAn))+'</td>'+
       '<td class="xdr-td">'+esc(_xdrSecName(r.section))+'</td>'+
-      '<td class="xdr-td">'+(r.date_sample?fmtDate(r.date_sample):'—')+'</td>'+
+      '<td class="xdr-td">'+(r.date_sample?esc(fmtDate(r.date_sample)):'—')+'</td>'+
       // Badge, nu text rosu: `--red` pe fundal de card da 3,76 in modul luminos, sub prag.
       // Perechea din `.bdg-r` e proiectata pentru asta si se inverseaza corect in modul intunecat.
-      '<td class="xdr-td">'+(r.date_dsp?fmtDate(r.date_dsp):'<span class="bdg bdg-r">'+(isEN?'not reported':'neraportat')+'</span>')+'</td>'+
+      '<td class="xdr-td">'+(r.date_dsp?esc(fmtDate(r.date_dsp)):'<span class="bdg bdg-r">'+(isEN?'not reported':'neraportat')+'</span>')+'</td>'+
       '<td><span class="bdg '+xdrStatusCls(r.status)+'">'+esc(xdrStatusLabel(r.status))+'</span></td>'+
       '<td class="act"><button onclick="xdrEditAlert('+_jsArg(r.id)+')" title="'+T('btn_edit')+'">&#9998;</button>'+
         '<button onclick="delRec(\'ipc_registry\','+_jsArg(r.id)+')" title="'+T('btn_delete')+'">'+ico('trash-2','solo')+'</button></td></tr>';
@@ -1577,7 +1627,7 @@ async function xdrEditAlert(id,pre){
       '<div class="fg"><label>'+(isEN?'Locality':'Localitate')+'</label><input id="f-xa-loc" value="'+esc(r.localitate||'')+'"></div></div>'+
 
     '<div class="fr3"><div class="fg"><label>'+(isEN?'Status':'Status')+' *</label><select id="f-xa-status">'+opt(XDR_STATUS,r.status||'initial')+'</select></div>'+
-      '<div class="fg"><label>'+(isEN?'First reported to '+cpv('authorities.publicHealthDir'):'Data raportarii initiale la '+esc(phDir('n')))+'</label><input type="date" id="f-xa-ddsp" value="'+esc(r.date_dsp||'')+'"></div>'+
+      '<div class="fg"><label>'+(isEN?'First reported to '+esc(cpv('authorities.publicHealthDir')):'Data raportarii initiale la '+esc(phDir('n')))+'</label><input type="date" id="f-xa-ddsp" value="'+esc(r.date_dsp||'')+'"></div>'+
       '<div class="fg"><label>'+(isEN?'Monitoring ended':'Data incheierii monitorizarii')+'</label><input type="date" id="f-xa-dclose" value="'+esc(r.date_close||'')+'"></div></div>'+
 
     '<div class="fr"><div class="fg"><label>'+(isEN?'Validated by':'Numele persoanei care a validat datele')+'</label><input id="f-xa-validat" value="'+esc(r.validat_de||'')+'"></div>'+

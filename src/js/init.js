@@ -56,7 +56,7 @@ function showUpdateBanner(d){
   var isEN=CFG.lang==='en';
   var actionBtn=isHttps
     ?(isEN?'<button class="btn bp bsm" onclick="forceUpdatePWA()">Update now</button>':'<button class="btn bp bsm" onclick="forceUpdatePWA()">Actualizeaza acum</button>')
-    :(isEN?'<button class="btn bp bsm" onclick="downloadUpdate(\''+esc(d.url)+'\',\''+esc(d.version)+'\')">Download now</button>':'<button class="btn bp bsm" onclick="downloadUpdate(\''+esc(d.url)+'\',\''+esc(d.version)+'\')">Descarca acum</button>');
+    :(isEN?'<button class="btn bp bsm" onclick="downloadUpdate('+_jsArg(d.url)+','+_jsArg(d.version)+')">Download now</button>':'<button class="btn bp bsm" onclick="downloadUpdate('+_jsArg(d.url)+','+_jsArg(d.version)+')">Descarca acum</button>');
   b.innerHTML=(isEN?'<div class="iub-f1-mw200"><strong>New version available (v'+esc(d.version)+')</strong>':'<div class="iub-f1-mw200"><strong>Versiune noua disponibila (v'+esc(d.version)+')</strong>')+
     (cl?' — <span class="iub-fs12">'+esc(cl)+'</span>':'')+
     '</div><div class="iub-dflex-g6-fsh0">'+
@@ -267,6 +267,7 @@ function showUpgradeNotice(fromVer,atcMig,tombMig,seedMig,dddIv){
   // fara una deschisa, o fereastra n-ar mai afla de stergerea bazei (resetul complet facut din alta fereastra: onversionchange -> _dbGone,
   // 0.27) si ar recrea-o goala la urmatoarea scriere. O conexiune in plus nu incetineste nimic (miile de conexiuni o faceau).
   try{window._dbSentinel=await odb()}catch(e){console.error('DB init error:',e)}
+  try{await windowRegister()}catch(e){}   // 1.3: asteapta un import CPIAAM in curs in alta fereastra (sync.js), inainte de a citi configurarea
   // Stocare PERSISTENTA: fara apelul asta, IndexedDB e best-effort si browserul o poate
   // EVACUA sub presiune de disc sau dupa neutilizare indelungata — pierdere totala de date,
   // fara avertisment, pentru userii care nu au fisier de sincronizare. Apelul nu deschide
@@ -325,6 +326,7 @@ function showUpgradeNotice(fromVer,atcMig,tombMig,seedMig,dddIv){
     // since last poll seed is missed until file changes again.
     restoreFileHandle().then(async ()=>{
       updateSyncIndicator();
+      if(typeof migGuideStartup==='function')migGuideStartup();   // 1.3: dupa importul unui backup CPIAAM din wizard, pasii care au ramas (dupa ce se stie daca e un fisier legat)
       if(_fileHandle){
         try{await _importFromHandle(_fileHandle,true)}catch(e){console.warn('Startup merge failed:',e)}
         // 0.25 (4) - fisierul comun se rescrie imediat fara cheie (altfel ar mai sta in el pana la urmatoarea modificare)

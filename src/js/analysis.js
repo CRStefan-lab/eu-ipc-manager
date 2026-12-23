@@ -38,10 +38,14 @@ function analyzeIAAM(ia,prevIa,deseuri,omZile,outbreaks,per,P,hd){
   const rate=ratePer1000(hR,zileSpit);const prevN=prevIa?prevIa.length:null;
   R.rate=rate;R.zileSpit=zileSpit; // expose for reports
   // 1.0 G5 (punctul 2a Fable): fraza de singular la un singur caz (verb si acord), in ambele limbi; pluralul ramane textul de pana acum
-  const _iaEn=n===1?'1 healthcare-associated infection (HAI) case, confirmed clinically and microbiologically, was identified and reported at '+CFG.hospital_name+'.'
-      :n+' healthcare-associated infection (HAI) cases, confirmed clinically and microbiologically, were identified and reported at '+CFG.hospital_name+'.',
-    _iaRo=n===1?'la nivelul '+CFG.hospital_name+' a fost identificat si raportat 1 caz de infectie asociata asistentei medicale (IAAM), confirmat clinic si microbiologic.'
-      :'la nivelul '+CFG.hospital_name+' au fost identificate si raportate '+n+(_roDe(n)?' de':'')+' cazuri de infectii asociate asistentei medicale (IAAM), confirmate clinic si microbiologic.';
+  // cate au un germen inregistrat; pana la 1.3 fraza spunea despre toate ca sunt „confirmate clinic si microbiologic”, fara sa verifice
+  const _g=ia.filter(iaamHasOrganism).length,
+    _gEn=!n?'':n===1?(_g?', with an identified organism':', with no identified organism'):_g===n?', all with an identified organism':', '+(_g||'none')+' with an identified organism',
+    _gRo=!n?'':n===1?(_g?', cu germen identificat':', fara germen identificat'):_g===n?', toate cu germen identificat':', '+(_g||'niciunul')+' cu germen identificat';
+  const _iaEn=n===1?'1 healthcare-associated infection (HAI) case was identified and reported at '+CFG.hospital_name+_gEn+'.'
+      :n+' healthcare-associated infection (HAI) cases were identified and reported at '+CFG.hospital_name+_gEn+'.',
+    _iaRo=n===1?'la nivelul '+CFG.hospital_name+' a fost identificat si raportat 1 caz de infectie asociata asistentei medicale (IAAM)'+_gRo+'.'
+      :'la nivelul '+CFG.hospital_name+' au fost identificate si raportate '+n+(_roDe(n)?' de':'')+' cazuri de infectii asociate asistentei medicale (IAAM)'+_gRo+'.';
   let intro=P?(isEN?'In '+P.en+', '+_iaEn:'In '+P.ro+', '+_iaRo):(isEN?'In '+A.year+(per?' ('+per+')':'')+', '+_iaEn:'In anul '+A.year+(per?' ('+per+')':'')+', '+_iaRo);
   if(rate!==null)intro+=(hPer&&hR!==n
     ?(isEN?' The calculated incidence rate is '+rate.toFixed(2)+'\u2030 (cases/1000 patient-days) on '+hPer+' ('+hR+' cases, the months with patient-days).':' Rata de incidenta calculata este de '+rate.toFixed(2).replace('.',',')+'\u2030 (cazuri/1000 zile-pacient) pe '+hPer+' ('+roNum(hR,'cazuri','caz')+', lunile cu zile-pacient).')
@@ -85,7 +89,7 @@ function analyzeIAAM(ia,prevIa,deseuri,omZile,outbreaks,per,P,hd){
     if(_nOut>0)R.insights.push(_nOut+(isEN?' outbreaks recorded in the Outbreaks module.':' focare inregistrate in modulul Focare.'));
     else if(!ia.some(r=>r.outbreak==='da'))R.insights.push(isEN?'No epidemiological outbreaks were identified.':'Nu s-au identificat focare epidemiologice.');
   }else{R.narrative.push(isEN?'No HAI cases were reported in this period.':'Nu au fost raportate cazuri IAAM in aceasta perioada.');}
-  if(mdr>0)R.recommendations.push(isEN?'Strengthen the Antibiotic Stewardship programme.':'Consolidarea programului de Antibiotic Stewardship.');
+  if(mdr>0)R.recommendations.push(isEN?'Strengthen the Antibiotic Stewardship programme.':'Consolidarea programului de utilizare judicioasa a antibioticelor.');
   if(n>0)R.recommendations.push(isEN?'Continue active HAI surveillance.':'Continuarea supravegherii active a IAAM.');
   R.recommendations.push(isEN?'Periodic staff training on HAI prevention.':'Instruirea periodica a personalului privind prevenirea IAAM.');
   return R;
@@ -451,6 +455,8 @@ function analyzeIAAMRich(data,totalOmZile){
   R.trends.monthlyMdr=monthlyTrend(ia,_getM,function(r){return r.mdr?1:0});
   // v0.7 - lunile care n-au venit inca: null (linia se opreste), nu 0
   if(data.lm!=null&&data.lm<12)[R.trends.monthly,R.trends.monthlyMdr].forEach(function(a){for(var i=data.lm;i<12;i++)if(!a[i])a[i]=null});
+  // 1.3 - lunile fara zile-pacient si fara cazuri: null, nu 0 (iaamMonthsEntered); la MDR, lunile cu cazuri raman masurate (0 MDR din N)
+  if(data.haP){var _cs=R.trends.monthly;R.trends.monthly=iaamMonthsEntered(_cs,data.haP);R.trends.monthlyMdr=R.trends.monthlyMdr.map(function(v,i){return R.trends.monthly[i]===null?null:v})}
   R.bySection=topByField(ia,function(r){return rSec(r.section)});
   R.byOrganism=topByField(ia,function(r){return r.organism});
   R.byInfType=topByField(ia,function(r){return typeof rInf==='function'?rInf(r.iaam_category||r.infection_type):(r.iaam_category||r.infection_type)});
@@ -458,10 +464,16 @@ function analyzeIAAMRich(data,totalOmZile){
   var rfAgg={};ia.forEach(function(r){(r.risk_factors||r.factors||[]).forEach(function(f){var n=typeof f==='string'?f:(f.name||f.id);if(!n)return;if(rfIsPrevAdm(n))n=RF_PREV_ADMISSION;rfAgg[n]=(rfAgg[n]||0)+1})});   // 0.40 M4: valoarea veche si cheia, un singur rand
   R.riskFactors=Object.keys(rfAgg).map(function(k){return{name:k,count:rfAgg[k],pct:ia.length?Math.round(rfAgg[k]/ia.length*100):0}}).sort(function(a,b){return b.count-a.count}).slice(0,10);
   if(R.kpis.rate!=null)R.benchmarks.push({label:isEN?'HAI rate /1000 patient-days':'Rata IAAM /1000 zile-pacient',userValue:Math.round(R.kpis.rate*100)/100,userUnit:'\u2030',bmKey:['iaam','rate_per_1000']});
-  R.benchmarks.push({label:isEN?'% MDR of all HAI':'% MDR din total IAAM',userValue:ia.length?Math.round(R.kpis.mdr/ia.length*1000)/10:0,userUnit:'%',bmKey:['iaam','mdr_percent']});
-  if(R.kpis.yoyDelta>2&&pl)R.insights.push({sev:'high',title:isEN?'Significant YoY increase':'Crestere semnificativa YoY',text:isEN?'The number of HAI cases increased by '+R.kpis.yoyDelta+' compared with the same period of the previous year ('+pl+': '+prevIa.length+' \u2192 '+ia.length+'). Assess whether this reflects improved active case finding or deteriorating conditions.':'Numarul cazurilor IAAM a crescut cu '+R.kpis.yoyDelta+' fata de aceeasi perioada a anului anterior ('+pl+': '+prevIa.length+' \u2192 '+ia.length+'). Evaluati daca reflecta imbunatatirea depistarii active sau deteriorarea conditiilor.'});
-  else if(R.kpis.yoyDelta>2)R.insights.push({sev:'high',title:isEN?'Significant YoY increase':'Crestere semnificativa YoY',text:isEN?'The number of HAI cases increased by '+R.kpis.yoyDelta+' compared with the previous year ('+prevIa.length+' \u2192 '+ia.length+'). Assess whether this reflects improved active case finding or deteriorating conditions.':'Numarul cazurilor IAAM a crescut cu '+R.kpis.yoyDelta+' fata de anul anterior ('+prevIa.length+' \u2192 '+ia.length+'). Evaluati daca reflecta imbunatatirea depistarii active sau deteriorarea conditiilor.'});
-  if(R.kpis.mdrPct>50)R.insights.push({sev:'high',title:'MDR dominant',text:R.kpis.mdrPct+(isEN?'% of the HAI cases with organisms that can be MDR are multidrug-resistant — priority: Antibiotic Stewardship + screening on admission.':'% din cazurile IAAM cu germeni care pot fi MDR sunt multirezistente — prioritar Antibiotic Stewardship + screening la internare.')});
+  // valoarea de referinta MDR e definita pe totalul IAAM: cu ea se compara aceeasi impartire, spusa pe rand (11 din 38), iar sub tabel sta procentul
+  // folosit in restul documentului (iaamMdrStats, din cazurile care pot fi MDR). Fara referinta, randul e direct procentul documentului.
+  var _bmM=typeof bmVal==='function'?bmVal('iaam','mdr_percent'):null;
+  if(ia.length&&_bmM){R.benchmarks.push({label:(isEN?'% MDR of all HAI':'% MDR din total IAAM')+' ('+R.kpis.mdr+(isEN?' of ':' din ')+ia.length+')',userValue:Math.round(R.kpis.mdr/ia.length*1000)/10,userUnit:'%',bmKey:['iaam','mdr_percent']});
+    if(_ms.elig)R.benchmarkNote=isEN?'The MDR reference is set on all HAI cases. Of the cases with organisms that can be MDR, '+R.kpis.mdr+' of '+_ms.elig+' are MDR ('+fnd(_ms.pct,1)+' %), the percentage used in the rest of the document.'
+      :'Referinta MDR e stabilita pe toate cazurile IAAM. Din cazurile cu germeni care pot fi MDR, '+R.kpis.mdr+' din '+_ms.elig+' sunt MDR ('+fnd(_ms.pct,1)+' %), procentul folosit in restul documentului.'}
+  else if(_ms.elig)R.benchmarks.push({label:isEN?'% MDR (of cases that can be MDR)':'% MDR (din cazurile care pot fi MDR)',userValue:R.kpis.mdrPct,userUnit:'%',bmKey:['iaam','mdr_percent']});
+  if(R.kpis.yoyDelta>2&&pl)R.insights.push({sev:'high',title:isEN?'Significant YoY increase':'Crestere semnificativa fata de anul anterior',text:isEN?'The number of HAI cases increased by '+R.kpis.yoyDelta+' compared with the same period of the previous year ('+pl+': '+prevIa.length+' \u2192 '+ia.length+'). Assess whether this reflects improved active case finding or deteriorating conditions.':'Numarul cazurilor IAAM a crescut cu '+R.kpis.yoyDelta+' fata de aceeasi perioada a anului anterior ('+pl+': '+prevIa.length+' \u2192 '+ia.length+'). Evaluati daca reflecta imbunatatirea depistarii active sau deteriorarea conditiilor.'});
+  else if(R.kpis.yoyDelta>2)R.insights.push({sev:'high',title:isEN?'Significant YoY increase':'Crestere semnificativa fata de anul anterior',text:isEN?'The number of HAI cases increased by '+R.kpis.yoyDelta+' compared with the previous year ('+prevIa.length+' \u2192 '+ia.length+'). Assess whether this reflects improved active case finding or deteriorating conditions.':'Numarul cazurilor IAAM a crescut cu '+R.kpis.yoyDelta+' fata de anul anterior ('+prevIa.length+' \u2192 '+ia.length+'). Evaluati daca reflecta imbunatatirea depistarii active sau deteriorarea conditiilor.'});
+  if(R.kpis.mdrPct>50)R.insights.push({sev:'high',title:'MDR dominant',text:R.kpis.mdrPct+(isEN?'% of the HAI cases with organisms that can be MDR are multidrug-resistant — priority: Antibiotic Stewardship + screening on admission.':'% din cazurile IAAM cu germeni care pot fi MDR sunt multirezistente — prioritar: utilizarea judicioasa a antibioticelor si screening la internare.')});
   if(R.bySection[0]&&R.bySection[0].val>=Math.max(1,ia.length*0.5))R.insights.push({sev:'medium',title:isEN?'Concentration in one ward':'Concentrare pe o sectie',text:isEN?R.bySection[0].val+'/'+ia.length+' cases in '+R.bySection[0].key+' — potential outbreak or local operational risk.':R.bySection[0].val+'/'+roNum(ia.length,'cazuri','caz')+' in '+R.bySection[0].key+' — focar potential sau risc operational local.'});
   return R;
 }
@@ -528,7 +540,7 @@ function findCorrelations(data){
   var totalDdd=atb.reduce(function(s,r){return s+_dddRec(r)},0);
   var watchReserve=atb.filter(function(r){var a=_awareRec(r);return a==='W'||a==='R'}).reduce(function(s,r){return s+_dddRec(r)},0);
   var wrPct=totalDdd>0?Math.round(watchReserve/totalDdd*100):0;
-  if(mdr>=3&&wrPct>=50)insights.push({sev:'high',title:isEN?'MDR \u00D7 antibiotic consumption correlation':'Corelatie MDR \u00D7 Consum antibiotice',text:isEN?mdr+' MDR cases + Watch+Reserve consumption '+wrPct+'% of total DDD — high selection pressure. Priority: Antibiotic Stewardship with J01D restriction and documented indication.':roNum(mdr,'cazuri MDR','caz MDR')+' + consum Watch+Reserve '+wrPct+'% din total DDD — presiune de selectie ridicata. Prioritar: Antibiotic Stewardship cu restrictie J01D si documentare indicatie.'});
+  if(mdr>=3&&wrPct>=50)insights.push({sev:'high',title:isEN?'MDR \u00D7 antibiotic consumption correlation':'Corelatie MDR \u00D7 Consum antibiotice',text:isEN?mdr+' MDR cases + Watch+Reserve consumption '+wrPct+'% of total DDD — high selection pressure. Priority: Antibiotic Stewardship with J01D restriction and documented indication.':roNum(mdr,'cazuri MDR','caz MDR')+' + consum Watch+Reserve '+wrPct+'% din total DDD — presiune de selectie ridicata. Prioritar: utilizarea judicioasa a antibioticelor, cu restrictie J01D si documentarea indicatiei.'});
   var audSec={};audits.forEach(function(a){var s=a.section||'';if(!s)return;if(!audSec[s])audSec[s]={sum:0,n:0};audSec[s].sum+=(+a.compliance_pct||0);audSec[s].n++});
   var probSec=[];Object.keys(audSec).forEach(function(s){var avg=audSec[s].n?Math.round(audSec[s].sum/audSec[s].n):0;if(avg<75&&iaSec[s])probSec.push({sec:rSec(s),avgAudit:avg,iaam:iaSec[s]})});
   if(probSec.length>0)insights.push({sev:'medium',title:isEN?'IPC audits \u00D7 HAI correlation':'Corelatie Audituri IPC \u00D7 IAAM',text:isEN?'Wards with IPC audits below 75% and active HAI: '+probSec.map(function(p){return p.sec+' ('+p.avgAudit+'% audit, '+p.iaam+' HAI)'}).join('; ')+'. Suggests the need for a targeted IPC intervention.':'Sectii cu audituri IPC sub 75% si IAAM activ: '+probSec.map(function(p){return p.sec+' ('+p.avgAudit+'% audit, '+p.iaam+' IAAM)'}).join('; ')+'. Sugereaza necesitatea interventiei IPC tinta.'});

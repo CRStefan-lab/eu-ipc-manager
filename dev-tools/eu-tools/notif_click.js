@@ -40,10 +40,10 @@ const N1 = 'Probe <b id="xss1">bold</b> & co', N2 = 'Doc <i id="xss2">x</i>', N3
   ok('clopotelul s-a deschis si are notificari', [r.open, r.items > 0], [true, true]);
   ok('niciun element injectat (#xss1, #xss2, #xss3) in pagina', r.inj, [false, false, false]);
   ok('numele apar ca text, cu etichetele vizibile; nicio eticheta b / i / img in lista', [r.text.indexOf('<b id="xss1">bold</b> & co') >= 0, r.text.indexOf('<i id="xss2">x</i>') >= 0, r.text.indexOf('<img id="xss3"') >= 0, r.bold], [true, true, true, 0]);
-  const box = await pg.evaluate(() => { const u = document.querySelector('#app-mn .dash-urgent-list'); const t = u ? u.innerText : '';
+  const box = await pg.evaluate(() => { const u = document.querySelector('#app-mn .az-al'); if (u) u.querySelectorAll('details').forEach(d => { d.open = true }); const t = u ? u.innerText : ''; // 1.3: alertele pliate se deschid
     return [t.indexOf('<b id="xss1">bold</b> & co') >= 0, t.indexOf('<img id="xss3"') >= 0, /&amp;|&lt;/.test(t)]; });
   // produsul biocid: pana la 1.0 G5 numele era escapat de doua ori in caseta („&lt;img …”), acum o data, la afisare
-  ok('caseta de alarme a dashboard-ului scrie numele ca text, o singura data escapate (termenul, produsul biocid; fara „&amp;” / „&lt;” vizibile)', box, [true, true, false]);
+  ok('alertele dashboard-ului scriu numele ca text, o singura data escapate (termenul, produsul biocid; fara „&amp;” / „&lt;” vizibile)', box, [true, true, false]);
   // 1.0 G5 (punctul 2a Fable): titlurile celor trei butoane din bara de sus urmeaza limba si DUPA o repornire, nu doar dupa toggleLang
   const TT = { en: ['Day/Night mode', 'Save data now', 'Save backup'], ro: ['Mod zi/noapte', 'Salveaza datele acum', 'Salvare back-up'] };
   for (const L of ['ro', 'en']) {

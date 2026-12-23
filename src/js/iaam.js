@@ -410,11 +410,11 @@ function openAbgModal(gIdx){
     grp.items.forEach(atb=>{
       const ex=g.susceptibility.find(s=>atcCanon(s.atb_code,s.atb_name)===atb.a);
       const chk=sel.has(atb.a);
-      h+='<label class="abgd-fs11"><input type="checkbox" class="abg-chk" data-atc="'+atb.a+'" data-name="'+esc(atb.n)+'" '+(chk?'checked':'')+' onchange="abgToggleAtb(this)"> '+esc(atbLabel(atb.a,atb.n))+' <span class="abgd-ctxtL-fs11">('+atb.a+')</span></label>';
+      h+='<label class="abgd-fs11"><input type="checkbox" class="abg-chk" data-atc="'+esc(atb.a)+'" data-name="'+esc(atb.n)+'" '+(chk?'checked':'')+' onchange="abgToggleAtb(this)"> '+esc(atbLabel(atb.a,atb.n))+' <span class="abgd-ctxtL-fs11">('+esc(atb.a)+')</span></label>';
       const rv=ex?ex.result:'';
-      h+='<div class="abg-radio"><label class="rs"><input type="radio" name="abg_'+atb.a+'" value="S" '+(rv==='S'?'checked':'')+' '+(chk?'':'disabled')+'>S</label></div>';
-      h+='<div class="abg-radio"><label class="ri"><input type="radio" name="abg_'+atb.a+'" value="I" '+(rv==='I'?'checked':'')+' '+(chk?'':'disabled')+'>I</label></div>';
-      h+='<div class="abg-radio"><label class="rr"><input type="radio" name="abg_'+atb.a+'" value="R" '+(rv==='R'?'checked':'')+' '+(chk?'':'disabled')+'>R</label></div>';
+      h+='<div class="abg-radio"><label class="rs"><input type="radio" name="abg_'+esc(atb.a)+'" value="S" '+(rv==='S'?'checked':'')+' '+(chk?'':'disabled')+'>S</label></div>';
+      h+='<div class="abg-radio"><label class="ri"><input type="radio" name="abg_'+esc(atb.a)+'" value="I" '+(rv==='I'?'checked':'')+' '+(chk?'':'disabled')+'>I</label></div>';
+      h+='<div class="abg-radio"><label class="rr"><input type="radio" name="abg_'+esc(atb.a)+'" value="R" '+(rv==='R'?'checked':'')+' '+(chk?'':'disabled')+'>R</label></div>';
     });
   });
   h+='</div></div>';
@@ -486,7 +486,7 @@ function abgFilterAtb(q){
   });
 }
 
-function renderAtbRows(){var isEN=CFG.lang==='en';if(_iaamAtb.length===0)return (isEN?'<div class="iaamd-ctxtL-fs12">No antibiotic added.</div>':'<div class="iaamd-ctxtL-fs12">Niciun antibiotic adaugat.</div>');let h=(isEN?'<table class="dt iaamd-fs12"><thead><tr><th>Antibiotic</th><th>Route</th><th>Start</th><th>Stop</th><th>Days</th><th class="iaamd-w30"></th></tr></thead><tbody>':'<table class="dt iaamd-fs12"><thead><tr><th>Antibiotic</th><th>Cale</th><th>Start</th><th>Stop</th><th>Zile</th><th class="iaamd-w30"></th></tr></thead><tbody>');_iaamAtb.forEach((a,i)=>{const days=calcDays(a.date_start,a.date_stop);h+='<tr><td><strong>'+atbLabel(a.atc,a.name)+'</strong><br><span class="iaamd-fs11-ctxtL">'+a.atc+'</span></td><td>'+a.route+'</td><td><input type="date" value="'+(a.date_start||'')+'" onblur="if(_iaamAtb['+i+'])_iaamAtb['+i+'].date_start=this.value;_refreshAtbDays()" class="iaamd-fs11-p2-bd1_solid_varbrd-r4"></td><td><input type="date" value="'+(a.date_stop||'')+'" onblur="if(_iaamAtb['+i+'])_iaamAtb['+i+'].date_stop=this.value;_refreshAtbDays()" class="iaamd-fs11-p2-bd1_solid_varbrd-r4"></td><td class="atb-days-'+i+'">'+(days||'—')+'</td><td><button onclick="removeIaamAtb('+i+')" class="btn bo bsm" aria-label="'+(isEN?'Remove':'Elimina')+'">'+ico('x','solo')+'</button></td></tr>'});h+='</tbody></table>';return h}
+function renderAtbRows(){var isEN=CFG.lang==='en';if(_iaamAtb.length===0)return (isEN?'<div class="iaamd-ctxtL-fs12">No antibiotic added.</div>':'<div class="iaamd-ctxtL-fs12">Niciun antibiotic adaugat.</div>');let h=(isEN?'<table class="dt iaamd-fs12"><thead><tr><th>Antibiotic</th><th>Route</th><th>Start</th><th>Stop</th><th>Days</th><th class="iaamd-w30"></th></tr></thead><tbody>':'<table class="dt iaamd-fs12"><thead><tr><th>Antibiotic</th><th>Cale</th><th>Start</th><th>Stop</th><th>Zile</th><th class="iaamd-w30"></th></tr></thead><tbody>');_iaamAtb.forEach((a,i)=>{const days=calcDays(a.date_start,a.date_stop);h+='<tr><td><strong>'+esc(atbLabel(a.atc,a.name))+'</strong><br><span class="iaamd-fs11-ctxtL">'+esc(a.atc)+'</span></td><td>'+esc(a.route)+'</td><td><input type="date" value="'+esc(a.date_start||'')+'" onblur="if(_iaamAtb['+i+'])_iaamAtb['+i+'].date_start=this.value;_refreshAtbDays()" class="iaamd-fs11-p2-bd1_solid_varbrd-r4"></td><td><input type="date" value="'+esc(a.date_stop||'')+'" onblur="if(_iaamAtb['+i+'])_iaamAtb['+i+'].date_stop=this.value;_refreshAtbDays()" class="iaamd-fs11-p2-bd1_solid_varbrd-r4"></td><td class="atb-days-'+i+'">'+(days||'—')+'</td><td><button onclick="removeIaamAtb('+i+')" class="btn bo bsm" aria-label="'+(isEN?'Remove':'Elimina')+'">'+ico('x','solo')+'</button></td></tr>'});h+='</tbody></table>';return h}
 function _refreshAtbDays(){_iaamAtb.forEach(function(a,i){var el=document.querySelector('.atb-days-'+i);if(el)el.textContent=calcDays(a.date_start,a.date_stop)||'\u2014'})}
 function addIaamAtb(){const sel=document.getElementById('f-atb-sel'),route=document.getElementById('f-atb-route');if(!sel||!sel.value)return;const opt=sel.options[sel.selectedIndex];_iaamAtb.push({atc:sel.value,name:CFG.lang==='en'?atbName(sel.value):opt.text.split(' (')[0],route:route?route.value:'IV',date_start:'',date_stop:''});sel.value='';document.getElementById('f-atb-rows').innerHTML=renderAtbRows()}
 function removeIaamAtb(i){_iaamAtb.splice(i,1);document.getElementById('f-atb-rows').innerHTML=renderAtbRows()}
@@ -506,6 +506,13 @@ const IAAM_SECTIONS=[
   {key:'discharge',name:'Externare si clasificare',nameEN:'Discharge & classification',req:true}
 ];
 var _iaamFilters={search:'',sec:'',mdr:'',compl:'',month:''};
+// 1.3 - cautarea din lista cazurilor, scoasa din rIAAM ca sa o citeasca si cautarea rapida (cauta.js): acelasi numar in caseta si in lista
+function iaamSearchHit(r,s){
+  const q=String(s||'').toLowerCase();
+  const fields=[r.patient_initials||'',r.patient||'',rSec(r.section),rInf(r.iaam_category||r.infection_type),
+    r.germeni&&r.germeni.length?r.germeni.map(g=>g.name).join(' '):'',r.organism||'',dpUseFo()?r.fo_number||'':'',r.reg_number||''];   // 0.26 (3) - fara FO, cautarea nu-l mai gaseste
+  return fields.some(x=>String(x).toLowerCase().includes(q));
+}
 var _iaamGermeni=[];// [{code,name,mdr}]
 var _iaamAtb=[];// [{atc,name,route,date_start,date_stop}]
 var _iaamStep=0,_iaamDraft={},_iaamEditId=null;
@@ -554,8 +561,8 @@ async function _iaamStoryHTML(allData,isEN){
   var P=[];
   // (1) cate cazuri, fata de aceleasi luni din anul trecut; fara zile-pacient, unde se introduc
   var ruled=allData.length-rc.length;
-  P.push((E?'<b>'+cases(cur.length)+'</b> recorded in '+per:'S-au inregistrat <b>'+cases(cur.length)+'</b> in '+per)+
-    (hasP?' ('+prev.length+' in '+perP+')':'')+(omzC>0?(E?', over '+fn(omzC)+' patient-days':', la '+fn(omzC)+' zile-pacient'):'')+'.'+
+  P.push((E?'<b>'+cases(cur.length)+'</b> recorded in '+esc(per):'S-au inregistrat <b>'+cases(cur.length)+'</b> in '+esc(per))+
+    (hasP?' ('+prev.length+' in '+esc(perP)+')':'')+(omzC>0?(E?', over '+fn(omzC)+' patient-days':', la '+fn(omzC)+' zile-pacient'):'')+'.'+
     (rate==null?(E?' Patient-days are missing: enter them in ':' Lipsesc zilele-pacient: se introduc in ')+stA("nav('statistici')",E?'Hospital Statistics':'Statistici Spital')+'.':'')+
     (ruled?(E?' Ruled-out cases ('+ruled+') are not counted.':' Cazurile infirmate ('+ruled+') nu se numara.'):''));
   // (2) unde: sectiile (legatura = filtrul sectiei) si infectiile cele mai frecvente, cate doua
@@ -583,6 +590,10 @@ async function _iaamStoryHTML(allData,isEN){
     {v:mdr,l:E?'with MDR organisms':'cu germeni MDR',st:mdr?'al':'',sub:ms_.elig?stPct(mdr,ms_.elig)+(E?' of '+ms_.elig+' that can be MDR':' din '+ms_.elig+' care pot fi MDR'):'',on:'_iaamStF(\'mdr\',\'da\')'},
     {v:inc,l:E?'incomplete forms':'fise incomplete',st:inc?'wn':'',sub:allData.length?(E?'average completion ':'completare medie ')+fnd(avg,1)+'%':'',on:'_iaamStF(\'compl\',\'incomplete\')'}]});
 }
+async function _iaamPlaySpec(allData,isEN){
+  const rc=iaamRateCases(allData),hp=await haPeriod(A.year,1,12),m=Math.max(dataLastMonth(rc,A.year),hp.none?0:Math.max.apply(null,hp.months));
+  return m?iaamPlay(rc,A.year,m,isEN):null;
+}
 async function rIAAM(el){
   const isEN=CFG.lang==='en';
   const allData=(await ga('iaam')).filter(r=>r.year===A.year).sort((a,b)=>a.month-b.month);
@@ -609,10 +620,7 @@ async function rIAAM(el){
     }
     if(skip!=='compl'&&f.compl==='complete'&&r.completion<100)return false;
     if(skip!=='compl'&&f.compl==='incomplete'&&r.completion>=100)return false;
-    if(f.search){const q=f.search.toLowerCase();
-      const fields=[r.patient_initials||'',r.patient||'',rSec(r.section),rInf(r.iaam_category||r.infection_type),
-        r.germeni&&r.germeni.length?r.germeni.map(g=>g.name).join(' '):'',r.organism||'',dpUseFo()?r.fo_number||'':'',r.reg_number||''];   // 0.26 (3) - fara FO, cautarea nu-l mai gaseste
-      if(!fields.some(x=>x.toLowerCase().includes(q)))return false}
+    if(f.search&&!iaamSearchHit(r,f.search))return false;
     return true;
   };
   const data=allData.filter(r=>_iaPass(r,f));
@@ -637,6 +645,8 @@ async function rIAAM(el){
   let h='';
   // 1.2 (povestea pe pagini) - povestea in locul cardurilor, deasupra cronologiei; fara niciun caz in an, ecranul gol al listei spune ce e de facut
   if(allData.length)h+=await _iaamStoryHTML(allData,isEN);
+  // 1.2+ (Play) - cazurile pe sectii de-a lungul anului, pana la ultima luna cu cazuri sau cu zile-pacient; se pliaza (starea ramane pe calculator)
+  h+=plcHTML('iaam-play',await _iaamPlaySpec(allData,isEN));
   // Timeline collapsible
   if(allData.length>0){
     var _tlHdrLabel=_tlMode==='year'?A.year:(MO[_tlGetMonth()-1]+' '+A.year);
@@ -688,12 +698,12 @@ async function rIAAM(el){
       const moFirst=!_bySeries||i===0||_ipRows[i-1].month!==r.month;
       return '<tr'+(_bySeries&&moFirst&&i>0?' class="iaam-mo-first"':'')+'><td><span class="iw-nav-dot iaam-dot '+dotCls+'"></span></td>'+
         '<td class="iaam-mo">'+(moFirst?(MO[r.month-1]||'?'):'')+'</td>'+
-        '<td class="iaam-reg">'+(r.reg_number||'—')+'</td>'+
-        '<td><strong>'+rSec(r.section)+'</strong><br><span class="iaam-sub iaam-cat" title="'+esc(rInf(r.iaam_category||r.infection_type))+'">'+rInf(r.iaam_category||r.infection_type)+'</span></td>'+
-        (_iaShowAttr?'<td class="iaam-attr'+(r.section_attribution&&r.section_attribution!==r.section?' on':'')+'">'+(r.section_attribution&&r.section_attribution!==r.section?rSec(r.section_attribution):'—')+'</td>':'')+
+        '<td class="iaam-reg">'+esc(r.reg_number||'—')+'</td>'+
+        '<td><strong>'+esc(rSec(r.section))+'</strong><br><span class="iaam-sub iaam-cat" title="'+esc(rInf(r.iaam_category||r.infection_type))+'">'+esc(rInf(r.iaam_category||r.infection_type))+'</span></td>'+
+        (_iaShowAttr?'<td class="iaam-attr'+(r.section_attribution&&r.section_attribution!==r.section?' on':'')+'">'+(r.section_attribution&&r.section_attribution!==r.section?esc(rSec(r.section_attribution)):'—')+'</td>':'')+
         '<td><strong>'+esc(germs)+'</strong>'+(r.mdr?' <span class="bdg bdg-r">MDR</span>':'')+'</td>'+
-        '<td class="iaam-pat">'+(r.patient_initials||r.patient||'—')+(r.fo_number&&dpUseFo()?'<br><span class="iaam-sub">'+(r.fo_number.toUpperCase().startsWith('FO')?'':(isEN?'MR: ':'FO: '))+esc(r.fo_number)+'</span>':'')+'</td>'+
-        '<td><span class="compl-badge '+complCls+'">'+comp+'%</span></td>'+
+        '<td class="iaam-pat">'+esc(r.patient_initials||r.patient||'—')+(r.fo_number&&dpUseFo()?'<br><span class="iaam-sub">'+(r.fo_number.toUpperCase().startsWith('FO')?'':(isEN?'MR: ':'FO: '))+esc(r.fo_number)+'</span>':'')+'</td>'+
+        '<td><span class="compl-badge '+complCls+'">'+esc(comp)+'%</span></td>'+
         // 1.0+ J4a (W2) - „Editeaza” cu text (actiunea de rand); fisa, ancheta, dublarea si stergerea raman iconite
         // 1.2 (paginile incarcate) - pe rand raman „Editeaza” si meniul „Mai mult”: fisa, ancheta, dublarea si stergerea, cu numele
         // scrise (inainte patru iconite fara text); handlerele neschimbate
@@ -707,6 +717,7 @@ async function rIAAM(el){
     '</tbody></table>'+_ipPag)+
   '</div></div>';
   el.innerHTML=h;
+  plcMount('iaam-play');
 }
 
 // ═══ IAAM WIZARD FUNCTIONS ═══
@@ -768,13 +779,13 @@ function renderIaamSection(step){
   case 0: // Patient data
     h='<div id="f-iaam-match-banner"></div>'+
       '<div class="fr"><div class="fg"><label>'+(isEN?'Patient initials</label><input id="f-pinit" value="':T('iaam_contact_initials')+' pacient</label><input id="f-pinit" value="')+esc(d.patient_initials||d.patient||'')+(isEN?'" placeholder="e.g. C.R." maxlength="10" oninput="checkIaamMatch(':'" placeholder="ex: C.R." maxlength="10" oninput="checkIaamMatch(')+_jsArg(_iaamEditId||null)+')"></div>'+
-      (isEN?'<div class="fg"><label>Date of birth</label><input type="date" id="f-dob" value="':'<div class="fg"><label>Data nasterii</label><input type="date" id="f-dob" value="')+(d.date_of_birth||'')+'" onchange="_iaamSyncAge(this.value);checkIaamMatch('+_jsArg(_iaamEditId||null)+')"></div></div>'+
+      (isEN?'<div class="fg"><label>Date of birth</label><input type="date" id="f-dob" value="':'<div class="fg"><label>Data nasterii</label><input type="date" id="f-dob" value="')+esc(d.date_of_birth||'')+'" onchange="_iaamSyncAge(this.value);checkIaamMatch('+_jsArg(_iaamEditId||null)+')"></div></div>'+
       // v13.54 - Figura 2 cere varsta in LUNI pentru sugarii sub 1 an. Campul de luni apare doar cand e cazul.
       (isEN?'<div class="fr4"><div class="fg"><label>Age</label><div class="iaamd-dflex-g5-aicenter">':'<div class="fr4"><div class="fg"><label>Varsta</label><div class="iaamd-dflex-g5-aicenter">')+
-        '<input type="number" id="f-age" value="'+(d.age||d.age===0?d.age:'')+'" min="0" max="120" class="iaamd-f1" oninput="_iaamToggleMonths()">'+
+        '<input type="number" id="f-age" value="'+(d.age||d.age===0?esc(d.age):'')+'" min="0" max="120" class="iaamd-f1" oninput="_iaamToggleMonths()">'+
         (isEN?'<span class="iaamd-fs11-ctxtL">years</span></div>':'<span class="iaamd-fs11-ctxtL">ani</span></div>')+
         '<div id="f-age-mo-wrap" style="display:'+(_iaamNeedsMonths(d)?'flex':'none')+';gap:5px;align-items:center;margin-top:4px">'+
-        '<input type="number" id="f-age-mo" value="'+(d.age_months||d.age_months===0?d.age_months:'')+'" min="0" max="11" class="iaamd-f1" placeholder="0-11">'+
+        '<input type="number" id="f-age-mo" value="'+(d.age_months||d.age_months===0?esc(d.age_months):'')+'" min="0" max="11" class="iaamd-f1" placeholder="0-11">'+
         (isEN?'<span class="iaamd-fs11-ctxtL">months</span></div></div>':'<span class="iaamd-fs11-ctxtL">luni</span></div></div>')+
       '<div class="fg"><label>Sex</label><select id="f-sex" onchange="checkIaamMatch('+_jsArg(_iaamEditId||null)+')"><option value="">—</option><option value="M" '+(d.sex==='M'?'selected':'')+'>M</option><option value="F" '+(d.sex==='F'?'selected':'')+'>F</option></select></div>'+
       '<div class="fg"><label>'+T('iaam_mediu')+'</label><select id="f-mediu"><option value="Urban" '+(d.mediu==='Urban'||!d.mediu?'selected':'')+'>'+T('iaam_urban')+'</option><option value="Rural" '+(d.mediu==='Rural'?'selected':'')+'>'+T('iaam_rural')+'</option></select></div>'+
@@ -791,9 +802,9 @@ function renderIaamSection(step){
       // 0.26 (3) - fara FO campul lipseste; la salvare valoarea veche ramane (case 1 din salvare)
       (dpUseFo()?(isEN?'<div class="fg"><label>Medical record no.</label><input id="f-fon" value="':'<div class="fg"><label>Nr. foaie observatie (FO)</label><input id="f-fon" value="')+esc(d.fo_number||'')+'" placeholder="optional"></div>':'')+'</div>'+
       (isEN?'<div class="fg"><label>Attending physician</label><input id="f-doc" value="':'<div class="fg"><label>Medic curant</label><input id="f-doc" value="')+esc(d.doctor||'')+'"></div>'+
-      (isEN?'<div class="fr3"><div class="fg"><label>Admission date</label><input type="date" id="f-dint" value="':'<div class="fr3"><div class="fg"><label>Data internarii</label><input type="date" id="f-dint" value="')+(d.date_admission||'')+'" onchange="autoCalcDays()" oninput="autoCalcDays()"></div>'+
-      (isEN?'<div class="fg"><label>Discharge date</label><input type="date" id="f-dext" value="':'<div class="fg"><label>Data externarii</label><input type="date" id="f-dext" value="')+(d.date_discharge||'')+'" onchange="autoCalcDays()" oninput="autoCalcDays()"></div>'+
-      (isEN?'<div class="fg"><label>Length of stay (days)</label><input type="number" id="f-nzi" value="':'<div class="fg"><label>Nr. zile internare</label><input type="number" id="f-nzi" value="')+(d.days||'')+'" min="0" class="iaamd-bgbg"><div id="f-days-info" class="iaamd-fs11-ctxtL-mt2">'+(d.date_admission&&d.date_discharge?(isEN?'Calculated automatically: '+calcDays(d.date_admission,d.date_discharge)+' days (editable)':'Calculat automat: '+calcDays(d.date_admission,d.date_discharge)+' zile (editabil)'):'')+'</div></div></div>'+
+      (isEN?'<div class="fr3"><div class="fg"><label>Admission date</label><input type="date" id="f-dint" value="':'<div class="fr3"><div class="fg"><label>Data internarii</label><input type="date" id="f-dint" value="')+esc(d.date_admission||'')+'" onchange="autoCalcDays()" oninput="autoCalcDays()"></div>'+
+      (isEN?'<div class="fg"><label>Discharge date</label><input type="date" id="f-dext" value="':'<div class="fg"><label>Data externarii</label><input type="date" id="f-dext" value="')+esc(d.date_discharge||'')+'" onchange="autoCalcDays()" oninput="autoCalcDays()"></div>'+
+      (isEN?'<div class="fg"><label>Length of stay (days)</label><input type="number" id="f-nzi" value="':'<div class="fg"><label>Nr. zile internare</label><input type="number" id="f-nzi" value="')+esc(d.days||'')+'" min="0" class="iaamd-bgbg"><div id="f-days-info" class="iaamd-fs11-ctxtL-mt2">'+(d.date_admission&&d.date_discharge?(isEN?'Calculated automatically: '+calcDays(d.date_admission,d.date_discharge)+' days (editable)':'Calculat automat: '+calcDays(d.date_admission,d.date_discharge)+' zile (editabil)'):'')+'</div></div></div>'+
       // v13.40 - diagnostice structurate: internare (text+cod), externare principal (text+cod), secundare (lista cu cod)
       // v13.44 - textarea (nu input) ca textul lung de diagnostic sa se vada complet (wrap)
       (isEN?'<div class="fr iaamd-aiflexstart"><div class="fg iaamd-f4"><label>Admission diagnosis</label><textarea id="f-dgi" rows="2" class="iaamd-resivertical-ffinherit">':'<div class="fr iaamd-aiflexstart"><div class="fg iaamd-f4"><label>Diagnostic internare</label><textarea id="f-dgi" rows="2" class="iaamd-resivertical-ffinherit">')+esc(d.diag_admission||'')+'</textarea></div>'+
@@ -812,9 +823,9 @@ function renderIaamSection(step){
   case 2: // Infection
     h=(isEN?'<div class="fg"><label>HAI category (ECDC case definitions)</label><select id="f-iaam-cat" onchange="_iaamOnsetRefresh()">':'<div class="fg"><label>Categorie IAAM (Anexa 9 ECDC)</label><select id="f-iaam-cat" onchange="_iaamOnsetRefresh()">')+iaamCatOpts(d.iaam_category||d.infection_type||'')+'</select></div>'+
       // v13.47 - debutul simptomatologiei precede confirmarea de laborator, deci sta primul in rand
-      (isEN?'<div class="fr3"><div class="fg"><label>Symptom onset date</label><input type="date" id="f-dsimpt" onchange="_iaamOnsetRefresh()" value="':'<div class="fr3"><div class="fg"><label>Data debut simptomatologie</label><input type="date" id="f-dsimpt" onchange="_iaamOnsetRefresh()" value="')+(d.date_symptom_onset||'')+(isEN?'"><small class="iaamd-ctxtL-fs11-dblock-mt2">First day with clinical signs</small></div>':'"><small class="iaamd-ctxtL-fs11-dblock-mt2">Prima zi cu semne clinice</small></div>')+
-      (isEN?'<div class="fg"><label>Confirmation date</label><input type="date" id="f-dconf" onchange="_iaamOnsetRefresh()" value="':'<div class="fg"><label>Data confirmarii</label><input type="date" id="f-dconf" onchange="_iaamOnsetRefresh()" value="')+(d.date_confirmed||'')+(isEN?'"><small class="iaamd-ctxtL-fs11-dblock-mt2">Laboratory confirmation</small></div>':'"><small class="iaamd-ctxtL-fs11-dblock-mt2">Confirmare laborator</small></div>')+
-      (isEN?'<div class="fg"><label>Date reported to IPC team</label><input type="date" id="f-drap" value="':'<div class="fg"><label>Data raportarii '+_team('g')+'</label><input type="date" id="f-drap" value="')+(d.date_reported||todayISO())+(isEN?'"><small class="iaamd-ctxtL-fs11-dblock-mt2">Date the IPC team was notified</small></div></div>':'"><small class="iaamd-ctxtL-fs11-dblock-mt2">Data la care '+_team('n')+' a fost notificat'+(_teamIsCpiaam()?'':'a')+'</small></div></div>')+
+      (isEN?'<div class="fr3"><div class="fg"><label>Symptom onset date</label><input type="date" id="f-dsimpt" onchange="_iaamOnsetRefresh()" value="':'<div class="fr3"><div class="fg"><label>Data debut simptomatologie</label><input type="date" id="f-dsimpt" onchange="_iaamOnsetRefresh()" value="')+esc(d.date_symptom_onset||'')+(isEN?'"><small class="iaamd-ctxtL-fs11-dblock-mt2">First day with clinical signs</small></div>':'"><small class="iaamd-ctxtL-fs11-dblock-mt2">Prima zi cu semne clinice</small></div>')+
+      (isEN?'<div class="fg"><label>Confirmation date</label><input type="date" id="f-dconf" onchange="_iaamOnsetRefresh()" value="':'<div class="fg"><label>Data confirmarii</label><input type="date" id="f-dconf" onchange="_iaamOnsetRefresh()" value="')+esc(d.date_confirmed||'')+(isEN?'"><small class="iaamd-ctxtL-fs11-dblock-mt2">Laboratory confirmation</small></div>':'"><small class="iaamd-ctxtL-fs11-dblock-mt2">Confirmare laborator</small></div>')+
+      (isEN?'<div class="fg"><label>Date reported to IPC team</label><input type="date" id="f-drap" value="':'<div class="fg"><label>Data raportarii '+esc(_team('g'))+'</label><input type="date" id="f-drap" value="')+esc(d.date_reported||todayISO())+(isEN?'"><small class="iaamd-ctxtL-fs11-dblock-mt2">Date the IPC team was notified</small></div></div>':'"><small class="iaamd-ctxtL-fs11-dblock-mt2">Data la care '+esc(_team('n'))+' a fost notificat'+(_teamIsCpiaam()?'':'a')+'</small></div></div>')+
       '<div id="f-onset-warn">'+_iaamOnsetHTML(d.date_admission,d.date_symptom_onset,d.date_confirmed,d.iaam_category||d.infection_type||'')+'</div>'+
       (isEN?'<div class="fg"><label>Infection site</label><input id="f-loc" value="':'<div class="fg"><label>Localizare infectie</label><input id="f-loc" value="')+esc(d.localization||'')+'"></div>'+
       (isEN?'<div class="fg"><label>Description of symptoms</label><textarea id="f-simpt-desc" rows="3" placeholder="Observed signs and symptoms (e.g. fever 38.5C, watery diarrhoea 5 stools/day, purulent wound discharge)">':'<div class="fg"><label>Descriere simptomatologie</label><textarea id="f-simpt-desc" rows="3" placeholder="Semne si simptome observate (ex: febra 38.5C, diaree apoasa 5 scaune/zi, secretie purulenta plaga)">')+esc(d.symptoms||'')+'</textarea></div>'+
@@ -825,7 +836,7 @@ function renderIaamSection(step){
       (isEN?'<div class="fr"><div class="fg"><label>Detection method</label><select id="f-dep"><option value="activa" ':'<div class="fr"><div class="fg"><label>Mod depistare</label><select id="f-dep"><option value="activa" ')+(d.detection==='activa'?'selected':'')+(isEN?'>Active (active surveillance)</option><option value="pasiva" ':'>Activa (supraveghere activa)</option><option value="pasiva" ')+(d.detection==='pasiva'?'selected':'')+(isEN?'>Passive (clinical symptoms)</option><option value="pps" ':'>Pasiva (simptomatologie clinica)</option><option value="pps" ')+(d.detection==='pps'?'selected':'')+(isEN?'>Point prevalence survey (PPS)</option><option value="screening" ':'>Studiu de prevalenta (PPS)</option><option value="screening" ')+(d.detection==='screening'?'selected':'')+'>Screening</option></select></div>'+
       (isEN?'<div class="fg"><label>Colonisation / Active infection</label><select id="f-act"><option value="infectie" ':'<div class="fg"><label>Colonizare / Infectie activa</label><select id="f-act"><option value="infectie" ')+(d.active_type!=='colonizare'?'selected':'')+(isEN?'>Active infection</option><option value="colonizare" ':'>Infectie activa</option><option value="colonizare" ')+(d.active_type==='colonizare'?'selected':'')+(isEN?'>Colonisation</option></select></div></div>':'>Colonizare</option></select></div></div>')+
       '<hr class="iaamd-bdnone-bt1_solid_varbrd-m18_0_14">'+
-      (isEN?'<div class="fg"><label>Clearance date (negative result)</label><input type="date" id="f-dneg" value="':'<div class="fg"><label>Data negativare</label><input type="date" id="f-dneg" value="')+(d.date_negativare||'')+(isEN?'"><small class="iaamd-dblock-mt4-ctxtL-fs11">Optional — date of the negative result confirming microbiological clearance</small></div>':'"><small class="iaamd-dblock-mt4-ctxtL-fs11">Optional — data buletinului negativ care confirma vindecarea microbiologica</small></div>')+
+      (isEN?'<div class="fg"><label>Clearance date (negative result)</label><input type="date" id="f-dneg" value="':'<div class="fg"><label>Data negativare</label><input type="date" id="f-dneg" value="')+esc(d.date_negativare||'')+(isEN?'"><small class="iaamd-dblock-mt4-ctxtL-fs11">Optional — date of the negative result confirming microbiological clearance</small></div>':'"><small class="iaamd-dblock-mt4-ctxtL-fs11">Optional — data buletinului negativ care confirma vindecarea microbiologica</small></div>')+
       (isEN?'<div class="fg"><label>Clearance test results</label>':'<div class="fg"><label>Buletine analize negativare</label>')+
       (()=>{if(!Array.isArray(_iaamDraft.bulletins_neg))_iaamDraft.bulletins_neg=[];return ''})()+
       '<div id="f-bulneg-list">'+renderBulletinNegRows()+'</div>'+
@@ -897,11 +908,11 @@ function renderIaamSection(step){
       '<div id="f-bio-list">'+renderBiocideUsedRows()+'</div>'+
     '</div>'+
     (isEN?'<div class="fg iaamd-mt12"><label>Suspected source</label><textarea id="f-src" rows="2">':'<div class="fg iaamd-mt12"><label>Sursa suspectata</label><textarea id="f-src" rows="2">')+esc(d.suspected_source||'')+'</textarea></div>'+
-    (isEN?'<div class="fg"><label>Other control measures (optional)</label><textarea id="f-ms" rows="2">':'<div class="fg"><label>Alte masuri de control (optional)</label><textarea id="f-ms" rows="2">')+(d.measures||[]).join('\n')+'</textarea></div>';}
+    (isEN?'<div class="fg"><label>Other control measures (optional)</label><textarea id="f-ms" rows="2">':'<div class="fg"><label>Alte masuri de control (optional)</label><textarea id="f-ms" rows="2">')+esc((d.measures||[]).join('\n'))+'</textarea></div>';}
     break;
   case 9: // Discharge & classification
     h=(isEN?'<div class="fg"><label>Status at discharge</label><select id="f-status-ext" onchange="toggleDecesFields()"><option value="">—</option><option value="Vindecat" '+(d.status_externare==='Vindecat'?'selected':'')+'>Cured</option><option value="Ameliorat" '+(d.status_externare==='Ameliorat'?'selected':'')+'>Improved</option><option value="Transferat" '+(d.status_externare==='Transferat'?'selected':'')+'>Transferred</option><option value="Decedat" '+(d.status_externare==='Decedat'?'selected':'')+'>Deceased</option></select></div>':'<div class="fg"><label>Status la externare</label><select id="f-status-ext" onchange="toggleDecesFields()"><option value="">—</option><option '+(d.status_externare==='Vindecat'?'selected':'')+'>Vindecat</option><option '+(d.status_externare==='Ameliorat'?'selected':'')+'>Ameliorat</option><option '+(d.status_externare==='Transferat'?'selected':'')+'>Transferat</option><option '+(d.status_externare==='Decedat'?'selected':'')+'>Decedat</option></select></div>')+
-      '<div class="fr"><div class="fg" id="f-deces-wrap" style="'+(d.status_externare==='Decedat'?'':'display:none')+(isEN?'"><label>Date of death</label><input type="date" id="f-deces-date" value="':'"><label>Data decesului</label><input type="date" id="f-deces-date" value="')+(d.date_deces||'')+'"></div></div>'+
+      '<div class="fr"><div class="fg" id="f-deces-wrap" style="'+(d.status_externare==='Decedat'?'':'display:none')+(isEN?'"><label>Date of death</label><input type="date" id="f-deces-date" value="':'"><label>Data decesului</label><input type="date" id="f-deces-date" value="')+esc(d.date_deces||'')+'"></div></div>'+
       '<div id="f-cauza-deces-wrap" style="'+(d.status_externare==='Decedat'?'':'display:none')+(isEN?'"><div class="fg"><label>Cause of death</label><div class="iaamd-dflex-fwwrap-g10-mt4">':'"><div class="fg"><label>Cauza decesului</label><div class="iaamd-dflex-fwwrap-g10-mt4">')+
       '<label><input type="radio" name="f-cauza-deces" value="IAAM" '+(d.cauza_deces==='IAAM'?'checked':'')+(isEN?' class="iaamd-accealarm"> HAI</label>':' class="iaamd-accealarm"> IAAM</label>')+
       '<label><input type="radio" name="f-cauza-deces" value="Posibil IAAM" '+(d.cauza_deces==='Posibil IAAM'?'checked':'')+(isEN?' class="iaamd-accewarn"> Possibly caused by HAI</label>':' class="iaamd-accewarn"> Posibil cauzata de IAAM</label>')+
@@ -927,12 +938,12 @@ function renderIaamSection(step){
       // v13.54 - Figura 2 din noul OMS cere validarea fisei de catre seful SPIAAM/CPIAAM (nume + data).
       // Fisa e completata de medicul curant; validarea e un act distinct, de aceea sta separat vizual.
       '<div class="fg iaamd-mt14-p12-bgbg-bd1_solid_varbrd-r8">'+
-        (isEN?'<label class="iaamd-b700">IPC team validation</label>':'<label class="iaamd-b700">Validare '+_team('s')+'</label>')+
-        (isEN?'<div class="iaamd-fs11-ctxtL-m4_0_8">The case form is completed by the attending physician and <strong>validated by the head of the IPC team</strong>. It appears on the form generated in Word.</div>':'<div class="iaamd-fs11-ctxtL-m4_0_8">Fisa de caz se completeaza de medicul curant si se <strong>valideaza de seful '+(_teamIsCpiaam()?'SPIAAM/CPIAAM':_team('g'))+'</strong>. Apare pe fisa generata in Word.</div>')+
+        (isEN?'<label class="iaamd-b700">IPC team validation</label>':'<label class="iaamd-b700">Validare '+esc(_team('s'))+'</label>')+
+        (isEN?'<div class="iaamd-fs11-ctxtL-m4_0_8">The case form is completed by the attending physician and <strong>validated by the head of the IPC team</strong>. It appears on the form generated in Word.</div>':'<div class="iaamd-fs11-ctxtL-m4_0_8">Fisa de caz se completeaza de medicul curant si se <strong>valideaza de seful '+(_teamIsCpiaam()?'SPIAAM/CPIAAM':esc(_team('g')))+'</strong>. Apare pe fisa generata in Word.</div>')+
         (isEN?'<div class="fr"><div class="fg"><label>Validated by</label><select id="f-valid-by"><option value="">— not validated —</option>':'<div class="fr"><div class="fg"><label>Validat de</label><select id="f-valid-by"><option value="">— nevalidat —</option>')+
           (CFG.personnel||[]).map(function(p){return '<option value="'+esc(p.name)+'"'+(d.validated_by===p.name?' selected':'')+'>'+esc(p.name)+(p.title?' ('+esc(p.title)+')':'')+'</option>'}).join('')+
         '</select></div>'+
-        (isEN?'<div class="fg"><label>Validation date</label><input type="date" id="f-valid-date" value="':'<div class="fg"><label>Data validarii</label><input type="date" id="f-valid-date" value="')+(d.validated_date||'')+'"></div></div>'+
+        (isEN?'<div class="fg"><label>Validation date</label><input type="date" id="f-valid-date" value="':'<div class="fg"><label>Data validarii</label><input type="date" id="f-valid-date" value="')+esc(d.validated_date||'')+'"></div></div>'+
       '</div>';
     break;
   }
@@ -1116,13 +1127,13 @@ function _renderRiskDetails(){
     '<div class="iaamd-mt8">';
   sel.forEach(function(name){
     const d=_rfDet(name);const k=_rfKey(name);
-    const esn=esc(name).replace(/'/g,"\\'");
+    const esn=_jsArg(name);
     h+='<div class="rfd-row">'+
       '<span class="rfd-name" title="'+esc(rfLabel(name,isEN))+'">'+esc(rfLabel(name,isEN))+'</span>'+   // 0.40 M4: cheia afisata in limba interfetei
-      '<input type="date" class="rfd-dt" value="'+(d.date_start||'')+(isEN?'" title="Start / insertion date" oninput="_rfSetDet(\'':'" title="Data inceput / inserare" oninput="_rfSetDet(\'')+esn+'\',\'date_start\',this.value)">'+
-      '<input type="date" class="rfd-dt" value="'+(d.date_stop||'')+(isEN?'" title="End / removal date" oninput="_rfSetDet(\'':'" title="Data sfarsit / suprimare" oninput="_rfSetDet(\'')+esn+'\',\'date_stop\',this.value)">'+
-      '<span class="rfd-days" id="rfd-days-'+k+'">'+_rfDaysLabel(name)+'</span>'+
-      '<input class="rfd-txt" value="'+esc(d.detail||'')+'" placeholder="'+esc(_rfPlaceholder(name))+'" oninput="_rfSetDet(\''+esn+'\',\'detail\',this.value)">'+
+      '<input type="date" class="rfd-dt" value="'+esc(d.date_start||'')+(isEN?'" title="Start / insertion date" oninput="_rfSetDet(':'" title="Data inceput / inserare" oninput="_rfSetDet(')+esn+',\'date_start\',this.value)">'+
+      '<input type="date" class="rfd-dt" value="'+esc(d.date_stop||'')+(isEN?'" title="End / removal date" oninput="_rfSetDet(':'" title="Data sfarsit / suprimare" oninput="_rfSetDet(')+esn+',\'date_stop\',this.value)">'+
+      '<span class="rfd-days" id="rfd-days-'+k+'">'+esc(_rfDaysLabel(name))+'</span>'+
+      '<input class="rfd-txt" value="'+esc(d.detail||'')+'" placeholder="'+esc(_rfPlaceholder(name))+'" oninput="_rfSetDet('+esn+',\'detail\',this.value)">'+
     '</div>';
   });
   h+='</div></div>';
@@ -1151,7 +1162,7 @@ function renderRiskSection(){
   let h='<div class="rf-checks">';
   pinned.forEach(f=>{
     const chk=selected.includes(f.name)?'checked':'';
-    h+='<label><input type="checkbox" '+chk+' onchange="toggleRiskFactor(\''+esc(f.name).replace(/'/g,"\\'")+'\',this.checked)"> '+esc(rfLabel(f.name,CFG.lang==='en'))+'</label>';
+    h+='<label><input type="checkbox" '+chk+' onchange="toggleRiskFactor('+_jsArg(f.name)+',this.checked)"> '+esc(rfLabel(f.name,CFG.lang==='en'))+'</label>';
   });
   h+='</div>';
   // Dropdown for unpinned
@@ -1172,7 +1183,7 @@ function renderRiskSection(){
   if(chipItems.length>0){
     h+='<div class="rf-chips">';
     chipItems.forEach(name=>{
-      h+='<span class="rf-chip">'+esc(rfLabel(name,CFG.lang==='en'))+'<button onclick="removeRiskChip(\''+esc(name).replace(/'/g,"\\'")+'\')">&times;</button></span>';
+      h+='<span class="rf-chip">'+esc(rfLabel(name,CFG.lang==='en'))+'<button onclick="removeRiskChip('+_jsArg(name)+')">&times;</button></span>';
     });
     h+='</div>';
   }
@@ -1224,7 +1235,7 @@ function renderComorbSection(){
   let h='<div class="rf-checks">';
   pinned.forEach(f=>{
     const chk=sel.includes(f.name)?'checked':'';
-    h+='<label><input type="checkbox" '+chk+' onchange="toggleComorb(\''+esc(f.name).replace(/'/g,"\\'")+'\',this.checked)"> '+esc(f.name)+'</label>';
+    h+='<label><input type="checkbox" '+chk+' onchange="toggleComorb('+_jsArg(f.name)+',this.checked)"> '+esc(f.name)+'</label>';
   });
   h+='</div>';
   const avail=unpinned.filter(f=>!sel.includes(f.name));
@@ -1241,7 +1252,7 @@ function renderComorbSection(){
   const chipItems=sel.filter(s=>!pinned.find(p=>p.name===s));
   if(chipItems.length>0){
     h+='<div class="rf-chips">';
-    chipItems.forEach(name=>{h+='<span class="rf-chip">'+esc(name)+'<button onclick="removeComorbChip(\''+esc(name).replace(/'/g,"\\'")+'\')">&times;</button></span>'});
+    chipItems.forEach(name=>{h+='<span class="rf-chip">'+esc(name)+'<button onclick="removeComorbChip('+_jsArg(name)+')">&times;</button></span>'});
     h+='</div>';
   }
   return h;
@@ -1286,7 +1297,7 @@ function renderDevicesSection(){
   let h='<div class="rf-checks">';
   pinned.forEach(f=>{
     const chk=sel.includes(f.name)?'checked':'';
-    h+='<label><input type="checkbox" '+chk+' onchange="toggleDevice(\''+esc(f.name).replace(/'/g,"\\'")+'\',this.checked)"> '+esc(f.name)+'</label>';
+    h+='<label><input type="checkbox" '+chk+' onchange="toggleDevice('+_jsArg(f.name)+',this.checked)"> '+esc(f.name)+'</label>';
   });
   h+='</div>';
   const avail=unpinned.filter(f=>!sel.includes(f.name));
@@ -1303,7 +1314,7 @@ function renderDevicesSection(){
   const chipItems=sel.filter(s=>!pinned.find(p=>p.name===s));
   if(chipItems.length>0){
     h+='<div class="rf-chips">';
-    chipItems.forEach(name=>{h+='<span class="rf-chip">'+esc(name)+'<button onclick="removeDeviceChip(\''+esc(name).replace(/'/g,"\\'")+'\')">&times;</button></span>'});
+    chipItems.forEach(name=>{h+='<span class="rf-chip">'+esc(name)+'<button onclick="removeDeviceChip('+_jsArg(name)+')">&times;</button></span>'});
     h+='</div>';
   }
   return h;
@@ -1398,8 +1409,8 @@ function renderContactRows(){
       ?(CFG.lang==='en'?'<span class="ctc-legacy" title="Interval entered as text in an earlier version. Fill in the dates alongside so that cases can be correlated.">':'<span class="ctc-legacy" title="Interval introdus ca text intr-o versiune anterioara. Completeaza datele alaturi pentru a putea corela cazurile.">')+esc(c.interval)+'</span>':'';
     return '<div class="contact-row"><input class="ci" value="'+esc(c.initials||'')+'" placeholder="'+T('iaam_contact_initials')+'" oninput="_iaamDraft.contacts['+i+'].initials=this.value">'+
     (dpUseFo()?'<input class="cfo" value="'+esc(c.fo||'')+'" placeholder="'+T('iaam_contact_fo')+'" oninput="_iaamDraft.contacts['+i+'].fo=this.value">':'')+
-    '<input type="date" class="cdt" value="'+(c.date_start||'')+(CFG.lang==='en'?'" title="Contact from" oninput="_ctcSetDate(':'" title="Contact de la" oninput="_ctcSetDate(')+i+',\'date_start\',this.value)">'+
-    '<input type="date" class="cdt" value="'+(c.date_stop||'')+(CFG.lang==='en'?'" title="Contact until" oninput="_ctcSetDate(':'" title="Contact pana la" oninput="_ctcSetDate(')+i+',\'date_stop\',this.value)">'+
+    '<input type="date" class="cdt" value="'+esc(c.date_start||'')+(CFG.lang==='en'?'" title="Contact from" oninput="_ctcSetDate(':'" title="Contact de la" oninput="_ctcSetDate(')+i+',\'date_start\',this.value)">'+
+    '<input type="date" class="cdt" value="'+esc(c.date_stop||'')+(CFG.lang==='en'?'" title="Contact until" oninput="_ctcSetDate(':'" title="Contact pana la" oninput="_ctcSetDate(')+i+',\'date_stop\',this.value)">'+
     '<input class="crm" value="'+esc(c.room||'')+'" placeholder="'+T('iaam_contact_room')+'" oninput="_iaamDraft.contacts['+i+'].room=this.value">'+
     legacy+
     '<button class="contact-del" onclick="removeContactRow('+i+')">&times;</button></div>';
@@ -1483,7 +1494,7 @@ function renderProcRows(){
   return arr.map((a,i)=>
     '<div class="iaamd-dflex-g6-mb6-aiflexstart">'+
     (CFG.lang==='en'?'<textarea placeholder="Procedure / surgical intervention" rows="2" oninput="_iaamDraft.procedures_list[':'<textarea placeholder="Procedura / interventie chirurgicala" rows="2" oninput="_iaamDraft.procedures_list[')+i+'].proc=this.value" class="iaamd-f4-resivertical-ffinherit">'+esc(a.proc||'')+'</textarea>'+
-    '<input type="date" value="'+(a.date||'')+'" oninput="_iaamDraft.procedures_list['+i+(CFG.lang==='en'?'].date=this.value" title="Intervention date" class="iaamd-w150">':'].date=this.value" title="Data interventiei" class="iaamd-w150">')+
+    '<input type="date" value="'+esc(a.date||'')+'" oninput="_iaamDraft.procedures_list['+i+(CFG.lang==='en'?'].date=this.value" title="Intervention date" class="iaamd-w150">':'].date=this.value" title="Data interventiei" class="iaamd-w150">')+
     '<button class="contact-del" onclick="removeProc('+i+')">&times;</button></div>'
   ).join('');
 }
@@ -1527,7 +1538,7 @@ function renderBulletinRows(){
   return arr.map((b,i)=>
     '<div class="iaamd-dflex-g6-mb6-aicenter">'+
     '<input placeholder="'+T('iaam_bulletin_nr')+'" value="'+esc(b.nr||'')+'" oninput="_iaamDraft.bulletins['+i+'].nr=this.value" class="iaamd-f1">'+
-    '<input type="date" value="'+(b.date||'')+'" oninput="_iaamDraft.bulletins['+i+'].date=this.value" class="iaamd-f1">'+
+    '<input type="date" value="'+esc(b.date||'')+'" oninput="_iaamDraft.bulletins['+i+'].date=this.value" class="iaamd-f1">'+
     '<button class="contact-del" onclick="removeBulletin('+i+')">&times;</button></div>'
   ).join('');
 }
@@ -1549,7 +1560,7 @@ function renderBulletinNegRows(){
   return arr.map((b,i)=>
     '<div class="iaamd-dflex-g6-mb6-aicenter">'+
     (CFG.lang==='en'?'<input placeholder="Result no." value="':'<input placeholder="Nr. buletin" value="')+esc(b.nr||'')+'" oninput="_iaamDraft.bulletins_neg['+i+'].nr=this.value" class="iaamd-f1">'+
-    '<input type="date" value="'+(b.date||'')+'" oninput="_iaamDraft.bulletins_neg['+i+'].date=this.value" class="iaamd-f1">'+
+    '<input type="date" value="'+esc(b.date||'')+'" oninput="_iaamDraft.bulletins_neg['+i+'].date=this.value" class="iaamd-f1">'+
     '<button class="contact-del" onclick="removeBulletinNeg('+i+')">&times;</button></div>'
   ).join('');
 }
@@ -1681,7 +1692,7 @@ async function _doIaamMatch(editId){
   matches.forEach(m=>{
     const germs=m.germeni&&m.germeni.length?m.germeni.map(g=>{let s=g.name;if(g.mdr&&g.mdr!=='Nu')s+=' ('+g.mdr+')';return s}).join(', '):(m.organism||'—');
     html+='<div class="iaamd-fs12-mt4-p4_8-bgbg-r4">'+
-      '<strong>'+m.year+'</strong>: '+rInf(m.iaam_category||m.infection_type)+', '+germs+', '+rSec(m.section)+
+      '<strong>'+esc(m.year)+'</strong>: '+esc(rInf(m.iaam_category||m.infection_type))+', '+esc(germs)+', '+esc(rSec(m.section))+
       (m.fo_number&&dpUseFo()?(isEN?', MR: ':', FO: ')+esc(m.fo_number):'')+
     '</div>';
   });
@@ -1846,7 +1857,6 @@ function _tlNextM(){
 // pista (_tlLane), cu liniile de luna si de trimestru („An”), weekendul estompat („Luna”) si „azi” ca linie rosie (rolul alarm). Antetul
 // imparte aceeasi latime pe zile (celula unei luni = zilele ei), deci pista si antetul au aceeasi geometrie. Pana la 0.42: celule de luna /
 // zi cu max-width, in „An” barele umpleau luni intregi.
-function _tlDayN(d){var x=d instanceof Date?d:(d?parseDate(d):null);return x&&!isNaN(x.getTime())?Math.round(Date.UTC(x.getFullYear(),x.getMonth(),x.getDate())/864e5):null}
 function _tlPos(date,start,end){var a=_tlDayN(start),b=_tlDayN(end),x=_tlDayN(date);if(a==null||b==null||x==null||b<a)return null;return Math.max(0,Math.min(100,(x-a)/(b-a+1)*100))}
 // intervalele unui caz, ca date: internarea (fara externare: pana azi doar in anul cazului, altfel ziua internarii — regula v13.46), infectia
 // (confirmarea → negativarea, altfel externarea, altfel o zi), antibioticele (primul start → ultimul stop; fara date: infectia → externarea)
@@ -1998,7 +2008,7 @@ function _renderTimeline(allData,isEN){
       h+=ico('triangle-alert')+'<b>'+clusters.length+' '+T('tl_clustere_susp')+':</b> ';
       clusters.forEach(function(cl){
         var isA=_tlActiveCluster&&_tlActiveCluster.key===cl.key;
-        h+='<span class="tl-cluster-link'+(isA?' active-cluster':'')+(cl.crossSection?' cross-sec':'')+'" title="'+esc((cl.sections||[]).join(', '))+(isEN?(cl.crossSection?' — DIFFERENT wards, check whether there is a real epidemiological link':' — same ward'):(cl.crossSection?' — sectii DIFERITE, verifica daca exista legatura epidemiologica reala':' — aceeasi sectie'))+'" onclick="_tlClickCluster(\''+cl.key.replace(/'/g,"\\'")+'\',\''+cl.ids.join(',')+'\')">'+esc(cl.pathogen)+' ('+cl.ids.length+(cl.crossSection?', '+(cl.sections||[]).length+(isEN?' wards':' sectii'):'')+')</span> ';
+        h+='<span class="tl-cluster-link'+(isA?' active-cluster':'')+(cl.crossSection?' cross-sec':'')+'" title="'+esc((cl.sections||[]).join(', '))+(isEN?(cl.crossSection?' — DIFFERENT wards, check whether there is a real epidemiological link':' — same ward'):(cl.crossSection?' — sectii DIFERITE, verifica daca exista legatura epidemiologica reala':' — aceeasi sectie'))+'" onclick="_tlClickCluster('+_jsArg(cl.key)+','+_jsArg(cl.ids.join(','))+')">'+esc(cl.pathogen)+' ('+cl.ids.length+(cl.crossSection?', '+(cl.sections||[]).length+(isEN?' wards':' sectii'):'')+')</span> ';
       });
     }
     h+='</div>';
@@ -2007,7 +2017,7 @@ function _renderTimeline(allData,isEN){
     if(!_tlActiveCluster&&!_tlShowOnly)h+='>';
     else if(_tlActiveCluster){
       var acl=clusters.find(function(c){return c.key===_tlActiveCluster.key});
-      h+=' style="display:flex"><b>'+T('tl_filtru')+':</b> '+(acl?esc(acl.pathogen):'?')+' \u2014 '+(acl?acl.ids.length:'?')+' '+T('tl_cazuri_in')+' '+(acl?acl.sections.join(', '):'?');
+      h+=' style="display:flex"><b>'+T('tl_filtru')+':</b> '+(acl?esc(acl.pathogen):'?')+' \u2014 '+(acl?acl.ids.length:'?')+' '+T('tl_cazuri_in')+' '+(acl?esc(acl.sections.join(', ')):'?');
       h+='<button class="tl-clear-btn" onclick="_tlClearAll()">&#10005; '+T('tl_arata_toate')+'</button>';
     } else if(_tlShowOnly){
       h+=' style="display:flex"><b>'+T('tl_filtru')+':</b> '+_tlChecked.size+' '+T('tl_selectate').toLowerCase();
@@ -2042,10 +2052,10 @@ function _renderTimeline(allData,isEN){
       if(c.st==='d')tD++;
       var catLabel='';
       try{var cl2=iaamCatLabel(c.r.iaam_category||c.r.infection_type);catLabel=cl2?cl2.split(' \u2014 ')[0]||cl2:''}catch(e){}
-      h+='<div class="tl-row"><div class="tl-row-cb"><input type="checkbox" data-id="'+c.r.id+'"'+(_tlChecked.has(c.r.id)?' checked':'')+' onchange="_tlCheck('+_jsArg(c.r.id)+')"></div>';
+      h+='<div class="tl-row"><div class="tl-row-cb"><input type="checkbox" data-id="'+esc(c.r.id)+'"'+(_tlChecked.has(c.r.id)?' checked':'')+' onchange="_tlCheck('+_jsArg(c.r.id)+')"></div>';
       h+='<div class="tl-row-info" onclick="editIAAM('+_jsArg(c.r.id)+')">';
       if(cm[c.r.id])h+='<div class="tl-cluster-dot"></div>';
-      h+='<span class="tl-r-id">'+(c.r.patient_initials||c.r.patient||'P-'+c.r.id)+'</span>';
+      h+='<span class="tl-r-id">'+(esc(c.r.patient_initials)||esc(c.r.patient)||'P-'+esc(c.r.id))+'</span>';
       h+='<span class="tl-r-type">'+esc(catLabel)+'</span>';
       if(c.hasMDR)h+='<span class="tl-mdr">MDR</span>';
       h+='</div>';
@@ -2160,7 +2170,7 @@ function _renderTimeline(allData,isEN){
     h+=ico('triangle-alert')+'<b>'+clusters.length+' '+T('tl_clustere_susp')+':</b> ';
     clusters.forEach(function(cl){
       var isA=_tlActiveCluster&&_tlActiveCluster.key===cl.key;
-      h+='<span class="tl-cluster-link'+(isA?' active-cluster':'')+(cl.crossSection?' cross-sec':'')+'" title="'+esc((cl.sections||[]).join(', '))+(isEN?(cl.crossSection?' — DIFFERENT wards, check whether there is a real epidemiological link':' — same ward'):(cl.crossSection?' — sectii DIFERITE, verifica daca exista legatura epidemiologica reala':' — aceeasi sectie'))+'" onclick="_tlClickCluster(\''+cl.key.replace(/'/g,"\\'")+'\',\''+cl.ids.join(',')+'\')">'+esc(cl.pathogen)+' ('+cl.ids.length+(cl.crossSection?', '+(cl.sections||[]).length+(isEN?' wards':' sectii'):'')+')</span> ';
+      h+='<span class="tl-cluster-link'+(isA?' active-cluster':'')+(cl.crossSection?' cross-sec':'')+'" title="'+esc((cl.sections||[]).join(', '))+(isEN?(cl.crossSection?' — DIFFERENT wards, check whether there is a real epidemiological link':' — same ward'):(cl.crossSection?' — sectii DIFERITE, verifica daca exista legatura epidemiologica reala':' — aceeasi sectie'))+'" onclick="_tlClickCluster('+_jsArg(cl.key)+','+_jsArg(cl.ids.join(','))+')">'+esc(cl.pathogen)+' ('+cl.ids.length+(cl.crossSection?', '+(cl.sections||[]).length+(isEN?' wards':' sectii'):'')+')</span> ';
     });
   }
   h+='</div>';
@@ -2170,7 +2180,7 @@ function _renderTimeline(allData,isEN){
   if(!_tlActiveCluster&&!_tlShowOnly)h+='>';
   else if(_tlActiveCluster){
     var acl=clusters.find(function(c){return c.key===_tlActiveCluster.key});
-    h+=' style="display:flex"><b>'+T('tl_filtru')+':</b> '+(acl?esc(acl.pathogen):'?')+' \u2014 '+(acl?acl.ids.length:'?')+' '+T('tl_cazuri_in')+' '+(acl?acl.sections.join(', '):'?');
+    h+=' style="display:flex"><b>'+T('tl_filtru')+':</b> '+(acl?esc(acl.pathogen):'?')+' \u2014 '+(acl?acl.ids.length:'?')+' '+T('tl_cazuri_in')+' '+(acl?esc(acl.sections.join(', ')):'?');
     h+='<button class="tl-clear-btn" onclick="_tlClearAll()">&#10005; '+T('tl_arata_toate')+'</button>';
   } else if(_tlShowOnly){
     h+=' style="display:flex"><b>'+T('tl_filtru')+':</b> '+_tlChecked.size+' '+T('tl_selectate').toLowerCase();
@@ -2212,10 +2222,10 @@ function _renderTimeline(allData,isEN){
     var catLabel='';
     try{var cl2=iaamCatLabel(c.r.iaam_category||c.r.infection_type);catLabel=cl2?cl2.split(' \u2014 ')[0]||cl2:''}catch(e){}
 
-    h+='<div class="tl-row"><div class="tl-row-cb"><input type="checkbox" data-id="'+c.r.id+'"'+(_tlChecked.has(c.r.id)?' checked':'')+' onchange="_tlCheck('+_jsArg(c.r.id)+')"></div>';
+    h+='<div class="tl-row"><div class="tl-row-cb"><input type="checkbox" data-id="'+esc(c.r.id)+'"'+(_tlChecked.has(c.r.id)?' checked':'')+' onchange="_tlCheck('+_jsArg(c.r.id)+')"></div>';
     h+='<div class="tl-row-info" onclick="editIAAM('+_jsArg(c.r.id)+')">';
     if(cm[c.r.id])h+='<div class="tl-cluster-dot"></div>';
-    h+='<span class="tl-r-id">'+(c.r.patient_initials||c.r.patient||'P-'+c.r.id)+'</span>';
+    h+='<span class="tl-r-id">'+(esc(c.r.patient_initials)||esc(c.r.patient)||'P-'+esc(c.r.id))+'</span>';
     h+='<span class="tl-r-type">'+esc(catLabel)+'</span>';
     if(c.hasMDR)h+='<span class="tl-mdr">MDR</span>';
     h+='</div>';

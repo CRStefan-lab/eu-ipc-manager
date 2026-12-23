@@ -163,14 +163,14 @@ const recs = (p, reg) => p.evaluate(async g => (await ga('atp')).filter(r => r.r
       return { shown, sorted: shown.slice().sort((a, b) => a.localeCompare(b)), same: before === JSON.stringify(CFG.probe_types),
         idxOk: el ? [...el.querySelectorAll('.tag')].every(t => { const i = +t.querySelector('[onclick^="renameProbe("]').getAttribute('onclick').match(/\d+/)[0]; const p = CFG.probe_types[i]; return (typeof p === 'string' ? p : p.name) === t.firstChild.textContent }) : false } });
     ok('Configurare: tipurile de proba afisate alfabetic, fiecare cu indexul real, lista salvata neatinsa', [cfgOrd.shown.length > 5, JSON.stringify(cfgOrd.shown) === JSON.stringify(cfgOrd.sorted), cfgOrd.idxOk, cfgOrd.same], [true, true, true, true]);
-    // ── dashboard, „Situatia”, cardul „Autocontrol pe metode”: randul testelor de proteine (0.37, commit 2; dashboard 14.12.2026: randul din panoul
+    // ── dashboard, „Situatia”, tabelul indicatorilor (1.3): randul testelor de proteine (0.37, commit 2; dashboard 14.12.2026: randul din panoul
     // „Perioada aceasta” a iesit, ramane cel din card, cu procentul de conformitate si numarul testelor) ──
     const st = await p.evaluate(async () => { const l = (await ga('atp')).filter(r => r.year === 2026 && atpTestType(r) === 'protein'); return { n: l.length, nc: l.filter(r => atpVerdict(r) === 'neconform').length, conf: l.filter(r => atpVerdict(r) === 'conform').length } });
     await p.evaluate(() => { A.year = 2026; CFG.dash_view = 'situatia'; nav('dashboard') }); await p.waitForTimeout(1200);
-    const drow = await p.evaluate(() => { const L = _acFamName('prot', CFG.lang === 'en'); const r = document.querySelector('.acm-row[onclick=\'_acGoFam("prot")\']'); return r ? { L: L, t: r.innerText.replace(/\s+/g, ' '), dw: r.closest('[data-dw]').getAttribute('data-dw'), av: r.classList.contains('dp-av') } : null });
+    const drow = await p.evaluate(() => { const L = _acFamName('prot', CFG.lang === 'en'); const r = document.querySelector('.sit-tb tr[data-k="prot"]'); return r ? { L: L, t: r.innerText.replace(/\s+/g, ' '), dw: r.getAttribute('data-dw') } : null });
     // 0.39 T9b - eticheta randului vine din _acFamName('prot') (T6), nu scrisa aici: aceeasi sursa ca pagina
-    ok('dashboard („Situatia”): randul testelor de proteine din „Autocontrol pe metode” („<_acFamName(prot)>”, numarul testelor), cheia acMethods, chihlimbar la neconformitati',
-      drow && [drow.t.indexOf(drow.L) === 0 && new RegExp(' ' + st.n + ' ').test(drow.t + ' '), drow.dw, drow.av], [true, 'acMethods', st.nc > 0]);
+    ok('dashboard („Situatia”): randul testelor de proteine din tabel („<_acFamName(prot)>”, numarul testelor, neconformele), cheia acMethods',
+      drow && [drow.t.indexOf(drow.L) === 0 && new RegExp(' ' + st.n + ' ').test(drow.t + ' '), drow.dw, st.nc > 0 === new RegExp(', ' + st.nc + ' ').test(drow.t)], [true, 'acMethods', true]);
     // ── Word: Analiza Autocontrol, ATP-ul numara doar ATP; proteinele au rand si sectiune proprii ──
     const nAtp = await p.evaluate(async () => (await ga('atp')).filter(r => r.year === 2026 && atpTestType(r) === 'atp').length);
     await p.evaluate(() => nav('rapoarte')); await p.waitForTimeout(900);
@@ -184,16 +184,17 @@ const recs = (p, reg) => p.evaluate(async g => (await ga('atp')).filter(r => r.r
   {
     await p.evaluate(async () => { if (CFG.lang !== 'en') await toggleLang(); A.year = 2026; setAutoQ('all'); nav('autocontrol') }); await p.waitForTimeout(800);
     await p.evaluate(() => { setAutoType('micro') }); await p.waitForTimeout(900);
-    const lay = await p.evaluate(() => { const mn = document.getElementById('app-mn'), hdr = mn.querySelector('.ac-chart-hdr'), mx = mn.querySelector('.ac-matrix');
-      return { hdr: hdr ? hdr.innerText.trim() : null, before: !!(hdr && mx && (hdr.compareDocumentPosition(mx) & Node.DOCUMENT_POSITION_FOLLOWING)), sel: !!document.getElementById('ac-grp'), chart: !!window._acChart } });   // 0.38 P6: in editia EU lista Structuri e in randul perioadei (D3)
+    const lay = await p.evaluate(() => { const mn = document.getElementById('app-mn'), hdr = mn.querySelector('.ch-card:not(.plc) .chh'), mx = mn.querySelector('.ac-matrix');
+      return { hdr: hdr ? hdr.innerText.trim() : null, before: !!(hdr && mx && (hdr.compareDocumentPosition(mx) & Node.DOCUMENT_POSITION_FOLLOWING)), sel: !!document.getElementById('ac-grp'), chart: mn.querySelectorAll('.ch-card:not(.plc) button.chl-r').length > 0 } });   // 0.38 P6: in editia EU lista Structuri e in randul perioadei (D3)
     const GS = '#ac-grp';
     {   // 0.38 R: ambele editii (CPIAAM 14.22 are graficul primul, deschis, cu lista Structuri)
-      ok(ed.toUpperCase() + ': graficul e primul (inaintea matricei), deschis, cu lista de structuri si titlul care spune ce numara', [lay.before, lay.chart, lay.sel, /Microbiological samples by sample type \(quality control register; ATP and protein residue tests are a separate register\)/.test(lay.hdr || '')], [true, true, true, true]);
+      ok(ed.toUpperCase() + ': graficul e primul (inaintea matricei), cu randuri care se apasa, lista de structuri si randul care spune ce numara', [lay.before, lay.chart, lay.sel, /Microbiological samples by type, in the chosen period/.test(lay.hdr || '')], [true, true, true, true]);
       for (const g of ['all', 'spital', 'ambul', 'spzi']) {
         await p.selectOption(GS, g); await p.waitForTimeout(900);
         const r = await p.evaluate(async g => { const pts = (CFG.probe_types || []).map(x => x.id), secs = (CFG.sections || []).filter(s => g === 'all' || secGroupOf(s) === g).map(s => s.id);
           const want = (await ga('autocontrol')).filter(x => x.year === 2026 && pts.indexOf(x.probe_type) >= 0 && secs.indexOf(x.section) >= 0).length;
-          const c = window._acChart; const got = c && document.getElementById('ac-type-chart').style.display !== 'none' ? c.data.datasets.reduce((a, d) => a + d.data.reduce((x, y) => x + y, 0), 0) : 0;
+          // 1.2+ (graficele): cifra scrisa pe rand, „9 of 108”; suma celor doua numere = neconformele si totalul reale
+          let got = 0; document.querySelectorAll('#app-mn .ch-card:not(.plc) .chl-v').forEach(v => { const m = v.innerText.match(/of (\d+)/); if (m) got += +m[1]; });
           return { want, got, sel: document.getElementById('ac-grp').value } }, g);
         ok(ed.toUpperCase() + ': grupa „' + g + '” — graficul numara probele microbiologice ale structurilor din grupa (' + r.want + ')', [r.sel, r.got], [g, r.want]);
       }
@@ -211,7 +212,7 @@ const recs = (p, reg) => p.evaluate(async g => (await ga('atp')).filter(r => r.r
         const caut = await p.evaluate(() => [...document.querySelectorAll('#app-mn table.dt tbody tr')].filter(t => /Trace \(borderline\)/.test(t.innerText)).map(t => (t.innerText.match(/\b(NC|C) !/) || [''])[0]));
         const st = await p.evaluate(async () => { const l = (await ga('atp')).filter(r => r.year === 2026 && atpTestType(r) === 'protein'); return { conf: l.filter(r => atpVerdict(r) === 'conform').length, nc: l.filter(r => atpVerdict(r) === 'neconform').length, caut: l.filter(r => atpIsCaution(r)).length } });
         await p.evaluate(() => { CFG.dash_view = 'situatia'; nav('dashboard') }); await p.waitForTimeout(1000);
-        const drow = await p.evaluate(() => { const r = document.querySelector('.acm-row[onclick=\'_acGoFam("prot")\']'); return r ? r.innerText.replace(/\s+/g, ' ') : '' });
+        const drow = await p.evaluate(() => { const r = document.querySelector('.sit-tb tr[data-k="prot"]'); return r ? r.innerText.replace(/\s+/g, ' ') : '' });
         await p.evaluate(() => nav('rapoarte')); await p.waitForTimeout(900);
         const d = await docText(p, '#app-mn button.btn.bp[onclick^="genWord(genAnalizaAutoWord,"]');
         return { caut, kp, st, drow, word: (d.text.match(/of which trace \(borderline\) \d+ \(counted as [^;]+;/) || [''])[0] } };
@@ -225,7 +226,7 @@ const recs = (p, reg) => p.evaluate(async g => (await ga('atp')).filter(r => r.r
       ok('debifat: atentie = conform cu avertisment (insigna „C !”, nota Word „counted as compliant with a warning”), istoricul recalculat',
         [s2.caut.length === s1.caut.length && s2.caut.every(x => x === 'C !'), /counted as compliant with a warning/.test(s2.word), s2.st.conf === s1.st.conf + s1.st.caut, s2.st.nc === s1.st.nc - s1.st.caut], [true, true, true, true]);
       // dashboard 14.12.2026: randul din „Perioada aceasta” a iesit; procentul din „Autocontrol pe metode” urmeaza setarea (acFamCount -> atpVerdict)
-      ok('procentul povestii si randul din „Autocontrol pe metode” se schimba cu setarea', [s1.kp !== s2.kp, s1.drow !== '' && s1.drow !== s2.drow], [true, true]);
+      ok('procentul povestii si randul din tabelul „Situatiei” se schimba cu setarea', [s1.kp !== s2.kp, s1.drow !== '' && s1.drow !== s2.drow], [true, true]);
       await p.evaluate(async () => { _cfgTab = 'dateintro'; nav('config') }); await p.waitForTimeout(900);
       await p.evaluate(() => document.getElementById('cfg-prot-nc').click()); await p.waitForTimeout(600);
       ok('bifat la loc: CFG.prot_attention_nc = true', await p.evaluate(() => CFG.prot_attention_nc), true);

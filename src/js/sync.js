@@ -18,16 +18,20 @@ async function forgetFileHandle(){try{const db=await _fhDB();const tx=_txClose(d
 async function saveFileHandle(fh){try{const db=await _fhDB();const tx=_txClose(db,db.transaction('handles','readwrite'));tx.objectStore('handles').put(fh,'syncFile');await new Promise((ok,no)=>{tx.oncomplete=ok;tx.onerror=no})}catch(e){console.warn('saveFileHandle:',e)}}
 async function loadFileHandle(){try{const db=await _fhDB();return new Promise((ok,no)=>{const tx=_txClose(db,db.transaction('handles','readonly'));const r=tx.objectStore('handles').get('syncFile');r.onsuccess=()=>ok(r.result||null);r.onerror=()=>ok(null)})}catch(e){return null}}
 async function restoreFileHandle(){
-  const fh=await loadFileHandle();if(!fh)return;
+  const _g=_syncGen,fh=await loadFileHandle();if(!fh)return;
+  // 1.3: numele aratat e al fisierului tinut minte (la el duce clicul); pana la 1.2 un backup al aplicatiei vechi, incarcat aici, il inlocuia cu numele fisierului lui
+  if(fh.name&&CFG.sync_file_name&&CFG.sync_file_name!==fh.name){CFG.sync_file_name=fh.name;try{await saveCfg(true,true)}catch(e){}}
   try{
     const perm=await fh.queryPermission({mode:'readwrite'});
+    if(_g!==_syncGen)return;   // 1.3: deconectat intre timp (syncUnlink)
     if(perm==='granted'){_fileHandle=fh;updateSyncIndicator();return}
     // requestPermission needs user gesture — try it, but if it fails
     // the yellow pill + click handler (syncReconnect) will handle it
     try{
       const req=await fh.requestPermission({mode:'readwrite'});
+      if(_g!==_syncGen)return;
       if(req==='granted'){_fileHandle=fh;updateSyncIndicator();return}
-    }catch(e2){}
+    }catch(e2){if(_g!==_syncGen)return}
     // Still not granted — save filename for yellow pill display
     if(!CFG.sync_file_name&&fh.name){CFG.sync_file_name=fh.name;await saveCfg()}
     updateSyncIndicator();
@@ -37,6 +41,15 @@ async function restoreFileHandle(){
 var _attDirHandle=null;
 async function saveAttDirHandle(h){try{const db=await _fhDB();const tx=_txClose(db,db.transaction('handles','readwrite'));tx.objectStore('handles').put(h,'attDir');await new Promise((ok,no)=>{tx.oncomplete=ok;tx.onerror=no})}catch(e){console.warn('saveAttDirHandle:',e)}}
 async function loadAttDirHandle(){try{const db=await _fhDB();return new Promise((ok,no)=>{const tx=_txClose(db,db.transaction('handles','readonly'));const r=tx.objectStore('handles').get('attDir');r.onsuccess=()=>ok(r.result||null);r.onerror=()=>ok(null)})}catch(e){return null}}
+// 1.3 - fisierul de sincronizare propriu, ca nume: cel legat, altfel cel tinut minte (asteapta permisiunea browserului), altfel numele din configurare,
+// daca nu e al unui fisier CPIAAM venit cu un backup. '' = calculatorul nu are inca unul.
+async function syncOwnFileName(){
+  if(_fileHandle)return _fileHandle.name||CFG.sync_file_name||'';
+  var n=CFG.sync_file_name||'';if(!n)return '';
+  var st=null;try{st=await loadFileHandle()}catch(e){}
+  if(st&&st.name)return st.name;
+  return typeof MIG_FROM!=='undefined'&&n.toLowerCase().indexOf(MIG_FROM.storagePrefix)===0?'':n;
+}
 async function restoreAttDirHandle(){
   const h=await loadAttDirHandle();if(!h)return;
   try{const perm=await h.queryPermission({mode:'readwrite'});
@@ -50,7 +63,7 @@ function showAttReconnectBanner(){
   const existing=document.getElementById('att-reconnect-banner');if(existing)return;
   const banner=document.createElement('div');banner.id='att-reconnect-banner';
   /* D5a: regula #att-reconnect-banner din styles.css */
-  banner.innerHTML=CFG.lang==='en'?ico('paperclip')+'Reconnect the attachments folder: <strong>'+(CFG.att_dir_name||'')+'</strong> <button onclick="pickAttDir().then(()=>{sessionStorage.setItem(LSP+\'att_banner_dismissed\',\'1\');var b=document.getElementById(\'att-reconnect-banner\');if(b)b.remove()})" class="atb-btn">Reconnect</button><button onclick="sessionStorage.setItem(LSP+\'att_banner_dismissed\',\'1\');this.parentElement.remove()" class="atb-x">&times;</button>':ico('paperclip')+'Reconecteaza folderul de atasamente: <strong>'+(CFG.att_dir_name||'')+'</strong> <button onclick="pickAttDir().then(()=>{sessionStorage.setItem(LSP+\'att_banner_dismissed\',\'1\');var b=document.getElementById(\'att-reconnect-banner\');if(b)b.remove()})" class="atb-btn">Reconecteaza</button><button onclick="sessionStorage.setItem(LSP+\'att_banner_dismissed\',\'1\');this.parentElement.remove()" class="atb-x">&times;</button>';
+  banner.innerHTML=CFG.lang==='en'?ico('paperclip')+'Reconnect the attachments folder: <strong>'+esc(CFG.att_dir_name||'')+'</strong> <button onclick="pickAttDir().then(()=>{sessionStorage.setItem(LSP+\'att_banner_dismissed\',\'1\');var b=document.getElementById(\'att-reconnect-banner\');if(b)b.remove()})" class="atb-btn">Reconnect</button><button onclick="sessionStorage.setItem(LSP+\'att_banner_dismissed\',\'1\');this.parentElement.remove()" class="atb-x">&times;</button>':ico('paperclip')+'Reconecteaza folderul de atasamente: <strong>'+esc(CFG.att_dir_name||'')+'</strong> <button onclick="pickAttDir().then(()=>{sessionStorage.setItem(LSP+\'att_banner_dismissed\',\'1\');var b=document.getElementById(\'att-reconnect-banner\');if(b)b.remove()})" class="atb-btn">Reconecteaza</button><button onclick="sessionStorage.setItem(LSP+\'att_banner_dismissed\',\'1\');this.parentElement.remove()" class="atb-x">&times;</button>';
   document.body.prepend(banner);
 }
 async function pickAttDir(){
@@ -126,6 +139,10 @@ async function countBase64Attachments(){
 
 var _fileHandle=null;
 var _lastSyncRead=0,_lastSyncSize=0,_syncPollTimer=null;
+// 1.3 - fisierul la care se refera referinta. Un fisier NOU, ales dupa altul in aceeasi sesiune, parea „schimbat din afara” fata de referinta celui
+// vechi: aplicatia incerca sa-l imbine, JSON.parse pe gol esua, scrierea se anula, iar fisierul ramanea gol cu indicatorul verde.
+var _lastSyncFH=null;
+async function _syncSameFile(a,b){if(a===b)return true;if(!a||!b)return false;try{return await a.isSameEntry(b)}catch(e){return false}}
 async function _syncPoll(){
   if(!_fileHandle)return;
   // Skip merge if user is editing (modal open)
@@ -195,18 +212,19 @@ var _autoReconnectDone=false;
 document.addEventListener('click',async function(){
   if(_autoReconnectDone||_fileHandle||!CFG.sync_file_name)return;
   _autoReconnectDone=true;
-  const stored=await loadFileHandle();if(!stored)return;
+  const _g=_syncGen,stored=await loadFileHandle();if(!stored)return;
   try{const perm=await stored.requestPermission({mode:'readwrite'});
-    if(perm==='granted'){_fileHandle=stored;await _syncAfterReconnect();showToast((CFG.lang==='en'?'Automatically reconnected to ':'Reconectat automat la ')+stored.name)}
+    if(perm==='granted'&&_g===_syncGen){_fileHandle=stored;await _syncAfterReconnect();showToast((CFG.lang==='en'?'Automatically reconnected to ':'Reconectat automat la ')+stored.name)}
   }catch(e){}
 },{once:false});
 function disconnectSync(){stopSyncPoll();_fileHandle=null;CFG.sync_file_name='';saveCfg();updateSyncIndicator();render()}
 async function syncReconnect(){
   if(!window.showOpenFilePicker){alert(_M('Browserul nu suporta File System Access API.'));return}
   // First try restoring the stored handle
-  const stored=await loadFileHandle();
+  const _g=_syncGen,stored=await loadFileHandle();
   if(stored){
     try{const perm=await stored.requestPermission({mode:'readwrite'});
+      if(_g!==_syncGen)return;   // 1.3: deconectat cat timp browserul cerea permisiunea
       if(perm==='granted'){_fileHandle=stored;await saveFileHandle(stored);
         await _syncAfterReconnect();return}
     }catch(e){console.warn('Handle permission failed:',e)}
@@ -259,6 +277,9 @@ async function syncPickFile(){
   const _spOpts={suggestedName:_sfName,types:[{description:'JSON',accept:{'application/json':['.json']}}]};
     const _spSh=await loadFileHandle().catch(()=>null);if(_spSh)_spOpts.startIn=_spSh;
     var _prevFH=_fileHandle,_prevName=CFG.sync_file_name;   // v13.94 (G-48) ca sa putem reveni la Anuleaza
+    // 1.3 - inapoi la starea dinainte: si fisierul tinut minte care asteapta permisiunea (_spSh). Pana la 1.2, Anuleaza pe un calculator nelegat lasa
+    // tinut minte fisierul abia ales, iar la pornirea urmatoare aplicatia se lega la el si scria in el.
+    var _back=async function(){_fileHandle=_prevFH||null;CFG.sync_file_name=_prevName||'';await saveCfg();var h=_prevFH||_spSh;if(h)await saveFileHandle(h);else await forgetFileHandle();updateSyncIndicator()};
     _fileHandle=await window.showSaveFilePicker(_spOpts);
     CFG.sync_file_name=_fileHandle.name;await saveCfg();
     await saveFileHandle(_fileHandle);
@@ -272,15 +293,15 @@ async function syncPickFile(){
         var _ownP=syncFileOwner(existingData);
         if(_ownP==='other'||_ownP==='newer'){
           var _refT=syncRefuseText(existingData,_fileHandle.name,_ownP,CFG.lang==='en',false);
-          _fileHandle=_prevFH||null;CFG.sync_file_name=_prevName||'';await saveCfg();if(_prevFH)await saveFileHandle(_prevFH);else await forgetFileHandle();updateSyncIndicator();
-          alert(_refT);return;
+          await _back();
+          syncRefuseShow(_refT,CFG.lang==='en');return;
         }
         var hasData=existingData&&(existingData.iaam||existingData.autocontrol||existingData.documents);
         if(hasData){
           var isEN=CFG.lang==='en';
           if(!confirm(isEN?'This file already contains data! Overwrite with your local data?\n\nCancel = abort, OK = overwrite':'Fisierul contine deja date! Suprascrii cu datele tale locale?\n\nAnuleaza = renunta, OK = suprascrie')){
             // v13.94 (G-48) - Anuleaza la avertisment inseamna „raman pe fisierul vechi", nu deconectare.
-            _fileHandle=_prevFH||null;CFG.sync_file_name=_prevName||'';await saveCfg();if(_prevFH)await saveFileHandle(_prevFH);updateSyncIndicator();return;
+            await _back();return;
           }
         }
       }
@@ -372,6 +393,8 @@ function syncFileWriter(d){
   var v=a&&a.version!=null?String(a.version):(d.version!=null?String(d.version):'');
   return (nm+(v?' '+v:'')).trim();
 }
+// 1.3: fisierul e al lui CPIAAM Management (sincronizare sau backup): dupa incarcarea lui se arata pasii trecerii (showMigGuide, ajutor.js)
+function syncFileIsMig(d){return syncFileOwner(d)==='other'&&typeof MIG_FROM!=='undefined'&&syncFileWriter(d).indexOf(MIG_FROM.name)===0}
 // Fraza refuzului: ce fisier, cine l-a scris, ce s-a intamplat si ce se face. `dropped` = legatura a fost scoasa (fisierul era cel legat).
 function syncRefuseText(d,fileName,own,isEN,dropped){
   var w=syncFileWriter(d),fn=fileName?'„'+fileName+'”':(isEN?'the file':'fisierul');
@@ -390,9 +413,60 @@ async function _syncDropLink(own){
   if(own!=='newer'){CFG.sync_file_name='';try{await saveCfg(true,true)}catch(e){}try{if(typeof forgetFileHandle==='function')await forgetFileHandle()}catch(e){}}
   try{updateSyncIndicator()}catch(e){}
 }
+// ═══ 1.3 - DECONECTAREA INAINTE DE UN BACKUP CPIAAM (impAll) ═══
+// Backup-ul inlocuieste datele de aici, deci fisierul de sincronizare propriu primeste intai ultimele editari, apoi legatura se scoate: pana acum
+// aplicatia scria backup-ul si in el, peste ce era acolo. Un merge sau o reconectare pornite inainte (un fisier adus incet din cloud) se opresc la
+// prima verificare (`_syncGen`), altfel ar aduce inapoi datele inlocuite.
+var _syncGen=0,_syncWriteOk=false;
+function _syncUnlinkedStop(gen){if(gen===_syncGen)return;var e=new Error('sync link removed');e.code='syncUnlinked';throw e}
+// true = deconectat; false = utilizatorul a renuntat (fisierul nu a primit ultimele editari)
+async function syncUnlink(isEN){
+  stopSyncPoll();_syncGen++;
+  if(_fileHandle){
+    var nm=_fileHandle.name;_syncWriteOk=false;
+    await Promise.race([syncWrite(),new Promise(function(r){setTimeout(r,20000)})]);
+    if(!_syncWriteOk&&!confirm(isEN?'The latest edits made here could not be saved in the synchronisation file “'+nm+'”. If you continue, they are lost.\n\nContinue?':'Ultimele editari de aici nu s-au putut salva in fisierul de sincronizare „'+nm+'”. Daca mergi mai departe, se pierd.\n\nContinua?')){startSyncPoll();return false}
+  }
+  _syncGen++;clearTimeout(_syncTimer);_syncTimer=null;await _syncDropLink('other');return true;
+}
+// Alta fereastra a aplicatiei are legatura si configurarea ei in memorie si le-ar pune la loc dupa import (gasit la verificarea separata), deci importul
+// cere sa fie singura deschisa. Doua blocari ale browserului (Web Locks), care se elibereaza singure la inchidere sau la o cadere: fiecare fereastra tine
+// `window` (impartita) cat e deschisa; importul tine `import` (exclusiva), iar o fereastra deschisa in timpul lui asteapta la pornire sa se termine.
+function _locksOn(){return typeof navigator!=='undefined'&&!!(navigator.locks&&navigator.locks.request)}
+async function windowRegister(){
+  if(!_locksOn())return;
+  try{await navigator.locks.request(LSP+'import',{mode:'shared'},function(){return new Promise(function(ok){
+    navigator.locks.request(LSP+'window',{mode:'shared'},function(){ok();return new Promise(function(){})}).catch(ok)})})}catch(e){}
+}
+// Functia care elibereaza blocarea; null = mai e o fereastra deschisa. Un browser fara Web Locks: ca pana acum.
+function importLock(){
+  if(!_locksOn())return Promise.resolve(function(){});
+  return new Promise(function(ok){
+    navigator.locks.request(LSP+'import',{ifAvailable:true},async function(l){
+      if(!l){ok(null);return}
+      var n=(await navigator.locks.query()).held.filter(function(x){return x.name===LSP+'window'}).length;
+      if(n>1){ok(null);return}
+      return new Promise(function(rel){ok(rel)});
+    }).catch(function(){ok(function(){})});
+  });
+}
+function importBusyNotice(isEN){
+  showGoNotice({title:isEN?'The application is open in another window':'Aplicatia e deschisa si in alta fereastra',
+    text:isEN?'Close the other windows and tabs of '+COUNTRY.app.name+' on this computer, then load the backup again. Nothing was changed.':'Inchide celelalte ferestre si file cu '+COUNTRY.app.name+' de pe acest calculator, apoi incarca din nou backup-ul. Nu s-a schimbat nimic.'});
+}
+// 1.3 (23.12.2026) - refuzul se arata in fereastra aplicatiei, cu drumul in el: butonul deschide pasii trecerii (showMigGuide, ajutor.js), iar bucata
+// „Securitate si date, sectiunea 10” din syncRefuseText e legatura. Intr-un alert() al browserului trebuia cautata singur pagina, care nu e in meniu.
+function syncRefuseShow(text,isEN){
+  var lk=isEN?'Security and data, section 10':'Securitate si date, sectiunea 10',has=text.indexOf(lk)>=0;
+  // Cat timp e deschis wizard-ul, pagina si pasii ar sta in spatele lui: butonul incarca backup-ul chiar de acolo
+  var wz=document.getElementById('wiz-ov'),inWiz=!!(wz&&wz.style.display==='flex');
+  showGoNotice({title:isEN?'This synchronisation file cannot be used here':'Fisierul de sincronizare nu se poate folosi aici',text:text,
+    link:has&&!inWiz?{text:lk,fn:function(){_goSecuritate(10)}}:null,
+    go:!has?null:inWiz?{label:isEN?'Load backup':'Incarca backup',fn:wizSkipImport}:{label:isEN?'Show the steps':'Arata-mi pasii',fn:showMigGuide}});
+}
 // Mesajul refuzului, o data pe sesiune pentru acelasi fisier si aceeasi cauza (sondajul il intalneste la fiecare citire).
 var _syncRefuseShown={};
-function _syncRefuseNotice(key,text){if(_syncRefuseShown[key])return;_syncRefuseShown[key]=1;try{alert(text)}catch(e){}}
+function _syncRefuseNotice(key,text){if(_syncRefuseShown[key])return;_syncRefuseShown[key]=1;try{syncRefuseShow(text,CFG.lang==='en')}catch(e){}}
 // Garda unica, chemata la inceputul lui _importFromHandle (toate caile de citire trec pe acolo): un fisier 'other' sau 'newer' arunca o eroare cu
 // code 'syncFileRefused' inainte de orice mapare sau scriere; daca era fisierul legat, legatura se scoate.
 async function _syncRefuseCheck(d,fh){
@@ -407,7 +481,16 @@ async function _syncRefuseCheck(d,fh){
 async function _syncPickRefused(fh){
   var d=null;try{d=JSON.parse(await (await fh.getFile()).text())}catch(e){return false}   // ilizibil: drumul obisnuit spune ce e
   var own=syncFileOwner(d);if(own!=='other'&&own!=='newer')return false;
-  alert(syncRefuseText(d,fh.name,own,CFG.lang==='en',false));return true;
+  syncRefuseShow(syncRefuseText(d,fh.name,own,CFG.lang==='en',false),CFG.lang==='en');
+  // 1.3: numele fisierului refuzat, venit in configurare odata cu backup-ul CPIAAM, se uita: indicatorul cerea la nesfarsit reconectarea la el
+  // Fisierul tinut minte nu se uita decat daca e chiar cel refuzat: poate fi fisierul propriu al spitalului, care asteapta permisiunea.
+  if(own==='other'&&!_fileHandle&&CFG.sync_file_name){
+    var st=await loadFileHandle(),same=!st&&CFG.sync_file_name===fh.name;
+    if(st)try{same=await fh.isSameEntry(st)}catch(e){}
+    if(same)await _syncDropLink(own);
+    else{var n=await syncOwnFileName();if(n!==CFG.sync_file_name){CFG.sync_file_name=n;try{await saveCfg(true,true)}catch(e){}updateSyncIndicator()}}
+  }
+  return true;
 }
 // Wizard-ul („Sari peste wizard — Incarca datele salvate”): fisierul altei aplicatii se incarca (calea de trecere), dar nu se leaga.
 function wizForeignNote(d,isEN){
@@ -415,12 +498,13 @@ function wizForeignNote(d,isEN){
   return isEN?'The file was written by '+w+'. Its data was loaded, but it did not become the synchronisation file: the two applications do not use the same file. Create a new synchronisation file from the synchronisation indicator at the top.'
     :'Fisierul a fost scris de '+w+'. Datele lui au fost incarcate, dar fisierul nu a devenit fisier de sincronizare: cele doua aplicatii nu folosesc acelasi fisier. Creeaza un fisier de sincronizare nou din indicatorul de sincronizare de sus.';
 }
-function _syncRefused(e){return !!(e&&e.code==='syncFileRefused')}
+function _syncRefused(e){return !!(e&&(e.code==='syncFileRefused'||e.code==='syncUnlinked'))}   // 1.3: si legatura scoasa intre timp: nu e o eroare de aratat
 async function _syncBuild(id){
   var d={};for(var s of ST){if(s==='config')continue;d[s]=await gaAll(s)}
   return JSON.stringify({_writeId:id,app:syncFileStamp(),version:APP_VERSION,exported:new Date().toISOString(),exportedBy:getCurrentUser(),config:cfgForExport(),...d},null,2);
 }
 async function _syncWriteOnce(retry){
+  var _gen=_syncGen;   // 1.3
   try{
     // 0.29 (4) - continutul se construieste INAINTE de verificare, deci intre verificare si scriere raman doar createWritable / write / close
     // (pana la 0.28: si citirea tuturor store-urilor si serializarea, ~80-100 ms pe demo).
@@ -433,7 +517,8 @@ async function _syncWriteOnce(retry){
     // to lose one local write than to overwrite cloud data with stale info.
     try{
       var _preFile=await _fileHandle.getFile();
-      var _hadBaseline=_lastSyncRead>0||_lastSyncSize>0;
+      if(_lastSyncFH!==_fileHandle&&await _syncSameFile(_lastSyncFH,_fileHandle))_lastSyncFH=_fileHandle;   // acelasi fisier, alt obiect (redeschis, reconectat)
+      var _hadBaseline=(_lastSyncRead>0||_lastSyncSize>0)&&_lastSyncFH===_fileHandle;
       var _fileChangedExternally=_hadBaseline&&(_preFile.lastModified>_lastSyncRead||_preFile.size!==_lastSyncSize);
       // Verificarea 0.29 - fara referinta (nicio citire reusita si nicio scriere proprie: merge-ul de la pornire a esuat pe un fisier adus pe
       // jumatate, iar utilizatorul a salvat ceva inainte ca sondajul sa reuseasca) fisierul se IMBINA intai, ca in _syncAfterReconnect
@@ -458,13 +543,14 @@ async function _syncWriteOnce(retry){
       }
       return;
     }
-    var wr=await _fileHandle.createWritable();
+    _syncUnlinkedStop(_gen);
+    var _wfh=_fileHandle,wr=await _wfh.createWritable();
     await wr.write(text);
     await wr.close();
     // 0.29 (4) - recitirea: fisierul trebuie sa fie scrierea noastra. Pana la 0.28 referinta se lua dintr-un getFile() separat, deci o
     // scriere a altui calculator cazuta intre close si getFile era socotita deja citita si nu se mai imbina niciodata (sync2 inject).
-    var f=await _fileHandle.getFile(),head='';try{head=await f.slice(0,200).text()}catch(e){}
-    if(head.indexOf('"_writeId": "'+id+'"')>=0){_lastSyncRead=f.lastModified;_lastSyncSize=f.size;_syncWriteErrorShown=false;return}
+    var f=await _wfh.getFile(),head='';try{head=await f.slice(0,200).text()}catch(e){}
+    if(head.indexOf('"_writeId": "'+id+'"')>=0){_lastSyncRead=f.lastModified;_lastSyncSize=f.size;_lastSyncFH=_wfh;_syncWriteErrorShown=false;_syncWriteOk=true;return}
     if(!retry){
       console.info('[CPIAAM Sync] File rewritten by another computer right after our write — merging it and writing once more');
       await _importFromHandle(_fileHandle,true,undefined,true);
@@ -566,7 +652,7 @@ async function _fileActionPreview(){
     h+='<div class="ib inf syn-mb14"><span>';
     h+='<strong>'+esc(_pendingFileHandle.name)+'</strong><br>';
     if(d.exportedBy)h+=(isEN?'Exported by: ':'Exportat de: ')+'<strong>'+esc(d.exportedBy)+'</strong>';
-    if(d.exported)h+=' — '+d.exported.slice(0,10)+' '+d.exported.slice(11,16);
+    if(d.exported)h+=' — '+esc(d.exported.slice(0,10)+' '+d.exported.slice(11,16));
     var _wr=syncFileWriter(d);   // G0 - aplicatia care a scris fisierul (fisierele vechi, fara camp: dupa versiune)
     if(_wr)h+='<br>'+(isEN?'Written by: ':'Scris de: ')+esc(_wr);else if(d.version)h+='<br>'+(isEN?'Version: ':'Versiune: ')+esc(String(d.version));
     h+='</span></div>';
@@ -639,7 +725,7 @@ async function _fileActionSwitch(){
       }
       // G0 - fisierul altei aplicatii: nimic sters, nimic legat (syncReadFile il opreste deja; aici, plasa)
       var _ownS=syncFileOwner(_newData);
-      if(_ownS==='other'||_ownS==='newer'){alert(syncRefuseText(_newData,_pendingFileHandle.name,_ownS,isEN,false));_pendingFileHandle=null;return}
+      if(_ownS==='other'||_ownS==='newer'){syncRefuseShow(syncRefuseText(_newData,_pendingFileHandle.name,_ownS,isEN,false),isEN);_pendingFileHandle=null;return}
     }catch(preErr){
       alert((isEN?'New file invalid — switch aborted, local data preserved: ':'Fisierul nou este invalid — schimbare anulata, datele locale nu au fost atinse: ')+preErr.message);
       _pendingFileHandle=null;
@@ -814,8 +900,9 @@ function _smartMergeCfg(local,remote){
 async function _importFromHandle(fh,skipReload,mode,noWriteBack){
   // mode: 'merge' (default, poll/reconnect) or 'replace' (switch file)
   // noWriteBack (0.29, 3): merge-ul facut chiar de syncWrite (inainte de scriere / la recitire) nu programeaza alta scriere
-  var _ahead=0;
+  var _ahead=0,_gen=_syncGen;
   const file=await fh.getFile();const text=await file.text();const d=JSON.parse(text);
+  _syncUnlinkedStop(_gen);   // 1.3
   await _syncRefuseCheck(d,fh);   // G0 - fisierul altei aplicatii (sau intr-un format mai nou): nimic citit, nimic scris
   // 0.24 - codurile ATC de dinainte de 0.24 venite din fisier (un calculator inca pe 0.23) primesc codul din lista, fara mesaj
   // (decizia 2 a userului): inregistrarile si lista cu avizare din configurare, deci INAINTE de imbinarea configurarii si de Smart
@@ -866,6 +953,7 @@ async function _importFromHandle(fh,skipReload,mode,noWriteBack){
       if(Array.isArray(_c0[k]))_rcfgSnap[k]=_c0[k].map(function(it){return {id:it&&it.id,name:it&&(it.name||it.name_ro)}});   // v13.94 (G-19) name_ro la categoriile IPC
     })}
   }
+  _syncUnlinkedStop(_gen);
   if(d.config){const cfg=_extractCfg(d.config);if(cfg){
     if(mode==='replace'){
       // Replace config entirely from new file; keep only who's using THIS PC
@@ -993,12 +1081,15 @@ async function _importFromHandle(fh,skipReload,mode,noWriteBack){
     // de utilizator in timpul buclei, pe o inregistrare existenta, era suprascrisa cu copia citita inainte — pierduta fara mesaj (testul
     // m7 din dev-tools/eu-tools/sync2). Acum: o singura tranzactie pe store, doar inregistrarile aduse de fisier, fiecare recitita in
     // tranzactie si scrisa doar daca cea din baza nu e intre timp mai noua. Rezultatul, fara salvari concurente, e acelasi (testul mixed).
-    await _mergeWriteStore(s,fromFile);
+    await _mergeWriteStore(s,fromFile,_gen);
   }
+  _syncUnlinkedStop(_gen);
   // v12.56: seed pre-write baseline so subsequent syncWrite can detect if the file was
   // updated externally between our read and our write. Without this, writes could clobber
   // fresh cloud data (GDrive finishes downloading mid-session, write overwrites it).
-  _lastSyncRead=_ifhLastMod;_lastSyncSize=_ifhSize;
+  // 1.3: doar pentru fisierul legat (sau cand nu e niciunul). Imbinarea unui ALT fisier nu atinge referinta celui legat: fara ea, un fisier legat
+  // golit o clipa de OneDrive / Drive ar parea nou creat si s-ar scrie peste el, in loc sa se astepte.
+  if(!_fileHandle||await _syncSameFile(fh,_fileHandle)){_lastSyncRead=_ifhLastMod;_lastSyncSize=_ifhSize;_lastSyncFH=_fileHandle||fh}
   if(_ahead&&mode!=='replace'&&!noWriteBack)_syncAfterMerge();   // 0.29 (3)
   // 1.0 G0-f (F1): importul „replace” (schimbarea fisierului, deschiderea din Configurare fara date locale) e un import ca al wizard-ului: marcajul
   // demo se pune sau se scoate dupa fisier, iar bara trece pe cel mai recent an cu date (importMarks, backup.js). Merge-ul nu atinge marcajul.
@@ -1016,9 +1107,10 @@ async function _importFromHandle(fh,skipReload,mode,noWriteBack){
 // 0.29 (2) - scrierea merge-ului intr-un store: o tranzactie readwrite (atomica fata de orice alta scriere in store), fiecare inregistrare
 // adusa de fisier recitita in ea si pusa doar daca in baza nu e una mai noua (salvata local dupa ce merge-ul a citit store-ul: ramane, si
 // pleaca in fisier la urmatoarea scriere). Fara pt(): marcile raman ale fisierului si merge-ul nu porneste singur _syncDebounce.
-async function _mergeWriteStore(s,recs){
+async function _mergeWriteStore(s,recs,gen){
   if(!recs||!recs.length)return 0;
   const d=await odb();
+  if(gen!==undefined)try{_syncUnlinkedStop(gen)}catch(e){d.close();throw e}   // 1.3: verificat chiar inainte de tranzactie; una pornita deja e inaintea golirii din impAll
   return new Promise(function(ok,no){
     var t=_txClose(d,d.transaction(s,'readwrite')),os=t.objectStore(s),n=0;
     recs.forEach(function(rec){
@@ -1084,9 +1176,9 @@ function showSyncDetails(idx){
   var isEN=CFG.lang==='en';
   var h='<div class="syn-fs13-lh18">';
   h+='<div class="syn-dflex-g12-mb14-fwwrap">';
-  if(report.added)h+='<div class="syn-bgokbg-cok-p6_14-r6-fs12"><strong>+'+report.added+'</strong> '+(isEN?'new':'noi')+'</div>';
-  if(report.updated)h+='<div class="syn-bginfobg-cinfo-p6_14-r6-fs12"><strong>'+report.updated+'</strong> '+(isEN?'updated':'actualizate')+'</div>';
-  if(report.deleted)h+='<div class="syn-bgalarmbg-calarm-p6_14-r6-fs12"><strong>'+report.deleted+'</strong> '+(isEN?'deleted':'sterse')+'</div>';
+  if(report.added)h+='<div class="syn-bgokbg-cok-p6_14-r6-fs12"><strong>+'+esc(report.added)+'</strong> '+(isEN?'new':'noi')+'</div>';
+  if(report.updated)h+='<div class="syn-bginfobg-cinfo-p6_14-r6-fs12"><strong>'+esc(report.updated)+'</strong> '+(isEN?'updated':'actualizate')+'</div>';
+  if(report.deleted)h+='<div class="syn-bgalarmbg-calarm-p6_14-r6-fs12"><strong>'+esc(report.deleted)+'</strong> '+(isEN?'deleted':'sterse')+'</div>';
   h+='</div>';
   var users=Object.keys(report.byUser);
   if(users.length>0){
@@ -1103,9 +1195,9 @@ function showSyncDetails(idx){
         if(ss.added)acts.push('+'+ss.added);if(ss.updated)acts.push('~'+ss.updated);if(ss.deleted)acts.push('-'+ss.deleted);
         if(acts.length)parts.push((sNames[st]||st)+': '+acts.join(', '))});storeDetail=parts.join(' | ')}
       h+='<tr class="syn-bb1_solid_varbrd"><td class="syn-p6_8-b500">'+esc(name)+'</td>';
-      h+='<td class="syn-tacenter-p6_8">'+(us.added||'—')+'</td>';
-      h+='<td class="syn-tacenter-p6_8">'+(us.updated||'—')+'</td>';
-      h+='<td class="syn-tacenter-p6_8">'+(us.deleted||'—')+'</td></tr>';
+      h+='<td class="syn-tacenter-p6_8">'+esc(us.added||'—')+'</td>';
+      h+='<td class="syn-tacenter-p6_8">'+esc(us.updated||'—')+'</td>';
+      h+='<td class="syn-tacenter-p6_8">'+esc(us.deleted||'—')+'</td></tr>';
       if(storeDetail)h+='<tr><td class="syn-p2_8_8_24-fs11-ctxtL" colspan="4">'+esc(storeDetail)+'</td></tr>';
     }
     h+='</tbody></table>';
@@ -1138,10 +1230,10 @@ function showSyncLog(){
       var r=entry.report;
       var users=r.byUser?Object.keys(r.byUser).map(function(u){return esc(u)}).join(', '):'—';
       h+='<tr class="syn-bb1_solid_varbrd">';
-      h+='<td class="syn-p8-wsnowrap">'+dt+'</td>';
-      h+='<td class="syn-tacenter-p8">'+(r.added||'—')+'</td>';
-      h+='<td class="syn-tacenter-p8">'+(r.updated||'—')+'</td>';
-      h+='<td class="syn-tacenter-p8">'+(r.deleted||'—')+'</td>';
+      h+='<td class="syn-p8-wsnowrap">'+esc(dt)+'</td>';
+      h+='<td class="syn-tacenter-p8">'+esc(r.added||'—')+'</td>';
+      h+='<td class="syn-tacenter-p8">'+esc(r.updated||'—')+'</td>';
+      h+='<td class="syn-tacenter-p8">'+esc(r.deleted||'—')+'</td>';
       h+='<td class="syn-p8-fs11">'+users+'</td>';
       h+='<td class="syn-p8"><button class="btn bo" onclick="showSyncLogDetail('+idx+')">'+(isEN?'Details':'Detalii')+'</button></td>';
       h+='</tr>';
@@ -1159,11 +1251,11 @@ function showSyncLogDetail(idx){
   var isEN=CFG.lang==='en';
   var dt=fmtDate(entry.time.slice(0,10))+' '+entry.time.slice(11,16);
   var h='<div class="syn-fs13-lh18">';
-  h+='<p class="syn-mb10-ctxtL">'+dt+'</p>';
+  h+='<p class="syn-mb10-ctxtL">'+esc(dt)+'</p>';
   h+='<div class="syn-dflex-g12-mb14-fwwrap">';
-  if(r.added)h+='<div class="syn-bgokbg-cok-p6_14-r6-fs12"><strong>+'+r.added+'</strong> '+(isEN?'new':'noi')+'</div>';
-  if(r.updated)h+='<div class="syn-bginfobg-cinfo-p6_14-r6-fs12"><strong>'+r.updated+'</strong> '+(isEN?'updated':'actualizate')+'</div>';
-  if(r.deleted)h+='<div class="syn-bgalarmbg-calarm-p6_14-r6-fs12"><strong>'+r.deleted+'</strong> '+(isEN?'deleted':'sterse')+'</div>';
+  if(r.added)h+='<div class="syn-bgokbg-cok-p6_14-r6-fs12"><strong>+'+esc(r.added)+'</strong> '+(isEN?'new':'noi')+'</div>';
+  if(r.updated)h+='<div class="syn-bginfobg-cinfo-p6_14-r6-fs12"><strong>'+esc(r.updated)+'</strong> '+(isEN?'updated':'actualizate')+'</div>';
+  if(r.deleted)h+='<div class="syn-bgalarmbg-calarm-p6_14-r6-fs12"><strong>'+esc(r.deleted)+'</strong> '+(isEN?'deleted':'sterse')+'</div>';
   h+='</div>';
   var users=r.byUser?Object.keys(r.byUser):[];
   if(users.length>0){
@@ -1187,9 +1279,9 @@ function showSyncLogDetail(idx){
         storeDetail=parts.join(' | ');
       }
       h+='<tr class="syn-bb1_solid_varbrd"><td class="syn-p6_8-b500">'+esc(name)+'</td>';
-      h+='<td class="syn-tacenter-p6_8">'+(us.added||'—')+'</td>';
-      h+='<td class="syn-tacenter-p6_8">'+(us.updated||'—')+'</td>';
-      h+='<td class="syn-tacenter-p6_8">'+(us.deleted||'—')+'</td></tr>';
+      h+='<td class="syn-tacenter-p6_8">'+esc(us.added||'—')+'</td>';
+      h+='<td class="syn-tacenter-p6_8">'+esc(us.updated||'—')+'</td>';
+      h+='<td class="syn-tacenter-p6_8">'+esc(us.deleted||'—')+'</td></tr>';
       if(storeDetail)h+='<tr><td class="syn-p2_8_8_24-fs11-ctxtL" colspan="4">'+esc(storeDetail)+'</td></tr>';
     }
     h+='</tbody></table>';
@@ -1220,7 +1312,7 @@ function updateUserPill(){
   var isSet=CFG.current_user&&CFG.current_user!=='Necunoscut';
   if(isSet){
     pill.className='user-pill';
-    pill.innerHTML='<div class="user-avatar">'+getUserInitials(user)+'</div>'+
+    pill.innerHTML='<div class="user-avatar">'+esc(getUserInitials(user))+'</div>'+
       '<span class="user-pill-name">'+esc(getUserShortName(user))+'</span>';
   } else {
     pill.className='user-pill user-pill-warn';
@@ -1241,7 +1333,7 @@ function toggleUserMenu(){
     var isActive=CFG.current_user===p.name;
     var initials=getUserInitials(p.name);
     h+='<div class="user-menu-item'+(isActive?' active':'')+'" onclick="setCurrentUser('+_jsArg(p.name)+')">';
-    h+='<div class="user-avatar usm-w20-h20-fs11">'+initials+'</div>';
+    h+='<div class="user-avatar usm-w20-h20-fs11">'+esc(initials)+'</div>';
     h+='<div><div>'+esc(p.name)+'</div>';
     if(p.title)h+='<div class="usm-fs11-ctxtL">'+esc(p.title)+'</div>';
     h+='</div></div>';

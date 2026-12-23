@@ -331,16 +331,6 @@ async function rStatistici(el){
     h+='<div class="pn"><div class="pb">'+emptyState((isEN?'No patient-days or discharges recorded for '+year+'. Enter them by month in the table below: the rates on every page are calculated from them.'
       :'Nu exista om-zile si externati pentru '+year+'. Completeaza-i pe luni in tabelul de mai jos: din ei se calculeaza ratele de pe toate paginile.'),null,'statistici',null,'es-sm')+'</div></div>';
   var _hEmpty=h;h='';
-  h+='<div class="pn"><div class="ph"><h3>'+(isEN?'Calculated Indicators':'Indicatori Calculati')+' '+year+'</h3></div><div class="pb">';
-  h+='<div class="kg">';
-  h+=(isEN?'<div class="kc'+kcState('n')+' k-main">'+kcIco('bed')+'<div class="kl">TOTAL PATIENT-DAYS</div><div class="kv">':'<div class="kc'+kcState('n')+' k-main">'+kcIco('bed')+'<div class="kl">TOTAL OM-ZILE</div><div class="kv">')+fn(totalOmZile)+'</div></div>';
-  h+=(isEN?'<div class="kc'+kcState('n')+'">'+kcIco('bed')+'<div class="kl">TOTAL DISCHARGES</div><div class="kv">':'<div class="kc'+kcState('n')+'">'+kcIco('bed')+'<div class="kl">TOTAL EXTERNATI</div><div class="kv">')+fn(totalExternati)+'</div></div>';
-  h+=(isEN?'<div class="kc'+kcState('n')+'">'+kcIco('bed')+'<div class="kl">AVERAGE BEDS</div><div class="kv">':'<div class="kc'+kcState('n')+'">'+kcIco('bed')+'<div class="kl">PATURI MEDII</div><div class="kv">')+avgPaturi+'</div></div>';
-  h+='<div class="kc'+kcState('n')+'">'+kcIco('activity')+'<div class="kl">'+(isEN?'HAI / 1000 PATIENT-DAYS':'IAAM / 1000 ZILE-PAT')+'</div><div class="kv">'+indFmt(iaamRate)+'</div></div>';
-  h+=(isEN?'<div class="kc'+kcState('n')+'">'+kcIco('activity')+'<div class="kl">KG WASTE / 1000 PATIENT-DAYS</div><div class="kv">':'<div class="kc'+kcState('n')+'">'+kcIco('activity')+'<div class="kl">KG DESEURI / 1000 ZILE-PAT</div><div class="kv">')+indFmt(desKgOmZile)+'</div></div>';
-  h+=(isEN?'<div class="kc'+kcState('n')+'">'+kcIco('activity')+'<div class="kl">KG WASTE / DISCHARGED PATIENT</div><div class="kv">':'<div class="kc'+kcState('n')+'">'+kcIco('activity')+'<div class="kl">KG DESEURI / PACIENT EXTERNAT</div><div class="kv">')+indFmt(desKgExt)+'</div></div>';
-  h+='</div>';
-  h+='</div></div>';
   var _hInd1=h;h='';
 
   // ── SECTION A: Date Totale Spital ──
@@ -419,18 +409,24 @@ async function rStatistici(el){
   h+='<div class="pn st-mt14"><div class="ph"><h3>'+(isEN?'Indicators':'Indicatori')+
     (isEN?' <span class="st-lbl">(incidence per discharges, rates per 1000 device-days)</span></h3>':' <span class="st-lbl">(incidenta pe externati, rate la 1000 zile-dispozitiv)</span></h3>')+
     (isEN?'<button class="btn bw bsm" onclick="exportIndicatoriSite()" title="Export for publication on the hospital website">'+ico('file-text')+'Export for website</button></div><div class="pb">':'<button class="btn bw bsm" onclick="exportIndicatoriSite()" title="Export pentru publicare pe site-ul unitatii">'+ico('file-text')+'Export pentru site</button></div><div class="pb">');
-  h+='<div class="kg st-mb12">'+
-    (isEN?'<div class="kc'+kcState('n')+'">'+kcIco('hash')+'<div class="kl">HAI CASES ':'<div class="kc'+kcState('n')+'">'+kcIco('hash')+'<div class="kl">CAZURI IAAM ')+year+'</div><div class="kv">'+ind.total+(isEN?'</div><div class="ks">confirmed (excluding ruled-out)</div></div>':'</div><div class="ks">confirmate (fara infirmate)</div></div>')+
-    (isEN?'<div class="kc'+kcState('n')+'">'+kcIco('activity')+'<div class="kl">INCIDENCE / 100 DISCHARGES</div><div class="kv">':'<div class="kc'+kcState('n')+'">'+kcIco('activity')+'<div class="kl">INCIDENTA / 100 EXTERNATI</div><div class="kv">')+indFmt(ind.anual.incidenta100Externati)+'</div><div class="ks">'+(isEN?(ind.anual.externati?fn(ind.anual.externati)+' discharges':'denominator missing'):(ind.anual.externati?fn(ind.anual.externati)+' externati':'lipseste numitorul'))+'</div></div>'+
-    (isEN?'<div class="kc'+kcState('n')+'">'+kcIco('activity')+'<div class="kl">RATE / 1000 PATIENT-DAYS</div><div class="kv">':'<div class="kc'+kcState('n')+'">'+kcIco('activity')+'<div class="kl">RATA / 1000 ZILE-PACIENT</div><div class="kv">')+indFmt(ind.anual.rata1000ZilePacient)+'</div><div class="ks">'+(ind.anual.perRata?esc(ind.anual.perRata)+' ('+ind.anual.cazuriRata+(isEN?(ind.anual.cazuriRata===1?' case':' cases'):(ind.anual.cazuriRata===1?' caz':' cazuri'))+') · ':'')+(isEN?(ind.anual.omzile?fn(ind.anual.omzile)+' patient-days':'denominator missing'):(ind.anual.omzile?fn(ind.anual.omzile)+' om-zile':'lipseste numitorul'))+'</div></div>'+
-    '<div class="kc'+kcState('n')+'">'+kcIco('activity')+'<div class="kl">'+(isEN?'MRSA ATTACK RATE / 100 ADMISSIONS':'RATA ATAC MRSA / 100 INTERNATI')+'</div><div class="kv">'+indFmt(ind.mrsa.rataAtac100Internati)+'</div><div class="ks">'+ind.mrsa.cazuri+(isEN?(ind.mrsa.cazuri===1?' MRSA case</div></div>':' MRSA cases</div></div>'):' cazuri MRSA</div></div>')+
+  // 1.2+ (graficele, 23.12.2026) - opt cifre pe doua randuri, in locul a zece carduri in doua panouri (rata IAAM aparea de doua ori)
+  var _fg=function(v,l,s){return '<div class="ac-st-f"><b>'+v+'</b><span>'+l+'</span>'+(s?'<i>'+s+'</i>':'')+'</div>'};
+  h+='<div class="ch-figs st-mb12">'+
+    _fg(ind.total,isEN?'HAI cases':'cazuri IAAM',isEN?'without ruled-out cases':'fara cele infirmate')+
+    _fg(indFmt(ind.anual.rata1000ZilePacient),isEN?'HAI per 1000 patient-days':'IAAM la 1000 zile-pacient',ind.anual.perRata?esc(ind.anual.perRata):'')+
+    _fg(indFmt(ind.anual.incidenta100Externati),isEN?'HAI per 100 discharges':'IAAM la 100 externati','')+
+    _fg(indFmt(ind.mrsa.rataAtac100Internati),isEN?'MRSA per 100 admissions':'MRSA la 100 internati',isEN?ind.mrsa.cazuri+(ind.mrsa.cazuri===1?' case':' cases'):roNum(ind.mrsa.cazuri,'cazuri','caz'))+
+    _fg(fn(totalOmZile),isEN?'patient-days':'om-zile','')+_fg(fn(totalExternati),isEN?'discharges':'externati',(isEN?'average beds: ':'paturi medii: ')+fnd(avgPaturi,avgPaturi%1?1:0))+
+    _fg(desKgOmZile==null?nd():fnd(desKgOmZile/1000,2),isEN?'kg waste per patient-day':'kg deseuri pe zi-pacient','')+_fg(desKgExt==null?nd():fnd(desKgExt,2),isEN?'kg waste per discharge':'kg deseuri pe externat','')+
   '</div>';
   // trimestrial
   h+=(isEN?'<div class="st-scroll"><table class="dt st-sm"><thead><tr><th>Period</th><th>Cases</th><th>Discharges</th><th>Incidence/100 discharges</th><th>Rate/1000 patient-days</th></tr></thead><tbody>':'<div class="st-scroll"><table class="dt st-sm"><thead><tr><th>Perioada</th><th>Cazuri</th><th>Externati</th><th>Incidenta/100 externati</th><th>Rata/1000 zile-pacient</th></tr></thead><tbody>');
+  var _r2=function(v){return v==null?'—':fnd(v,2)},_rCell=function(v,mx){return v==null?'<td class="num">'+nd()+'</td>':barCell(v,mx,_r2(v))},_mxR=function(L,k){return L.reduce(function(m,x){return Math.max(m,x[k]||0)},0)};
+  var _mxT=_mxR(ind.trimestre,'rata1000ZilePacient'),_mxS=_mxR(ind.sectii,'rata1000ZilePacient'),_mxD=_mxR(ind.dispozitive,'rata1000ZileDispozitiv');
   ind.trimestre.forEach(function(t){
-    h+=(isEN?'<tr><td class="st-b6">Q':'<tr><td class="st-b6">T')+t.q+'</td><td>'+t.cazuri+'</td><td>'+(t.externati?fn(t.externati):'—')+'</td><td>'+indFmt(t.incidenta100Externati)+'</td><td>'+indFmt(t.rata1000ZilePacient)+'</td></tr>';
+    h+=(isEN?'<tr><td class="st-b6">Q':'<tr><td class="st-b6">T')+t.q+'</td><td>'+t.cazuri+'</td><td>'+(t.externati?fn(t.externati):'—')+'</td><td>'+_r2(t.incidenta100Externati)+'</td>'+_rCell(t.rata1000ZilePacient,_mxT)+'</tr>';
   });
-  h+=(isEN?'<tr class="st-sumrow"><td>ANNUAL</td><td>':'<tr class="st-sumrow"><td>ANUAL</td><td>')+ind.anual.cazuri+'</td><td>'+(ind.anual.externati?fn(ind.anual.externati):'—')+'</td><td>'+indFmt(ind.anual.incidenta100Externati)+'</td><td>'+indFmt(ind.anual.rata1000ZilePacient)+'</td></tr>';
+  h+=(isEN?'<tr class="st-sumrow"><td>ANNUAL</td><td>':'<tr class="st-sumrow"><td>ANUAL</td><td>')+ind.anual.cazuri+'</td><td>'+(ind.anual.externati?fn(ind.anual.externati):'—')+'</td><td>'+_r2(ind.anual.incidenta100Externati)+'</td><td class="num">'+_r2(ind.anual.rata1000ZilePacient)+'</td></tr>';
   h+='</tbody></table></div>';
   if(ind.anual.haNote)h+='<div class="st-note">'+esc(ind.anual.haNote)+'</div>';   // 1.0 G3 (N2 ii)
   // rate asociate dispozitivului
@@ -438,7 +434,7 @@ async function rStatistici(el){
     h+=(isEN?'<div class="st-mt14"><strong class="st-sm">Device-associated rates</strong>':'<div class="st-mt14"><strong class="st-sm">Rate asociate dispozitivului</strong>');
     h+=(isEN?'<div class="st-scroll6"><table class="dt st-sm"><thead><tr><th>Device</th><th>Cases</th><th>Device-days</th><th>Rate / 1000 device-days</th></tr></thead><tbody>':'<div class="st-scroll6"><table class="dt st-sm"><thead><tr><th>Dispozitiv</th><th>Cazuri</th><th>Zile-dispozitiv</th><th>Rata / 1000 zile-dispozitiv</th></tr></thead><tbody>');
     ind.dispozitive.forEach(function(d){
-      h+='<tr><td>'+esc(d.nume)+'</td><td>'+d.cazuri+'</td><td>'+(d.zileDispozitiv?fn(d.zileDispozitiv):'—')+'</td><td'+(d.rata1000ZileDispozitiv===null?' class="st-mut"':'')+'>'+indFmt(d.rata1000ZileDispozitiv)+'</td></tr>';
+      h+='<tr><td>'+esc(d.nume)+'</td><td>'+d.cazuri+'</td><td>'+(d.zileDispozitiv?fn(d.zileDispozitiv):'—')+'</td>'+_rCell(d.rata1000ZileDispozitiv,_mxD)+'</tr>';
     });
     h+='</tbody></table></div>';
     // v0.14 - ce se numara, dupa Reg. (UE) 2026/2097, si ce nu se poate verifica
@@ -454,14 +450,21 @@ async function rStatistici(el){
     // imparta o luna inceputa la toate zilele ei); peste pragul activity.occupancy_high, avertisment cu cuvantul scris, nu doar culoarea.
     var _occN=monthsComplete(year),_occB=bmVal('activity','occupancy_high'),_occH=_occB?_occB.value:null;
     var _occTh=(isEN?'Bed occupancy':'Grad ocupare paturi')+(_occN>0&&_occN<12?' ('+periodLabel(1,_occN)+')':'');
-    h+=(isEN?'<div class="st-scroll6"><table class="dt st-xs"><thead><tr><th>Ward</th><th>Cases</th><th>Discharges</th><th>Incidence/100 disch.</th><th>Rate/1000 pt-days</th><th>'+esc(_occTh)+'</th></tr></thead><tbody>':'<div class="st-scroll6"><table class="dt st-xs"><thead><tr><th>Sectia</th><th>Cazuri</th><th>Externati</th><th>Incidenta/100 ext.</th><th>Rata/1000 zile-pac.</th><th>'+esc(_occTh)+'</th></tr></thead><tbody>');
+    h+=(isEN?'<div class="st-scroll6"><table class="dt st-xs"><thead><tr><th>Ward</th><th>Cases</th><th>Discharges</th><th>Incidence/100 disch.</th><th>Rate/1000 pt-days</th><th class="num">'+esc(_occTh)+'</th></tr></thead><tbody>':'<div class="st-scroll6"><table class="dt st-xs"><thead><tr><th>Sectia</th><th>Cazuri</th><th>Externati</th><th>Incidenta/100 ext.</th><th>Rata/1000 zile-pac.</th><th class="num">'+esc(_occTh)+'</th></tr></thead><tbody>');
+    var _occM={},_occTdL=[];
     for(var _oi=0;_oi<ind.sectii.length;_oi++){var _os=ind.sectii[_oi];
       var _od=_occN>0?await secOccupancyDetail(_os.id,year,1,_occN):{pct:null,n:0,of:0},_oc=_od.pct,_hi=_oc!==null&&_occH!==null&&_oc>_occH;
       // 0.43 (Z) - lunile fara om-zile introduse ies din calcul si se spun
-      var _ocTd=_oc===null?nd():fnd(_oc,1)+' %'+(_od.n<_od.of?' <span class="st-mut">('+_od.n+(isEN?' of ':' din ')+_od.of+(isEN?' months)':' luni)')+'</span>':'')+(_hi?' <span class="st-nwwarn" title="'+esc((isEN?'above the threshold of ':'peste pragul de ')+fnd(_occH,0)+' %')+'">'+icoDot('warn')+(isEN?' high':' ridicat')+'</span>':'');
-      h+='<tr><td>'+esc(_os.nume)+'</td><td>'+_os.cazuri+'</td><td>'+(_os.externati?fn(_os.externati):'—')+'</td><td>'+indFmt(_os.incidenta100Externati)+'</td><td>'+indFmt(_os.rata1000ZilePacient)+'</td><td>'+_ocTd+'</td></tr>';
+      // 1.2+: bara ocuparii, chihlimbar si „ridicat” peste prag; cate luni intra se spune o data, sub tabel, cand e la fel la toate sectiile
+      if(_oc!==null)_occM[_od.n+'/'+_od.of]=(_occM[_od.n+'/'+_od.of]||0)+1;_occTdL.push(_od);
+      var _ocTd=_oc===null?'<td class="num">'+nd()+'</td>':barCell(_oc,100,fnd(_oc,1)+'%'+(_hi?' <span class="st-nwwarn" title="'+esc((isEN?'above the threshold of ':'peste pragul de ')+fnd(_occH,0)+' %')+'">!</span>':''),_hi?'warnf':'soft');
+      h+='<tr><td>'+esc(_os.nume)+'</td><td>'+_os.cazuri+'</td><td>'+(_os.externati?fn(_os.externati):'—')+'</td><td>'+_r2(_os.incidenta100Externati)+'</td>'+_rCell(_os.rata1000ZilePacient,_mxS)+_ocTd+'</tr>';
     }
-    h+='</tbody></table></div></div>';
+    h+='</tbody></table></div>';
+    var _ok=Object.keys(_occM),_oN=_ok.length===1?_ok[0].split('/'):null;
+    if(_ok.length)h+='<div class="st-note">'+(_oN&&_oN[0]!==_oN[1]?(isEN?'Bed occupancy: '+_oN[0]+' of '+_oN[1]+' months, the ones with patient-days entered. ':'Gradul de ocupare: '+_oN[0]+' din '+_oN[1]+' luni, cele cu om-zile introduse. ')
+      :_ok.length>1?(isEN?'Bed occupancy uses only the months with patient-days entered for each ward. ':'Gradul de ocupare foloseste doar lunile cu om-zile introduse la fiecare sectie. '):'')+(_occH!=null?(isEN?'“!” = above '+fnd(_occH,0)+'%.':'„!” = peste '+fnd(_occH,0)+'%.'):'')+'</div>';
+    h+='</div>';
   }
   h+='</div></div>';
   var _hInd2=h;h='';
@@ -478,7 +481,7 @@ async function rStatistici(el){
     h+='</h3></div>';
     if(_haSecOpen){
       h+=(isEN?'<div class="pb st-scroll"><table class="dt st-xs"><thead><tr><th>Month</th>':'<div class="pb st-scroll"><table class="dt st-xs"><thead><tr><th>Luna</th>');
-      internareSecs.forEach(function(s){h+='<th class="st-cnb" colspan="2">'+_secDisplayName(s)+'</th>'});
+      internareSecs.forEach(function(s){h+='<th class="st-cnb" colspan="2">'+esc(_secDisplayName(s))+'</th>'});
       h+='</tr><tr><th></th>';
       internareSecs.forEach(function(){h+=(isEN?'<th class="st-xs">Pt-days</th><th class="st-xs">Disch.</th>':'<th class="st-xs">Om-zile</th><th class="st-xs">Ext.</th>')});
       h+='</tr></thead><tbody>';
@@ -488,8 +491,8 @@ async function rStatistici(el){
         h+='<tr><td class="st-namexs">'+MO[m].slice(0,3)+'</td>';
         internareSecs.forEach(function(s){
           var sd=secData[s.id]||{};
-          h+='<td><input type="number" class="ha-sec-inp st-w60" data-m="'+m+'" data-sid="'+s.id+'" data-f="omzile" value="'+_haVal(sd.omzile)+'" min="0"></td>';
-          h+='<td><input type="number" class="ha-sec-inp st-w60" data-m="'+m+'" data-sid="'+s.id+'" data-f="externati" value="'+_haVal(sd.externati)+'" min="0"></td>';
+          h+='<td><input type="number" class="ha-sec-inp st-w60" data-m="'+m+'" data-sid="'+esc(s.id)+'" data-f="omzile" value="'+_haVal(sd.omzile)+'" min="0"></td>';
+          h+='<td><input type="number" class="ha-sec-inp st-w60" data-m="'+m+'" data-sid="'+esc(s.id)+'" data-f="externati" value="'+_haVal(sd.externati)+'" min="0"></td>';
         });
         h+='</tr>';
       }
@@ -504,7 +507,7 @@ async function rStatistici(el){
 
   // ── SECTION D: Ambulatoriu — total + per cabinet (colapsabil) ──
   h+='<div class="pn"><div class="ph"><h3>'+(isEN?'Outpatient — Total Consultations':'Ambulatoriu — Total Consultatii/Luna')+'</h3></div><div class="pb">';
-  h+=(isEN?'<div class="ib inf st-intro">Used for reporting to '+cpv('authorities.publicHealthDir')+': total number of outpatients/consultations per month.</div>':'<div class="ib inf st-intro">Folosit pentru raportarea '+esc(phDir('a'))+': nr. total pacienti/consultatii pe luna pentru ambulatoriu.</div>');
+  h+=(isEN?'<div class="ib inf st-intro">Used for reporting to '+esc(cpv('authorities.publicHealthDir'))+': total number of outpatients/consultations per month.</div>':'<div class="ib inf st-intro">Folosit pentru raportarea '+esc(phDir('a'))+': nr. total pacienti/consultatii pe luna pentru ambulatoriu.</div>');
   h+='<div class="st-scroll"><table class="dt st-sm"><thead><tr>';
   h+=(isEN?'<th>Month</th><th>Total consultations</th>':'<th>Luna</th><th>Total consultatii</th>');
   h+='</tr></thead><tbody>';
@@ -525,7 +528,7 @@ async function rStatistici(el){
     h+='</h3></div>';
     if(_haAmbSecOpen){
       h+=(isEN?'<div class="pb st-scroll"><table class="dt st-xs"><thead><tr><th>Month</th>':'<div class="pb st-scroll"><table class="dt st-xs"><thead><tr><th>Luna</th>');
-      ambulSecs.forEach(function(s){h+='<th class="st-c">'+_secDisplayName(s)+'</th>'});
+      ambulSecs.forEach(function(s){h+='<th class="st-c">'+esc(_secDisplayName(s))+'</th>'});
       h+='</tr></thead><tbody>';
       for(var m=0;m<12;m++){
         var mo=ha.months[m]||{};
@@ -533,7 +536,7 @@ async function rStatistici(el){
         h+='<tr><td class="st-namexs">'+MO[m].slice(0,3)+'</td>';
         ambulSecs.forEach(function(s){
           var sd=secData[s.id]||{};
-          h+='<td><input type="number" class="ha-sec-inp st-w70" data-m="'+m+'" data-sid="'+s.id+'" data-f="consultatii" value="'+_haVal(sd.consultatii)+'" min="0"></td>';
+          h+='<td><input type="number" class="ha-sec-inp st-w70" data-m="'+m+'" data-sid="'+esc(s.id)+'" data-f="consultatii" value="'+_haVal(sd.consultatii)+'" min="0"></td>';
         });
         h+='</tr>';
       }

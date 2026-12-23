@@ -648,13 +648,13 @@ function _audCatName(catId){
 function _audCatColor(catId){var c=ipcCatById(catId);return c?c.color:'var(--txtL)'}
 // 1.0 G5-h (K10, regula D7-A de la 0.33): culoarea categoriei e o data, nu o stare — titlurile formularelor de audit sunt neutre, iar culoarea
 // ramane ca punct inaintea numelui (acelasi punct ca in coloana „Tip” a listei)
-function _audCatDot(catId){return '<span class="aud-catdot" style="background:'+_audCatColor(catId)+'"></span>'}
+function _audCatDot(catId){return '<span class="aud-catdot" style="background:'+esc(_audCatColor(catId))+'"></span>'}
 function _audCatAuditType(catId){var c=ipcCatById(catId);return c?c.audit_type:null}
 function _getAuditCats(){return activeIpcCats().filter(c=>c.source_module==='audit')}
 // 0.34 (57, decizia D10 a userului) - categoriile de audit obisnuite, aratate cand anul n-are inca niciun audit (dupa audit_type, deci
 // si dupa redenumire). Rotatia biocidelor in locul IPCAF. Categoriile adaugate de spital nu intra: stau sub „+N alte categorii”.
 var AUD_COMMON_TYPES=['igm','dotare_igiena','curatenie','sterilizare','precautiuni_izolare','epp_ipc','injection_safety','deseuri','circuit_lenjerie','hii_cvc','hii_itu','rotatie_biocide'];
-function _persOpts(selId){return (CFG.personnel||[]).map(p=>'<option value="'+p.id+'"'+(p.id===selId?' selected':'')+'>'+esc(p.name||p.id)+'</option>').join('')}
+function _persOpts(selId){return (CFG.personnel||[]).map(p=>'<option value="'+esc(p.id)+'"'+(p.id===selId?' selected':'')+'>'+esc(p.name||p.id)+'</option>').join('')}
 function _persName(id){var p=(CFG.personnel||[]).find(x=>x.id===id);return p?(p.name||p.id):(id||'—')}
 function _mkCalup(){var c={id:genId('cal'),cat:(CFG.audit_prof_categories||[])[0]||'Medic'};WHO_MOM.forEach(function(m){c[m.id]=null;});return c}
 function _momLabel(m){return (CFG.lang==='en')?m.label_en:m.label_ro}
@@ -797,11 +797,11 @@ async function rAudit(el){
       var catClr=_audCatColor(r.audit_type);
       // v13.96 (G-61) - auditurile IGM salveaza `section` ca nume unite cu virgula; rSec le dadea „(sters din
       // configurare)". Cand exista lista `sections`, se afiseaza numele din ea.
-      var secLbl=(Array.isArray(r.sections)&&r.sections.length)?esc(r.sections.map(function(s){return s&&(s.name||rSec(s.id))}).filter(Boolean).join(', ')):rSec(r.section);
-      h+='<tr><td>'+(i+1)+'</td><td>'+fmtDate(r.date)+'</td>'+
-        '<td><span class="aud-catdot4" style="background:'+catClr+'"></span>'+esc(_audCatName(r.audit_type))+'</td>'+
+      var secLbl=(Array.isArray(r.sections)&&r.sections.length)?esc(r.sections.map(function(s){return s&&(s.name||rSec(s.id))}).filter(Boolean).join(', ')):esc(rSec(r.section));
+      h+='<tr><td>'+(i+1)+'</td><td>'+esc(fmtDate(r.date))+'</td>'+
+        '<td><span class="aud-catdot4" style="background:'+esc(catClr)+'"></span>'+esc(_audCatName(r.audit_type))+'</td>'+
         '<td>'+secLbl+'</td><td>'+esc(_persName(r.auditor))+'</td>'+
-        '<td><span class="bdg '+pCls+'">'+pct+'%</span></td>'+
+        '<td><span class="bdg '+pCls+'">'+esc(pct)+'%</span></td>'+
         '<td class="act">'+
           '<button onclick="_editExistingAudit('+_jsArg(r.id)+')" title="'+T('btn_edit')+'">&#9998;</button>'+
           '<button onclick="_genAuditWord('+_jsArg(r.id)+')" title="Export Word">'+ico('file-text','solo')+'</button>'+
@@ -931,14 +931,14 @@ async function _renderIgmAudit(el,id){
   // Metadata card
   h+=(isEN?'<div class="pn"><div class="ph"><h3>Audit identification</h3></div><div class="pb">':'<div class="pn"><div class="ph"><h3>Date identificare audit</h3></div><div class="pb">')+
     '<div class="fr">'+
-      '<div class="fg"><label>'+T('aud_data')+'</label><input type="date" id="f-igm-date" value="'+(r.date||'')+'"></div>'+
+      '<div class="fg"><label>'+T('aud_data')+'</label><input type="date" id="f-igm-date" value="'+esc(r.date||'')+'"></div>'+
       '<div class="fg"><label>'+T('aud_auditor')+'</label><select id="f-igm-auditor"><option value="">—</option>'+_persOpts(r.auditor)+'</select></div>'+
       '<div class="fg"><label>'+T('aud_subtip')+'</label><select id="f-igm-subtype">'+
         '<option value="planif"'+(r.audit_subtype==='planif'?' selected':'')+'>'+T('aud_planificat')+'</option>'+
         '<option value="inopinat"'+(r.audit_subtype==='inopinat'?' selected':'')+'>'+T('aud_inopinat')+'</option>'+
         '<option value="tematic"'+(r.audit_subtype==='tematic'?' selected':'')+'>'+T('aud_tematic')+'</option>'+
       '</select></div>'+
-      '<div class="fg"><label>'+T('aud_durata')+'</label><input type="number" id="f-igm-dur" value="'+(r.duration||60)+'" min="10" max="480"></div>'+
+      '<div class="fg"><label>'+T('aud_durata')+'</label><input type="number" id="f-igm-dur" value="'+esc(r.duration||60)+'" min="10" max="480"></div>'+
     '</div>'+
   '</div></div>';
 
@@ -954,20 +954,20 @@ async function _renderIgmAudit(el,id){
   } else {
     _igmSecs.forEach(sec=>{
       var sc=_igmCalcScore(sec);
-      var scBdg=sc.pct!=null?'<span class="bdg '+(sc.pct>=80?'bdg-g':sc.pct>=50?'bdg-a':'bdg-r')+'">'+sc.pct+'% ('+sc.da+'/'+sc.tot+')</span>':(CFG.lang==='en'?'<span class="aud-fs11-ctxtL">no data</span>':'<span class="aud-fs11-ctxtL">fara date</span>');
+      var scBdg=sc.pct!=null?'<span class="bdg '+(sc.pct>=80?'bdg-g':sc.pct>=50?'bdg-a':'bdg-r')+'">'+esc(sc.pct)+'% ('+sc.da+'/'+sc.tot+')</span>':(CFG.lang==='en'?'<span class="aud-fs11-ctxtL">no data</span>':'<span class="aud-fs11-ctxtL">fara date</span>');
       // Fara JSON.stringify in id: producea id="igm-sec-"s1"", parserul taia la al doilea
       // ghilimel si TOATE cardurile primeau acelasi id gol. _igmRenderTbody / _igmUpdScore /
       // _igmTogSec cautau dupa id-ul intreg, primeau null si redesenarea partiala nu mai facea
       // nimic: la „+ calup" datele cresteau, dar randul nu aparea pe ecran.
-      h+='<div class="aud-scard" id="igm-sec-'+sec.id+'">';
+      h+='<div class="aud-scard" id="igm-sec-'+esc(sec.id)+'">';
       h+='<div class="aud-shdr" onclick="_igmTogSec('+_jsArg(sec.id)+')">'+
         '<div><h4 class="aud-m0-dinline">'+esc(sec.name)+'</h4> <span class="aud-fs11-ctxtL">('+sec.calups.length+(isEN?' observations)</span></div>':' observatii)</span></div>')+
         '<div class="aud-dflex-aicenter-g8">'+
-          '<span id="igm-sc-'+sec.id+'">'+scBdg+'</span>'+
+          '<span id="igm-sc-'+esc(sec.id)+'">'+scBdg+'</span>'+
           '<button class="btn bo bsm" onclick="event.stopPropagation();_igmRemSec('+_jsArg(sec.id)+')">&#215;</button>'+
         '</div>'+
       '</div>';
-      h+='<div class="aud-sbody" id="igm-bd-'+sec.id+'" style="display:'+(_igmSecOpen[sec.id]===false?'none':'block')+'">';
+      h+='<div class="aud-sbody" id="igm-bd-'+esc(sec.id)+'" style="display:'+(_igmSecOpen[sec.id]===false?'none':'block')+'">';
       // v12.68 — Checklist Cunoastere si Conformitate Proces (grupate pe parti)
       if(!sec.knowledge)sec.knowledge={};
       h+='<details'+(_igmKnowOpen[sec.id]?' open':'')+' ontoggle="_igmKnowOpen['+_jsArg(sec.id)+(isEN?']=this.open" class="aud-mb14-bd1_solid_varbrd-r6-ohidden"><summary class="aud-p8_12-curpointer-bgbg-fs12-b600-cneu">'+ico('book-open')+'Knowledge and Process Compliance Checklist (':']=this.open" class="aud-mb14-bd1_solid_varbrd-r6-ohidden"><summary class="aud-p8_12-curpointer-bgbg-fs12-b600-cneu">'+ico('book-open')+'Checklist Cunoastere si Conformitate Proces (')+_igmKnowledgeScore(sec).done+'/'+IGM_KNOWLEDGE.length+(isEN?' assessed)</summary>':' evaluate)</summary>');
@@ -998,7 +998,7 @@ async function _renderIgmAudit(el,id){
       WHO_MOM.forEach(m=>{
         h+='<th class="aud-mw80" style="background:'+m.bg+';border-bottom:2px solid '+m.border+'"><div class="aud-dflex-flexcolumn-aicenter-g2"><span class="'+m.cl+'">'+m.n+'</span><span class="aud-fs11" style="color:'+m.ink+'">M'+m.n+'</span></div></th>';
       });
-      h+='<th class="aud-w30"></th></tr></thead><tbody id="igm-tb-'+sec.id+'">';
+      h+='<th class="aud-w30"></th></tr></thead><tbody id="igm-tb-'+esc(sec.id)+'">';
       sec.calups.forEach(c=>{h+=_igmRowHTML(sec,c)});
       h+='</tbody></table></div>';
       h+='<div class="aud-mt8"><button class="btn bo bsm" onclick="_igmAddCalup('+_jsArg(sec.id)+')">'+T('aud_igm_adauga_calup')+'</button></div>';
@@ -1032,11 +1032,11 @@ function _igmRowHTML(sec,c){
     }
     return '<td style="background:'+m.bg+'"><div class="aud-mcell">'+
       '<div class="aud-dflex-g3">'+
-        '<span class="aud-da'+(v==='DA'?' on':'')+'" id="da-'+pref+'" onclick="_igmSetVal('+_jsArg(sec.id)+','+_jsArg(c.id)+','+_jsArg(m.id)+(isEN?',\'DA\')">YES</span>':',\'DA\')">DA</span>')+
-        '<span class="aud-nu'+(v==='NU'?' on':'')+'" id="nu-'+pref+'" onclick="_igmSetVal('+_jsArg(sec.id)+','+_jsArg(c.id)+','+_jsArg(m.id)+(isEN?',\'NU\')">NO</span>':',\'NU\')">NU</span>')+
-      '</div><div id="sub-'+pref+'">'+subHtml+'</div></div></td>';
+        '<span class="aud-da'+(v==='DA'?' on':'')+'" id="da-'+esc(pref)+'" onclick="_igmSetVal('+_jsArg(sec.id)+','+_jsArg(c.id)+','+_jsArg(m.id)+(isEN?',\'DA\')">YES</span>':',\'DA\')">DA</span>')+
+        '<span class="aud-nu'+(v==='NU'?' on':'')+'" id="nu-'+esc(pref)+'" onclick="_igmSetVal('+_jsArg(sec.id)+','+_jsArg(c.id)+','+_jsArg(m.id)+(isEN?',\'NU\')">NO</span>':',\'NU\')">NU</span>')+
+      '</div><div id="sub-'+esc(pref)+'">'+subHtml+'</div></div></td>';
   }).join('');
-  return '<tr id="igm-r-'+c.id+'"><td><select class="aud-fs11-p3-bd1_solid_varbrd-r4-xw120" onchange="_igmSetCat('+_jsArg(sec.id)+','+_jsArg(c.id)+',this.value)">'+catOpts+'</select></td>'+mc+
+  return '<tr id="igm-r-'+esc(c.id)+'"><td><select class="aud-fs11-p3-bd1_solid_varbrd-r4-xw120" onchange="_igmSetCat('+_jsArg(sec.id)+','+_jsArg(c.id)+',this.value)">'+catOpts+'</select></td>'+mc+
     '<td><button class="aud-bgnone-bdnone-curpointer-fs16-ctxtL" onclick="_igmRemCalup('+_jsArg(sec.id)+','+_jsArg(c.id)+(isEN?')" title="Delete observation">&#215;</button></td></tr>':')" title="Sterge observatie">&#215;</button></td></tr>');
 }
 
@@ -1106,11 +1106,11 @@ function _igmUpdCellUI(sid,cid,mid,obs){
   nu.className='aud-nu'+(v==='NU'?' on':'');
   if(v==='DA'){
     sub.innerHTML='<div class="aud-sub-sel">'+
-      '<span class="aud-fr'+(obs.met==='FR'?' on':'')+'" onclick="_igmSetMet(\''+sid+'\',\''+cid+'\',\''+mid+(isEN?'\',\'FR\')" title="Handrub with alcohol-based solution (ABHR)">HR</span>':'\',\'FR\')" title="Frecare cu solutie hidroalcoolica (SHA)">FR</span>')+
-      '<span class="aud-sp'+(obs.met==='SP'?' on':'')+'" onclick="_igmSetMet(\''+sid+'\',\''+cid+'\',\''+mid+(isEN?'\',\'SP\')" title="Handwash with soap and water">HW</span></div>':'\',\'SP\')" title="Spalare cu apa si sapun">SP</span></div>');
+      '<span class="aud-fr'+(obs.met==='FR'?' on':'')+'" onclick="_igmSetMet('+_jsArg(sid)+','+_jsArg(cid)+','+_jsArg(mid)+(isEN?',\'FR\')" title="Handrub with alcohol-based solution (ABHR)">HR</span>':',\'FR\')" title="Frecare cu solutie hidroalcoolica (SHA)">FR</span>')+
+      '<span class="aud-sp'+(obs.met==='SP'?' on':'')+'" onclick="_igmSetMet('+_jsArg(sid)+','+_jsArg(cid)+','+_jsArg(mid)+(isEN?',\'SP\')" title="Handwash with soap and water">HW</span></div>':',\'SP\')" title="Spalare cu apa si sapun">SP</span></div>');
   } else if(v==='NU'){
     sub.innerHTML='<div class="aud-sub-sel">'+
-      '<span class="aud-man'+(obs.man?' on':'')+'" onclick="_igmSetMan(\''+sid+'\',\''+cid+'\',\''+mid+(isEN?'\')" title="Gloves">'+ico('hand','solo')+'</span></div>':'\')" title="Manusi">'+ico('hand','solo')+'</span></div>');
+      '<span class="aud-man'+(obs.man?' on':'')+'" onclick="_igmSetMan('+_jsArg(sid)+','+_jsArg(cid)+','+_jsArg(mid)+(isEN?')" title="Gloves">'+ico('hand','solo')+'</span></div>':')" title="Manusi">'+ico('hand','solo')+'</span></div>');
   } else {sub.innerHTML=''}
 }
 
@@ -1126,7 +1126,7 @@ function _igmCalcScore(sec){
 function _igmUpdScore(sid){
   var s=_igmSecs.find(x=>x.id===sid);if(!s)return;
   var sc=_igmCalcScore(s);var el=document.getElementById('igm-sc-'+sid);if(!el)return;
-  if(sc.pct!=null){var cls=sc.pct>=80?'bdg-g':sc.pct>=50?'bdg-a':'bdg-r';el.innerHTML='<span class="bdg '+cls+'">'+sc.pct+'% ('+sc.da+'/'+sc.tot+')</span>'}
+  if(sc.pct!=null){var cls=sc.pct>=80?'bdg-g':sc.pct>=50?'bdg-a':'bdg-r';el.innerHTML='<span class="bdg '+cls+'">'+esc(sc.pct)+'% ('+sc.da+'/'+sc.tot+')</span>'}
   else{el.innerHTML=(CFG.lang==='en'?'<span class="aud-fs11-ctxtL">no data</span>':'<span class="aud-fs11-ctxtL">fara date</span>')}
 }
 
@@ -1188,7 +1188,7 @@ async function _renderGenericAudit(el,id){
   // Metadata
   h+=(isEN?'<div class="pn"><div class="ph"><h3>Identification</h3></div><div class="pb">':'<div class="pn"><div class="ph"><h3>Date identificare</h3></div><div class="pb">')+
     '<div class="fr">'+
-      '<div class="fg"><label>'+T('aud_data')+'</label><input type="date" id="f-gen-date" value="'+(r.date||'')+'"></div>'+
+      '<div class="fg"><label>'+T('aud_data')+'</label><input type="date" id="f-gen-date" value="'+esc(r.date||'')+'"></div>'+
       '<div class="fg"><label>'+T('aud_sectie')+'</label><select id="f-gen-sec"><option value="">—</option>'+secOptsGrouped(r.section)+'</select></div>'+
       '<div class="fg"><label>'+T('aud_auditor')+'</label><select id="f-gen-auditor"><option value="">—</option>'+_persOpts(r.auditor)+'</select></div>'+
     '</div>'+
@@ -1222,7 +1222,7 @@ async function _renderGenericAudit(el,id){
     '<div class="fr"><div class="fg"><label>'+T('aud_observatii')+'</label><textarea id="f-gen-obs" rows="2">'+esc(r.observations||'')+'</textarea></div>'+
     '<div class="fg"><label>'+T('aud_recomandari')+'</label><textarea id="f-gen-rec" rows="2">'+esc(r.recommendations||'')+'</textarea></div></div>'+
     '<div class="fr"><div class="fg"><label>'+T('aud_masuri_corective')+'</label><textarea id="f-gen-measures" rows="2">'+esc(r.measures||'')+'</textarea></div>'+
-    '<div class="fg"><label>'+T('aud_termen')+'</label><input type="date" id="f-gen-deadline" value="'+(r.measure_deadline||'')+'"></div>'+
+    '<div class="fg"><label>'+T('aud_termen')+'</label><input type="date" id="f-gen-deadline" value="'+esc(r.measure_deadline||'')+'"></div>'+
     '<div class="fg"><label>'+T('aud_responsabil')+'</label><input id="f-gen-resp" value="'+esc(r.measure_responsible||'')+'"></div></div>'+
   '</div></div>';
 
@@ -1254,7 +1254,7 @@ function _genSectionHTML(title,items,sectionId){
       '<div class="aud-w24"><button onclick="_genRemoveItem('+globalIdx+(isEN?')" title="Delete question" class="aud-bgnone-bdnone-curpointer-calarm-fs14">'+ico('trash-2','solo')+'</button></div>':')" title="Sterge intrebare" class="aud-bgnone-bdnone-curpointer-calarm-fs14">'+ico('trash-2','solo')+'</button></div>')+
     '</div>';
   });
-  h+='<div class="aud-mt8"><button class="btn bo bsm" onclick="_genAddItem('+(sectionId?"\'"+String(sectionId).replace(/'/g,"\\'")+"\'":"''")+(isEN?')">+ Add question</button></div>':')">+ Adauga intrebare</button></div>');
+  h+='<div class="aud-mt8"><button class="btn bo bsm" onclick="_genAddItem('+_jsArg(sectionId||'')+(isEN?')">+ Add question</button></div>':')">+ Adauga intrebare</button></div>');
   h+='</div></div>';
   return h;
 }
@@ -1348,7 +1348,7 @@ async function _renderDotareAudit(el,id){
 
   h+=(isEN?'<div class="pn"><div class="ph"><h3>Identification</h3></div><div class="pb">':'<div class="pn"><div class="ph"><h3>Date identificare</h3></div><div class="pb">')+
     '<div class="fr">'+
-      '<div class="fg"><label>'+T('aud_data')+'</label><input type="date" id="f-dot-date" value="'+(r.date||'')+'"></div>'+
+      '<div class="fg"><label>'+T('aud_data')+'</label><input type="date" id="f-dot-date" value="'+esc(r.date||'')+'"></div>'+
       '<div class="fg"><label>'+T('aud_auditor')+'</label><select id="f-dot-auditor"><option value="">—</option>'+_persOpts(r.auditor)+'</select></div>'+
     '</div>'+
   '</div></div>';
@@ -1456,7 +1456,7 @@ async function _renderAgregatAudit(el,id){
 
   h+=(isEN?'<div class="pn"><div class="ph"><h3>Identification</h3></div><div class="pb">':'<div class="pn"><div class="ph"><h3>Date identificare</h3></div><div class="pb">')+
     '<div class="fr">'+
-      '<div class="fg"><label>'+T('aud_data')+'</label><input type="date" id="f-agr-date" value="'+(r.date||'')+'"></div>'+
+      '<div class="fg"><label>'+T('aud_data')+'</label><input type="date" id="f-agr-date" value="'+esc(r.date||'')+'"></div>'+
       '<div class="fg"><label>'+T('aud_auditor')+'</label><select id="f-agr-auditor"><option value="">—</option>'+_persOpts(r.auditor)+'</select></div>'+
       '<div class="fg"><label>'+T('aud_trimestru')+'</label><select id="f-agr-q">'+
         [1,2,3,4].map(q=>'<option value="'+q+'"'+(q===(r.quarter||1)?' selected':'')+(isEN?'>Q':'>T')+q+'</option>').join('')+
@@ -1484,7 +1484,7 @@ async function _renderAgregatAudit(el,id){
     h+='<div class="aud-oxauto"><table class="dt aud-fs11" style="min-width:'+(300+displayCats.length*110)+'px">'+
       '<thead><tr><th class="aud-taleft-mw200-possticky-left0-bgneutr">'+T('aud_sectie')+'</th>';
     displayCats.forEach(function(c){
-      h+='<th class="aud-agh" style="background:'+c.color+';color:'+palOnData(c.color)+'">'+esc(_audCatName(c.id))+'</th>';
+      h+='<th class="aud-agh" style="background:'+esc(c.color)+';color:'+palOnData(c.color)+'">'+esc(_audCatName(c.id))+'</th>';
     });
     h+='<th class="aud-mw80">'+T('aud_scor_mediu')+'</th></tr></thead><tbody>';
 
@@ -1616,7 +1616,7 @@ async function _renderCustomAudit(el,id){
 
   h+=(isEN?'<div class="pn"><div class="ph"><h3>Identification</h3></div><div class="pb">':'<div class="pn"><div class="ph"><h3>Date identificare</h3></div><div class="pb">')+
     '<div class="fr">'+
-      '<div class="fg"><label>'+T('aud_data')+'</label><input type="date" id="f-cust-date" value="'+(r.date||'')+'"></div>'+
+      '<div class="fg"><label>'+T('aud_data')+'</label><input type="date" id="f-cust-date" value="'+esc(r.date||'')+'"></div>'+
       '<div class="fg"><label>'+T('aud_sectie')+'</label><select id="f-cust-sec"><option value="">—</option>'+secOptsGrouped(r.section)+'</select></div>'+
       '<div class="fg"><label>'+T('aud_auditor')+'</label><select id="f-cust-auditor"><option value="">—</option>'+_persOpts(r.auditor)+'</select></div>'+
     '</div>'+
@@ -1869,7 +1869,7 @@ async function genIgmFilteredReport(){
         wTblRow([(isEN?'Total opportunities observed':'Total oportunitati observate'),String(totals.tot)],[5000,5000]),
         wTblRow([(isEN?'Compliant (YES)':'Conforme (DA)'),String(totals.da)],[5000,5000],true),
         wTblRow([(isEN?'Non-compliant (NO)':'Neconforme (NU)'),String(totals.nu)],[5000,5000]),
-        wTblRow([(isEN?'COMPLIANCE':'COMPLIANTA'),pct+'%'],[5000,5000],true),
+        wTblRow([(isEN?'COMPLIANCE':'COMPLIANTA'),fnr(pct,1)+'%'],[5000,5000],true),
         wTblRow([(isEN?'HR method (ABHR handrub)':'Metoda FR (frecare SHA)'),String(totals.fr)],[5000,5000]),
         wTblRow([(isEN?'HW method (hand washing)':'Metoda SP (spalare)'),String(totals.sp)],[5000,5000],true),
         wTblRow([(isEN?'Gloves used (at NO)':'Manusi utilizate (la NU)'),String(totals.man)],[5000,5000])]}),
@@ -1878,7 +1878,7 @@ async function genIgmFilteredReport(){
       new Paragraph({text:isEN?'Compliance by WHO Moment':'Complianta per Moment OMS',heading:HeadingLevel.HEADING_2,spacing:{before:400,after:100}}),
       new Table({width:{size:10000,type:WidthType.DXA},rows:[wTblHead(isEN?['Moment','Opportunities','Compliant','%']:['Moment','Oportunitati','Conforme','%'],[3000,2500,2500,2000])].concat(WHO_MOM.map(function(m,i){
         var d=perMoment[m.id]||{tot:0,da:0};var p=d.tot>0?Math.round(d.da/d.tot*1000)/10:null;
-        return wTblRow([m.id.toUpperCase()+' — '+(isEN?m.label_en:m.label_ro),String(d.tot),String(d.da),p===null?'—':p+'%'],[3000,2500,2500,2000],i%2===1);
+        return wTblRow([m.id.toUpperCase()+' — '+(isEN?m.label_en:m.label_ro),String(d.tot),String(d.da),p===null?'—':fnr(p,1)+'%'],[3000,2500,2500,2000],i%2===1);
       }))})
     ];
     // Per professional category
@@ -1887,7 +1887,7 @@ async function genIgmFilteredReport(){
       children.push(new Paragraph({text:isEN?'Compliance by Professional Category':'Complianta per Categorie Profesionala',heading:HeadingLevel.HEADING_2,spacing:{before:400,after:100}}));
       children.push(new Table({width:{size:10000,type:WidthType.DXA},rows:[wTblHead(isEN?['Category','Opportunities','Compliant','%','HR','HW']:['Categorie','Oportunitati','Conforme','%','FR','SP'],[2500,1500,1500,1500,1500,1500])].concat(catKeys.map(function(k,i){
         var d=perCat[k];var p=d.tot>0?Math.round(d.da/d.tot*1000)/10:null;
-        return wTblRow([k,String(d.tot),String(d.da),p===null?'—':p+'%',String(d.fr||0),String(d.sp||0)],[2500,1500,1500,1500,1500,1500],i%2===1);
+        return wTblRow([k,String(d.tot),String(d.da),p===null?'—':fnr(p,1)+'%',String(d.fr||0),String(d.sp||0)],[2500,1500,1500,1500,1500,1500],i%2===1);
       }))}));
     }
     // Per section
@@ -1896,7 +1896,7 @@ async function genIgmFilteredReport(){
       children.push(new Paragraph({text:isEN?'Compliance by Ward':'Complianta per Sectie',heading:HeadingLevel.HEADING_2,spacing:{before:400,after:100}}));
       children.push(new Table({width:{size:10000,type:WidthType.DXA},rows:[wTblHead(isEN?['Ward','Opportunities','Compliant','%']:['Sectie','Oportunitati','Conforme','%'],[4000,2000,2000,2000])].concat(secKeys.map(function(k,i){
         var d=perSec[k];var p=d.tot>0?Math.round(d.da/d.tot*1000)/10:null;
-        return wTblRow([k,String(d.tot),String(d.da),p===null?'—':p+'%'],[4000,2000,2000,2000],i%2===1);
+        return wTblRow([k,String(d.tot),String(d.da),p===null?'—':fnr(p,1)+'%'],[4000,2000,2000,2000],i%2===1);
       }))}));
     }
     children.push(new Paragraph({text:'',spacing:{before:200}}));
@@ -1952,7 +1952,7 @@ async function genAuditWordGeneric(r){
       wH2(isEN?'COMPLIANCE SCORE':'SCOR CONFORMITATE'),
       wP((isEN?'Total items assessed: ':'Total itemi evaluati: ')+(r.total_items||0),{bold:true}),
       wP((isEN?'Compliant: ':'Conformi: ')+(r.conform_items||0),{bold:true,color:palDoc('ok')}),
-      wP((isEN?'Score: ':'Scor: ')+(r.compliance_pct||0)+'%',{bold:true,size:24,color:(r.compliance_pct||0)>=80?palDoc('ok'):(r.compliance_pct||0)>=60?palDoc('warn-ink'):palDoc('alarm')}),
+      wP((isEN?'Score: ':'Scor: ')+fnr(r.compliance_pct||0,1)+'%',{bold:true,size:24,color:(r.compliance_pct||0)>=80?palDoc('ok'):(r.compliance_pct||0)>=60?palDoc('warn-ink'):palDoc('alarm')}),
       ...(r.observations?[wH2(isEN?'OBSERVATIONS':'OBSERVATII'),wP(r.observations)]:[]),
       ...(r.recommendations?[wH2(isEN?'RECOMMENDATIONS':'RECOMANDARI'),wP(r.recommendations)]:[]),
       ...(r.measures?[wH2(isEN?'CORRECTIVE ACTIONS':'MASURI CORECTIVE'),wP(r.measures),wP((isEN?'Deadline: ':'Termen: ')+fmtDate(r.measure_deadline)),wP((isEN?'Responsible: ':'Responsabil: ')+(r.measure_responsible||'—'))]:[]),
@@ -1984,7 +1984,7 @@ async function genAuditWordAgregat(r){
       auditCats.forEach(c=>{
         var val=matrix[sec.id]?matrix[sec.id][c.id]:null;
         if(val!=null)vals.push(val);
-        rowData.push(val!=null?val+'%':'—');
+        rowData.push(val!=null?fnr(+val,1)+'%':'—');
       });
       var avg=vals.length>0?Math.round(vals.reduce((s,v)=>s+v,0)/vals.length):null;
       rowData.push(avg!=null?avg+'%':'—');
@@ -2001,7 +2001,7 @@ async function genAuditWordAgregat(r){
       wH1(isEN?'COMPLIANCE MATRIX':'MATRICE CONFORMITATE'),
       new Table({rows:rows,width:{size:11000,type:WidthType.DXA}}),
       wSp(100),
-      wH2((isEN?'OVERALL SCORE: ':'SCOR GENERAL: ')+(r.compliance_pct||0)+'%'),
+      wH2((isEN?'OVERALL SCORE: ':'SCOR GENERAL: ')+fnr(r.compliance_pct||0,1)+'%'),
       ...(r.conclusions?[wH2(isEN?'CONCLUSIONS':'CONCLUZII'),wP(r.conclusions)]:[]),
       ...wSigBlock()
     ];
@@ -2255,14 +2255,14 @@ async function _renderFoAudit(el,id){
 
   h+='<div class="pn"><div class="ph"><h3>'+(isEN?'Identification':'Date identificare')+'</h3></div><div class="pb">'+
     '<div class="fr">'+
-      '<div class="fg"><label>'+T('aud_data')+'</label><input type="date" id="f-fo-date" value="'+(r.date||'')+'"></div>'+
+      '<div class="fg"><label>'+T('aud_data')+'</label><input type="date" id="f-fo-date" value="'+esc(r.date||'')+'"></div>'+
       '<div class="fg"><label>'+T('aud_sectie')+'</label><select id="f-fo-sec"><option value="">-</option>'+secOptsGrouped(r.section)+'</select></div>'+
       '<div class="fg"><label>'+T('aud_auditor')+'</label><select id="f-fo-auditor"><option value="">-</option>'+_persOpts(r.auditor)+'</select></div>'+
     '</div></div></div>';
 
   // 0.34 (R5) - discul cardului (ca toate cardurile, 0.33); starea aceeasi ca _foKcState, care o reface la redesenarea scorului
   h+='<div class="kg aud-m12_0"><div class="kc'+kcState(sc.pct>=80?'ok':sc.pct>=60?'av':'al',sc.pct,sc.pct===null?0:sc.evaluate)+'" id="fo-kc">'+kcIco('circle-check')+'<div class="kl">'+(isEN?'Overall compliance':'Conformitate globala')+'</div>'+
-    '<div class="kv" id="fo-pct">'+(sc.pct===null?'—':sc.pct+'%')+'</div>'+
+    '<div class="kv" id="fo-pct">'+(sc.pct===null?'—':esc(sc.pct)+'%')+'</div>'+
     '<div class="ks" id="fo-sub">'+sc.conform+'/'+sc.evaluate+' '+(isEN?'answers':'raspunsuri')+'</div></div>'+
     '<div class="kc'+kcState('n')+'">'+kcIco('hash')+'<div class="kl">'+(isEN?'Prescriptions reviewed':'Prescriptii verificate')+'</div><div class="kv" id="fo-n">'+_foRows.length+'</div></div></div>';
 
@@ -2284,7 +2284,7 @@ async function _renderFoAudit(el,id){
     '<div class="fr"><div class="fg"><label>'+T('aud_observatii')+'</label><textarea id="f-fo-obs" rows="2">'+esc(r.observations||'')+'</textarea></div>'+
     '<div class="fg"><label>'+T('aud_recomandari')+'</label><textarea id="f-fo-rec" rows="2">'+esc(r.recommendations||'')+'</textarea></div></div>'+
     '<div class="fr"><div class="fg"><label>'+T('aud_masuri_corective')+'</label><textarea id="f-fo-measures" rows="2">'+esc(r.measures||'')+'</textarea></div>'+
-    '<div class="fg"><label>'+T('aud_termen')+'</label><input type="date" id="f-fo-deadline" value="'+(r.measure_deadline||'')+'"></div>'+
+    '<div class="fg"><label>'+T('aud_termen')+'</label><input type="date" id="f-fo-deadline" value="'+esc(r.measure_deadline||'')+'"></div>'+
     '<div class="fg"><label>'+T('aud_responsabil')+'</label><input id="f-fo-resp" value="'+esc(r.measure_responsible||'')+'"></div></div></div></div>';
 
   h+='<div class="aud-dflex-g8-mt16-fwwrap">'+
@@ -2300,7 +2300,7 @@ function _foRowsHTML(){
     var opts='<option value="">-</option>';
     (typeof getAtbList==='function'?getAtbList():ATB_LIST).forEach(function(g){
       opts+='<optgroup label="'+esc(g.g)+'">';
-      g.items.forEach(function(it){opts+='<option value="'+it.a+'"'+(it.a===atcCanon(row.atc,row.atb)?' selected':'')+'>'+esc(atbLabel(it.a,it.n))+'</option>'});
+      g.items.forEach(function(it){opts+='<option value="'+esc(it.a)+'"'+(it.a===atcCanon(row.atc,row.atb)?' selected':'')+'>'+esc(atbLabel(it.a,it.n))+'</option>'});
       opts+='</optgroup>';
     });
     var tipH=FO_TIP_PRESC.map(function(t){return '<option value="'+t.v+'"'+(t.v===row.tip?' selected':'')+'>'+esc(CFG.lang==='en'?t.en:t.ro)+'</option>'}).join('');
@@ -2312,7 +2312,7 @@ function _foRowsHTML(){
         return '<span class="aud-gen-btn'+(v===val?' '+cls:'')+' aud-w24-h22-lh22"'+
           // `&quot;` e DEJA delimitatorul sirului in atribut; JSON.stringify mai adauga o pereche, deci
           // iesea _foSet(0,""ind"",""da"") — eroare de sintaxa, butonul nu facea nimic.
-          ' onclick="_foSet('+idx+',&quot;'+i.id+'&quot;,&quot;'+val+'&quot;)" title="'+ttl+'">'+lbl+'</span>';
+          ' onclick="_foSet('+idx+','+_jsArg(i.id)+',&quot;'+val+'&quot;)" title="'+ttl+'">'+lbl+'</span>';
       };
       return '<td class="aud-tacenter-p3"><div class="aud-gen-btns aud-jccenter">'+
         btn('C','c-on',(isEN?'Y':'D'),(isEN?'Yes / compliant':'Da / conform'))+btn('NC','nc-on','N',(isEN?'No / non-compliant':'Nu / neconform'))+btn('NA','na-on','-',(isEN?'Not applicable':'Nu se aplica'))+

@@ -69,10 +69,9 @@ function inlineProps(src) {
 }
 // ── clasele ──
 // radacinile sub care se scriu clasele generate (trecerea pe clase, J8 si dialogurile); o radacina noua se adauga aici, in commit-ul care o foloseste
-const ROOTS = ['#mov', '#app-mn', ':is(#wiz-ov,#postwiz-ov)', '#att-reconnect-banner', '#abg-ov', '#bio-att-popup', '#cal-pop', '#update-banner', '#update-success', '#empty-db-warning', '#upgrade-notice', '#aikey-notice', '#unsaved-warning', '#notif-dd', '#sync-menu', '#app-sb'];   // D5a: bannerele, avertismentul, notificarile, meniul de sincronizare; D5b: bara laterala   // D4: popup-ul zilei din Calendar   // D1b: antibiograma germenului; D2b: documentele unei miscari biocide
+const ROOTS = ['#mov', '#app-mn', ':is(#wiz-ov,#postwiz-ov)', '#att-reconnect-banner', '#abg-ov', '#bio-att-popup', '#cal-pop', '#update-banner', '#update-success', '#empty-db-warning', '#upgrade-notice', '#aikey-notice', '#unsaved-warning', '#go-notice', '#notif-dd', '#sync-menu', '#app-sb'];   // D5a: bannerele, avertismentul, notificarile, meniul de sincronizare; D5b: bara laterala   // D4: popup-ul zilei din Calendar   // D1b: antibiograma germenului; D2b: documentele unei miscari biocide
 // clase din familia unei clase generate folosite doar ca marcaj sau prefixe dinamice: fara stil in styles.css, cu motivul
 const MARKER = {
-  'ac-type-chart-box': 'marcaj: renderAutoChart cauta cutia graficului (atp.js, uvcheck.js, autocontrol.js)',
   'ac-home-row': 'marcaj: randul de filtre al paginii principale a Autocontrolului (ac_click.js il cauta)',
   'st-': 'prefix dinamic (statistici.js: \'st-\'+cheie, clasele st-* sunt in styles.css)',
   'cfg-pa-hdr': 'marcaj: _toggleProbeAppGroup cauta randul-antet al grupului',

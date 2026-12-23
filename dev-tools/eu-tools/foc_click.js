@@ -36,6 +36,24 @@ const ok = (name, got, want) => { const g = JSON.stringify(got), w = JSON.string
   ok('valoarea si cursorul cresc litera cu litera', steps.map(s => s.val + '@' + s.pos), word.split('').map((_, i) => word.slice(0, i + 1) + '@' + (i + 1)));
   const rows = await p.$$eval('#app-mn .foc-h .term-name', e => e.map(x => x.textContent));
   ok('lista e filtrata dupa textul scris (doar focarul cu Klebsiella)', [rows.length, rows.every(r => /Klebs/i.test(r))], [1, true]);
+  // 1.3 - focarul derulat zi cu zi (foc_derulat.js, play.js): oprit pe ultima zi, Play de la capat, Pauza, bara de timp, oprirea la schimbarea paginii
+  await p.fill(inp, ''); await p.waitForTimeout(300);
+  await p.evaluate(async () => { _focOpen = { foc_demo_2026_noro: true }; await render() }); await p.waitForTimeout(400);
+  const st = () => p.evaluate(() => { const f = document.querySelector('.focr'); return { btn: f.querySelector('.ply-b').textContent, i: +f.querySelector('.ply-r').value, max: +f.querySelector('.ply-r').max,
+    txt: f.querySelector('.ply-l').textContent, clip: f.querySelector('clipPath rect').getAttribute('width'), off: f.querySelectorAll('.focr-t text').length, hid: f.querySelectorAll('.focr-off').length, now: f.querySelector('.focr-now').classList.contains('hidden') } });
+  const s0 = await st();
+  ok('oprit: ultima zi, tot focarul desenat (clip 100 %, nicio masura ascunsa, fara cursor)', [s0.btn, s0.i === s0.max, s0.clip, s0.hid, s0.now], ['Play', true, '100.00%', 0, true]);
+  ok('titlul si patratele: 7 cazuri, cate un patrat si un punct', await p.evaluate(() => [document.querySelector('.focr .foc-sec-h').textContent, document.querySelectorAll('.focr-k').length, document.querySelectorAll('.focr-d').length]), ['7 cases in 6 days: 5 in Neurology, 2 in Internal Medicine', 7, 7]);
+  await p.click('.ply-b'); await p.waitForTimeout(700); const s1 = await st();
+  ok('Play: o ia de la inceput, masurile sunt ascunse, cursorul se vede, butonul e Pause', [s1.i < 6, s1.hid > 0, s1.now, s1.btn], [true, true, false, 'Pause']);
+  await p.click('.ply-b'); const s2 = await st(); await p.waitForTimeout(700); const s3 = await st();
+  ok('Pause: ziua ramane pe loc', [s2.btn, s2.i === s3.i, s2.clip === s3.clip], ['Play', true, true]);
+  await p.focus('.ply-r'); await p.keyboard.press('ArrowRight'); const s4 = await st();
+  ok('bara de timp din tastatura: ziua urmatoare', s4.i, s3.i + 1);
+  await p.evaluate(() => { const r = document.querySelector('.ply-r'); r.value = 11; r.dispatchEvent(new Event('input')) }); const s5 = await st();
+  ok('ziua a 12-a (10 feb.): 3 cazuri, doua noi, numite', s5.txt, '10 February · 3 cases, new: G.M. (Neurology), E.S. (Neurology)');
+  await p.click('.ply-b'); await p.waitForTimeout(200); await p.evaluate(() => nav('pps')); await p.waitForTimeout(900);
+  ok('schimbarea paginii opreste derularea fara erori', [await p.evaluate(() => document.querySelectorAll('.ply').length), errs.length], [0, 0]);
   ok('erori de pagina', errs, []);
   await b.close(); srv.close();
   console.log(fail ? fail + ' esuate.' : 'Toate trec.'); process.exit(fail ? 1 : 0);

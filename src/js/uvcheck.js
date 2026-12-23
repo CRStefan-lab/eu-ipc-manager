@@ -28,13 +28,13 @@ async function editUv(id){
   if(id&&r)_editRemember('uvcheck',r);   // v13.98
   if(!r)r={year:A.year,date:todayISO(),section:'',surface:'',result:'pass',notes:''};
   const uvSurfaces=CFG.uv_surface_types||[];
-  const uvSurfOpts=uvSurfaces.map(s=>'<option value="'+s.id+'"'+(r.surface===s.id||r.surface===s.name?' selected':'')+'>'+s.name+'</option>').join('');
+  const uvSurfOpts=uvSurfaces.map(s=>'<option value="'+esc(s.id)+'"'+(r.surface===s.id||r.surface===s.name?' selected':'')+'>'+esc(s.name)+'</option>').join('');
   openM(id?(isEN?'Edit UV Check':'Editare Verificare UV'):(isEN?'New UV Check':'Verificare UV Nou\u0103'),
-    '<div class="fr"><div class="fg"><label>'+(isEN?'Date':'Data')+'</label><input type="date" id="f-uv-date" value="'+(r.date||'')+'"></div>'+
+    '<div class="fr"><div class="fg"><label>'+(isEN?'Date':'Data')+'</label><input type="date" id="f-uv-date" value="'+esc(r.date||'')+'"></div>'+
     '<div class="fg"><label>'+(isEN?'Ward':'Sec\u021Bia')+'</label><select id="f-uv-sec"><option value="">\u2014</option>'+secOptsGrouped(r.section)+'</select></div></div>'+
     '<div class="fr"><div class="fg"><label>'+(isEN?'Surface type':'Tip suprafa\u021B\u0103')+'</label><select id="f-uv-surf"><option value="">\u2014</option>'+uvSurfOpts+'</select></div>'+
     '<div class="fg"><label>'+(isEN?'Result':'Rezultat')+'</label><select id="f-uv-res"><option value="pass"'+(r.result==='pass'?' selected':'')+'>Pass (marker '+( isEN?'removed':'\u00EEndep\u0103rtat')+')</option><option value="fail"'+(r.result==='fail'?' selected':'')+'>Fail (marker '+(isEN?'visible':'vizibil')+')</option></select></div></div>'+
-    '<div class="fg"><label>'+(isEN?'Notes':'Observa\u021Bii')+'</label><textarea id="f-uv-notes" rows="2">'+((r.notes||'').replace(/</g,'&lt;'))+'</textarea></div>',
+    '<div class="fg"><label>'+(isEN?'Notes':'Observa\u021Bii')+'</label><textarea id="f-uv-notes" rows="2">'+esc(r.notes||'')+'</textarea></div>',
     '<button class="btn bo" onclick="safeCloseM()">'+(isEN?'Cancel':'Anuleaz\u0103')+'</button><button class="btn bp" onclick="saveUv('+_jsArg(id||null)+')">'+(isEN?'Save':'Salveaz\u0103')+'</button>');
   setTimeout(()=>{addDatePreview('f-uv-date');attachDirtyTracking()},50);
 }
@@ -144,12 +144,7 @@ async function renderUvSkel(isEN){
   const mx={};cols.forEach(c=>{mx[c.id]={};sections.forEach(x=>{mx[c.id][x.id]={total:0,nc:0}})});
   data.forEach(r=>{const c=mx[_uvKey(r)]&&mx[_uvKey(r)][r.section];if(c){c.total++;if(_uvNc(r))c.nc++}});
   if(cols.length&&!lst){
-    h+='<div class="acs-mb14"><div class="ac-collapse-hdr ac-chart-hdr acs-cdef"><span class="acs-b7">'+(isEN?'UV checks by surface':'Verificari UV pe suprafete')+'</span></div>'+
-      '<div class="ac-collapse-body open"><div class="acs-chartpb">'+
-      '<div class="ac-type-chart-box acs-chart220"><canvas id="ac-uv-chart"></canvas></div></div></div></div>';
-    const labels=cols.map(c=>sn(c)),of=function(c,fn){return data.filter(r=>_uvKey(r)===c.id&&fn(r)).length};
-    const sets=[['Pass',cols.map(c=>of(c,r=>r.result==='pass')),'ok'],['Fail',cols.map(c=>of(c,_uvNc)),'alarm']];
-    setTimeout(function(){_uvRenderChart(labels,sets,isEN)},50);
+    h+=_acTypeChart(acTypeRows(cols,sections,mx),{sub:isEN?'UV checks by surface':'Verificari UV pe suprafete',w:['suprafete','surfaces'],go:'_uvTypeGo'},isEN);
   }
   // ── 4. matricea sectie × suprafata ──
   if(sections.length&&cols.length&&!lst)h+=_acMatrixBlock({isEN:isEN,title:isEN?'Ward × surface':'Sectie × suprafata',cols:cols,sections:sections,matrix:mx,
@@ -167,7 +162,7 @@ async function renderUvSkel(isEN){
     h+='<table class="dt"><thead><tr><th>#</th><th>'+(isEN?'Date':'Data')+'</th><th>'+(isEN?'Ward':'Sec\u021Bia')+'</th><th>'+(isEN?'Surface / Location':'Suprafa\u021B\u0103 / Locatie')+'</th>'+
       '<th>'+(isEN?'Result':'Rezultat')+'</th><th class="ac-det">'+(isEN?'Notes':'Obs.')+'</th><th>'+(isEN?'Actions':'Ac\u021Biuni')+'</th></tr></thead><tbody>';
     rows.slice(_autoPage*AC_PAGE_SIZE,(_autoPage+1)*AC_PAGE_SIZE).forEach((r,i)=>{
-      h+='<tr><td>'+(_autoPage*AC_PAGE_SIZE+i+1)+'</td><td>'+fmtDate(r.date)+'</td><td>'+rSec(r.section)+'</td>'+
+      h+='<tr><td>'+(_autoPage*AC_PAGE_SIZE+i+1)+'</td><td>'+esc(fmtDate(r.date))+'</td><td>'+esc(rSec(r.section))+'</td>'+
         '<td>'+(r.surface?esc(_cfgItemName(conf,r.surface)):'\u2014')+'</td>'+
         '<td>'+(r.result==='pass'?'<span class="bdg bdg-g">Pass</span>':'<span class="bdg bdg-r">Fail</span>')+'</td>'+
         '<td class="ac-det acs-xs">'+esc(r.notes||'\u2014')+'</td>'+
@@ -196,12 +191,4 @@ function _uvFilterFieldsHTML(isEN,cols){
   h+=_uvDt('dateTo',isEN?'To':'Pana la');
   return h;
 }
-function _uvRenderChart(labels,sets,isEN){
-  const canvas=document.getElementById('ac-uv-chart');if(!canvas)return;
-  if(window._acUvChart){try{window._acUvChart.destroy()}catch(e){}window._acUvChart=null}
-  const box=canvas.parentNode;
-  if(!chartOrEmpty(canvas,chartHasData([].concat.apply([],sets.map(s=>s[1]))))){box.style.height='auto';return}
-  box.style.height=Math.max(220,labels.length*24+80)+'px';
-  window._acUvChart=new Chart(canvas,{type:'bar',data:{labels,datasets:sets.map(s=>({label:s[0],data:s[1],backgroundColor:palA(pal(s[2]),.45)}))},
-    options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,scales:{x:{stacked:true,title:palAxis(isEN?'Checks':'Verificari'),ticks:{precision:0},grid:{display:false}},y:{stacked:true,grid:{display:false},ticks:{autoSkip:false}}}}});
-}
+function _uvTypeGo(id){_uvFiltClear();_uvFilters.surface=id;_autoPage=0;_acView='lst';return render()}

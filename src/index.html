@@ -93,6 +93,13 @@
   <div class="tb">
     <button class="sb-ham" id="sb-ham" onclick="toggleSidebar()" title="Menu"><span data-icon="menu"></span></button>
     <h2 id="pt">Dashboard</h2>
+    <div class="cq" id="cq" role="search">
+      <button type="button" class="tb-icon cq-b" id="cq-b" title="Quick search (Ctrl+K)"><span data-icon="search"></span></button>
+      <span class="cq-lens" data-icon="search"></span>
+      <input type="text" id="cq-in" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="cq-list" aria-autocomplete="list" placeholder="Search a ward, organism, setting...">
+      <kbd class="cq-k" id="cq-k">Ctrl K</kbd>
+      <div class="cq-list" id="cq-list" role="listbox"></div>
+    </div>
     <div class="tb-actions">
       <div id="user-pill" class="user-pill user-pill-warn" onclick="toggleUserMenu()" title="Click pentru a schimba utilizatorul" data-t-title="tip_user">
         <div class="user-avatar user-avatar-warn">?</div>
@@ -162,9 +169,16 @@
 <script src="js/palette.js"></script>
 <script src="js/icons.js"></script>
 <script src="js/helpers.js"></script>
+<script src="js/charts.js"></script>
+<script src="js/play_charts.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/dashboard.js"></script>
+<script src="js/dash_azi.js"></script>
+<script src="js/dash_situatia.js"></script>
+<script src="js/fisa_sectie.js"></script>
 <script src="js/iaam.js"></script>
+<script src="js/play.js"></script>
+<script src="js/foc_derulat.js"></script>
 <script src="js/focare.js"></script>
 <script src="js/icd.js"></script>
 <script src="js/aes.js"></script>
@@ -197,6 +211,7 @@
 <script src="js/wizard.js"></script>
 <script src="js/licenses.js"></script>
 <script src="js/ajutor.js"></script>
+<script src="js/cauta.js"></script>
 <script src="js/ai.js"></script>
 <script src="js/manual.js"></script>
 <script src="js/manual_eu.js"></script>

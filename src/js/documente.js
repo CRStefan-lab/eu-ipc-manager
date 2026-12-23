@@ -21,6 +21,32 @@ function docStatus(d){
   return{cls:'bdg-g',text:diff+' zile',textEn:diff+' days',icon:icoDot('ok')};
 }
 var _docFilters={search:'',cat:'',status:''};
+// 1.3 (3, cererea userului, 23.12.2026) - povestea paginii (stBox), in locul cardurilor: ce a expirat si de cat timp, ce urmeaza, apoi cele patru cifre.
+// n = numaratorile paginii (valid / soon / expired), aceleasi pe care le filtreaza lista. O data neparsabila nu e in niciuna si se spune.
+function _docStF(v){_docFilters={search:'',cat:'',status:v};render()}
+function _docStoryHTML(allData,n,isEN){
+  var E=isEN,left=function(d){return d.date_expiry?_dlDaysLeft(d.date_expiry):null},nm=function(d){return d.name||d.number||rDocCat(d.category)||'—'};
+  var days=function(x){return E?x+' '+enPl(x,'day','days'):roNum(x,'zile','zi')},W=E?['documents','document']:['documente','document'];
+  var by=function(a,b){return left(a)-left(b)},ex=allData.filter(function(d){return left(d)<0&&left(d)!==null}).sort(by);
+  var fut=allData.filter(function(d){return left(d)!==null&&left(d)>=0}).sort(by),soon=fut.filter(function(d){return left(d)<=30}),nx=fut[0];
+  var perm=allData.filter(function(d){return !d.date_expiry}).length,bad=allData.filter(function(d){return d.date_expiry&&left(d)===null}).length;
+  var ls=function(l,cls,more){return stList(l.map(function(d){var x=Math.abs(left(d));return [nm(d),x?days(x):(E?'today':'azi'),'editDoc('+_jsArg(d.id)+')']}),cls,E,W,more)};
+  var title=n.expired?stW('al',n.expired+(E?' of ':' din ')+(E?allData.length+' '+enPl(allData.length,'document','documents'):roNum(allData.length,'documente','document')))+(E?enPl(n.expired,' has',' have')+' expired':n.expired===1?' a expirat':' au expirat')
+    :n.soon?stW('wn',E?n.soon+' '+enPl(n.soon,'document expires','documents expire')+' within 30 days':roNum(n.soon,'documente expira','document expira')+' in 30 de zile')
+    :stW('ok',E?'No document has expired':'Niciun document nu a expirat');
+  var P=[];
+  if(ex.length)P.push((E?'Expired, with the days passed: ':'Expirate, cu zilele trecute: ')+ls(ex,'al',"_docStF('expired')")+'.');
+  if(soon.length)P.push((E?'Expiring within 30 days: ':'Expira in 30 de zile: ')+ls(soon,'wn',"_docStF('expSoon')")+'.');
+  else if(nx)P.push((E?'Nothing else expires in the next 30 days; next is ':'In urmatoarele 30 de zile nu mai expira nimic; urmeaza ')+stA('editDoc('+_jsArg(nx.id)+')',esc(nm(nx)))+(E?', on ':', pe ')+fmtDate(nx.date_expiry)+'.');
+  if(n.valid)P.push((E?'<b>'+n.valid+'</b> '+enPl(n.valid,'is','are')+' valid':'<b>'+n.valid+'</b> '+(n.valid===1?'e valabil':'sunt valabile'))+
+    (perm?(E?', '+perm+' of them with no expiry date':', din care '+perm+' fara termen de expirare'):'')+'.');
+  if(bad)P.push(stW('wn',E?bad+' '+enPl(bad,'has','have')+' an expiry date that cannot be read':bad+(bad===1?' are o data':' au o data')+' de expirare care nu se poate citi')+'.');
+  return stBox({title:title,paras:P,figs:[
+    {v:n.expired,l:E?'expired':'expirate',st:n.expired?'al':'',sub:ex.length?(E?'the oldest '+days(-left(ex[0]))+' ago':'cel mai vechi de '+days(-left(ex[0]))):'',on:"_docStF('expired')"},
+    {v:n.soon,l:E?'expire within 30 days':'expira in 30 de zile',st:n.soon?'wn':'',on:"_docStF('expSoon')"},
+    {v:n.valid,l:E?'valid':'valabile',sub:perm?(E?perm+' with no expiry date':perm+' fara termen'):'',on:"_docStF('valid')"},
+    {v:nx?left(nx):nd(),l:E?'days to the next expiry':'zile pana la urmatoarea expirare',sub:nx?esc(nm(nx)):''}]});
+}
 // 1.0+ J7c (sistemul J) - pagina Documente (si registrele rapoartelor si sanctiunilor de pe ea) pe clase doc-* (styles.css, „J7c”), aceleasi valori;
 // fara card plin (aprobat de user la 04.12.2026: cifra de actionat, expirate / expira curand, are stare). Dialogurile raman.
 async function rDoc(el){
@@ -52,15 +78,12 @@ async function rDoc(el){
   const expSoon=allData.filter(d=>{if(!d.date_expiry)return false;const e=parseDate(d.date_expiry);if(!e)return false;const diff=Math.round((e-todayStart())/864e5);return diff>=0&&diff<=30}).length;
   const expired=allData.filter(d=>{if(!d.date_expiry)return false;const e=parseDate(d.date_expiry);return !!e&&e<todayStart()}).length;
   const _docHasFile=allData.some(d=>d.file_data||(d.file_meta&&d.file_meta.on_disk));
-  let h='<div class="kg">'+
-    (isEN?'<div class="kc'+kcState('n')+'">'+kcIco('file-text')+'<div class="kl">Valid</div><div class="kv">':'<div class="kc'+kcState('n')+'">'+kcIco('file-text')+'<div class="kl">Valabile</div><div class="kv">')+valid+'</div></div>'+
-    (isEN?'<div class="kc'+kcState('av',expSoon)+'">'+kcIco('file-text')+'<div class="kl">Expiring Soon</div><div class="kv">':'<div class="kc'+kcState('av',expSoon)+'">'+kcIco('file-text')+'<div class="kl">Expira Curand</div><div class="kv">')+expSoon+'</div></div>'+
-    (isEN?'<div class="kc'+kcState('al',expired)+'">'+kcIco('file-text')+'<div class="kl">Expired</div><div class="kv">':'<div class="kc'+kcState('al',expired)+'">'+kcIco('file-text')+'<div class="kl">Expirate</div><div class="kv">')+expired+'</div></div></div>';
+  let h=allData.length?_docStoryHTML(allData,{valid:valid,soon:expSoon,expired:expired},isEN):'';
   // Filter bar
   h+='<div class="ac-filters doc-dflex-fwwrap-g8-aicenter-mb14">'+
     (isEN?'<input type="text" placeholder="Search..." value="':'<input type="text" placeholder="Cauta..." value="')+esc(df.search)+'" id="doc-search" oninput="_docFilters.search=this.value;_renderKeepFocus()" class="doc-p6_10-bd1_solid_varbrd-r6-fs12-w160">'+
     '<select class="doc-p6-bd1_solid_varbrd-r6-fs12" onchange="_docFilters.cat=this.value;render()">'+
-      (isEN?'<option value="">All categories</option>':'<option value="">Toate categoriile</option>')+getDocCats().map(c=>'<option value="'+c.id+'"'+(df.cat===c.id?' selected':'')+'>'+c.name+'</option>').join('')+'</select>'+
+      (isEN?'<option value="">All categories</option>':'<option value="">Toate categoriile</option>')+getDocCats().map(c=>'<option value="'+esc(c.id)+'"'+(df.cat===c.id?' selected':'')+'>'+esc(c.name)+'</option>').join('')+'</select>'+
     '<select class="doc-p6-bd1_solid_varbrd-r6-fs12" onchange="_docFilters.status=this.value;render()">'+
       (isEN?'<option value="">All statuses</option><option value="valid"':'<option value="">Toate statusurile</option><option value="valid"')+(df.status==='valid'?' selected':'')+(isEN?'>Valid</option><option value="expSoon"':'>Valabile</option><option value="expSoon"')+(df.status==='expSoon'?' selected':'')+(isEN?'>Expiring soon</option><option value="expired"':'>Expira curand</option><option value="expired"')+(df.status==='expired'?' selected':'')+(isEN?'>Expired</option></select>':'>Expirate</option></select>')+
     '<button class="btn bo bsm" onclick="_docFilters={search:\'\',cat:\'\',status:\'\'};render()">Reset</button>'+
@@ -72,7 +95,7 @@ async function rDoc(el){
     // v0.8 - coloana „Fisier” apare doar cand un document are fisier atasat
     (isEN?'<table class="dt"><thead><tr><th>Category</th><th>Name / No.</th><th>Issued</th><th>Expiry</th><th>Status</th>'+(_docHasFile?'<th>File</th>':'')+'<th>Actions</th></tr></thead><tbody>':'<table class="dt"><thead><tr><th>Categorie</th><th>Denumire / Nr.</th><th>Emitere</th><th>Expirare</th><th>Status</th>'+(_docHasFile?'<th>Fisier</th>':'')+'<th>Actiuni</th></tr></thead><tbody>')+
     data.map(d=>{const st=docStatus(d);return '<tr><td>'+esc(rDocCat(d.category))+'</td><td><strong>'+esc(d.name||'—')+'</strong><br><span class="doc-fs11-ctxtL">'+esc(d.number||'')+'</span></td>'+
-      '<td class="doc-fs11">'+fmtDate(d.date_issue)+'</td><td class="doc-fs11">'+(d.date_expiry?fmtDate(d.date_expiry):'Permanent')+'</td>'+
+      '<td class="doc-fs11">'+esc(fmtDate(d.date_issue))+'</td><td class="doc-fs11">'+(d.date_expiry?esc(fmtDate(d.date_expiry)):'Permanent')+'</td>'+
       '<td><span class="bdg '+st.cls+'">'+st.icon+(isEN?st.textEn:st.text)+'</span></td>'+
       // v13.62 - conditia era doar d.file_data, dar saveDoc scrie fisierul pe disc si sterge
       // file_data (pastreaza file_meta). Butonul de descarcare nu se mai randa niciodata:
@@ -225,7 +248,7 @@ function _regReportsHTML(list){
     var st=r.followup_done
       ?'<span class="bdg bdg-g">'+(isEN?'Done':'Rezolvat')+'</span>'
       :(r.followup?'<span class="bdg bdg-a">'+(isEN?'Pending':'In lucru')+'</span>':'<span class="doc-ctxtL">—</span>');
-    h+='<tr><td>'+fmtDate(r.date)+'</td><td class="doc-fs11">'+esc(r.period||'—')+'</td>'+
+    h+='<tr><td>'+esc(fmtDate(r.date))+'</td><td class="doc-fs11">'+esc(r.period||'—')+'</td>'+
       '<td>'+esc(rSec(r.section))+'</td><td class="doc-fs12">'+esc(r.reported_by||'—')+'</td>'+
       '<td class="doc-fs12">'+esc(r.subject||'')+(r.findings?'<div class="doc-fs11-ctxtL">'+esc(r.findings)+'</div>':'')+'</td>'+
       '<td>'+st+'</td>'+
@@ -243,7 +266,7 @@ async function editIpcReport(id){
   if(!r)r={kind:'raport_sectie',date:todayISO(),period:'',section:'',
     reported_by:'',subject:'',findings:'',followup:'',followup_done:false,notes:''};
   openM(id?(isEN?'Edit report':'Editare raport'):(isEN?'Record ward report':'Inregistrare raport de la responsabil'),
-    '<div class="fr"><div class="fg"><label>'+(isEN?'Received on':'Data primirii')+'</label><input type="date" id="f-rp-date" value="'+(r.date||'')+'"></div>'+
+    '<div class="fr"><div class="fg"><label>'+(isEN?'Received on':'Data primirii')+'</label><input type="date" id="f-rp-date" value="'+esc(r.date||'')+'"></div>'+
     '<div class="fg"><label>'+(isEN?'Reporting period':'Perioada raportata')+'</label>'+
       '<input id="f-rp-period" value="'+esc(r.period||'')+'" placeholder="'+(isEN?'e.g. Q2 2026':'ex: T2 2026, iulie 2026')+'"></div></div>'+
     '<div class="fr"><div class="fg"><label>'+(isEN?'Ward':'Sectia')+'</label>'+
@@ -298,7 +321,7 @@ function _regSanctHTML(list){
   var isEN=CFG.lang==='en';
   var h='<div class="ib inf doc-mb10">'+(isEN
     ? 'Register of disciplinary proposals submitted by the IPC lead. Records the role and the ward only; no personal data (no names) are stored.'
-    : 'Registrul propunerilor de sanctiuni inaintate de seful '+_team('g')+(_roTermOn('regulations.mainOrder','OMS 1101/2016')?' (atributie prevazuta in Anexa 4)':'')+'. Se consemneaza fapta, sectia si destinatarul propunerii, plus rezultatul.')+'</div>';
+    : 'Registrul propunerilor de sanctiuni inaintate de seful '+esc(_team('g'))+(_roTermOn('regulations.mainOrder','OMS 1101/2016')?' (atributie prevazuta in Anexa 4)':'')+'. Se consemneaza fapta, sectia si destinatarul propunerii, plus rezultatul.')+'</div>';
   h+='<div class="doc-dflex-jcflexend-mb10">'+
     '<button class="btn bo bsm" onclick="editSanct()">+ '+(isEN?'Add proposal':'Adauga propunere')+'</button></div>';
   if(!list.length){
@@ -316,7 +339,7 @@ function _regSanctHTML(list){
     '<th class="doc-w70"></th></tr></thead><tbody>';
   list.slice().sort(function(a,b){return (b.date||'').localeCompare(a.date||'')}).forEach(function(r){
     var st=sanctStatus(r.status);
-    h+='<tr><td>'+fmtDate(r.date)+'</td><td>'+esc(rSec(r.section))+'</td>'+
+    h+='<tr><td>'+esc(fmtDate(r.date))+'</td><td>'+esc(rSec(r.section))+'</td>'+
       '<td class="doc-fs12">'+esc(r.role||'—')+'</td>'+
       '<td class="doc-fs12">'+esc(r.finding||'')+'</td>'+
       '<td class="doc-fs12">'+esc(r.proposal||'')+'</td>'+
@@ -337,7 +360,7 @@ async function editSanct(id){
     finding:'',proposal:'',submitted_to:'',status:'inaintata',result_date:'',notes:''};
   var stOpts=SANCT_STATUS.map(function(s){return '<option value="'+s.v+'"'+(s.v===r.status?' selected':'')+'>'+(isEN?s.en:s.ro)+'</option>'}).join('');
   openM(id?(isEN?'Edit proposal':'Editare propunere'):(isEN?'New proposal':'Propunere de sanctiune'),
-    '<div class="fr"><div class="fg"><label>'+(isEN?'Date':'Data')+'</label><input type="date" id="f-sn-date" value="'+(r.date||'')+'"></div>'+
+    '<div class="fr"><div class="fg"><label>'+(isEN?'Date':'Data')+'</label><input type="date" id="f-sn-date" value="'+esc(r.date||'')+'"></div>'+
     '<div class="fg"><label>'+(isEN?'Ward':'Sectia')+'</label><select id="f-sn-sec"><option value="">—</option>'+secOptsGrouped(r.section)+'</select></div></div>'+
     '<div class="fg"><label>'+(isEN?'Role concerned':'Functia vizata')+'</label>'+
       '<input id="f-sn-role" value="'+esc(r.role||'')+'" placeholder="'+(isEN?'e.g. nurse, orderly':'ex: asistent medical, infirmiera, medic')+'"></div>'+
@@ -346,7 +369,7 @@ async function editSanct(id){
     '<div class="fr"><div class="fg"><label>'+(isEN?'Submitted to':'Inaintata catre')+'</label>'+
       '<input id="f-sn-to" value="'+esc(r.submitted_to||'')+'" placeholder="'+(isEN?'e.g. hospital manager':'ex: manager, director medical, sef sectie')+'"></div>'+
     '<div class="fg"><label>'+(isEN?'Status':'Stare')+'</label><select id="f-sn-st">'+stOpts+'</select></div>'+
-    '<div class="fg"><label>'+(isEN?'Resolution date':'Data solutionarii')+'</label><input type="date" id="f-sn-rd" value="'+(r.result_date||'')+'"></div></div>'+
+    '<div class="fg"><label>'+(isEN?'Resolution date':'Data solutionarii')+'</label><input type="date" id="f-sn-rd" value="'+esc(r.result_date||'')+'"></div></div>'+
     '<div class="fg"><label>'+(isEN?'Notes':'Observatii')+'</label><textarea id="f-sn-n" rows="2">'+esc(r.notes||'')+'</textarea></div>',
     '<button class="btn bo" onclick="safeCloseM()">'+T('btn_cancel')+'</button>'+
     '<button class="btn bp" onclick="saveSanct('+_jsArg(id||null)+')">'+T('btn_save')+'</button>');

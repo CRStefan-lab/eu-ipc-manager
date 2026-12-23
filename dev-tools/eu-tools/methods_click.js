@@ -6,7 +6,7 @@
 // pagini trebuie sa arate regulile romanesti. 0.40 M7: editia RO (dist-ro), etalonul celei de-a doua treceri, a iesit; asteptarile sunt literale.
 // Ce se verifica, pe fiecare regula (METODE_0.40.md §2.2):
 //   haiCaseForm  fisa de caz din IAAM (documentul Word): Figura 2 sau campurile ECDC
-//   cdi          Registrul ICD: cardul „nedeterminate” (metodologia nationala) sau „asociere necunoscuta” (ECDC)
+//   cdi          Registrul ICD: povestea spune „nedeterminate” (metodologia nationala) sau „asociere necunoscuta” (ECDC)
 //   aes          Expuneri: Directiva 2010/32/UE (european) sau circuitul fisei din ordinul national
 //   biocideGuide butonul ghidului pe pagina Biocide si cardul lui din Rapoarte
 //   wasteNationalNotes nota „Instructiunea 6.226/2024” sub codurile 18 01 08* / 18 01 09 (Deseuri)
@@ -46,8 +46,8 @@ async function checks(p, nat, tag) {
     ok('fisa de caz IAAM: ' + (nat ? 'Figura 2 (fisa nationala)' : 'campurile ECDC, fara Figura 2'), /Figur[ae] 2/.test(doc), nat);
     // cdi
     const icd = await pageText(p, 'icd');
-    ok('Registrul ICD: ' + (nat ? 'cardul „nedeterminate” (metodologia nationala)' : 'cardul „asociere necunoscuta” (ECDC)'),
-      [(E ? /INDETERMINATE/ : /NEDETERMINATE/).test(icd), (E ? /UNKNOWN ASSOCIATION/ : /ASOCIERE NECUNOSCUTA/).test(icd)], [nat, !nat]);
+    ok('Registrul ICD: ' + (nat ? 'povestea spune „nedeterminate” (metodologia nationala)' : 'povestea spune „asociere necunoscuta” (ECDC)'),
+      await p.evaluate(E => { const t = document.querySelector('#app-mn .ac-st').textContent; return [(E ? /indeterminate/ : /nedeterminate/).test(t), (E ? /of unknown association/ : /cu asociere necunoscuta/).test(t)] }, E), [nat, !nat]);   // 1.3: cardul a devenit cifra „comunitare” din poveste
     // aes
     const aes = await pageText(p, 'aes');
     ok('Expuneri: ' + (nat ? 'circuitul fisei din ordinul national, fara Directiva 2010/32/UE' : 'Directiva 2010/32/UE'),

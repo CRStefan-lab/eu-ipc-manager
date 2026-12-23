@@ -35,9 +35,15 @@ function updateSidebar(){
 // Descoperit cand pagina ICD noua afisa „Dashboard" desi ii adaugasem titlul in PT.
 
 
+// 1.3 (cererea userului, 23.12.2026) - stIntro: caseta cu poveste a unei pagini intra animata o singura data, la prima deschidere a paginii dupa
+// pornirea aplicatiei (la fel ca „Astazi”, dash_azi.js); clasa sta pe #app-mn inainte de randare, deci textul nu apare de doua ori. Filtrele nu o repornesc.
+const _stSeen={};
+function stIntro(k){if(_stSeen[k])return;_stSeen[k]=1;const m=document.getElementById('app-mn');if(m){m.classList.add('st-in');setTimeout(()=>m.classList.remove('st-in'),2500)}}
 function nav(p,opts){
   // v0.10 - plecarea din Configurare cu carduri nesalvate cere confirmare (config_page.js, _cfgHasDirty)
   if(A.page==='config'&&p!=='config'&&typeof _cfgHasDirty==='function'&&_cfgHasDirty()&&!confirm(_M('Ai modificari nesalvate in Configurare (cardurile marcate „nesalvat”). Pleci fara sa le salvezi?')))return;
+  if(p==='dashboard'&&A.page!=='dashboard')_azDone={};   // 1.3: fisele bifate raman cat stai pe dashboard, apoi pleaca (dash_azi.js)
+  stIntro(p==='dashboard'?p+':'+dashView():p);
   A.page=p;document.querySelectorAll('.ni').forEach(n=>n.classList.toggle('a',n.dataset.p===p));
   document.querySelectorAll('.sb-hl').forEach(function(n){n.classList.toggle('a',n.dataset.p===p)});
   _sbRevealGroup(p);
@@ -48,11 +54,59 @@ function nav(p,opts){
   if(p==='autocontrol'&&typeof _acOnNav==='function')_acOnNav();   // 0.38 (P6): editia EU intra pe pagina principala
   if(p==='consum_atb'&&typeof _dddOnNav==='function')_dddOnNav();   // 1.2 (pagini incarcate): intrarea din meniu duce pe fila Sumar
   document.getElementById('pt').textContent=getPageTitle(p);closeSidebar();dch();render()}
+// 1.3 (2, cererea userului, 23.12.2026) - dupa o salvare facuta de utilizator, randul inregistrarii se lumineaza scurt in lista de pe pagina, ca sa se
+// vada unde a intrat; daca nu se vede acolo (alt an in bara de sus, filtru, alta pagina a listei, grupa pliata), mesajul „Salvat” o spune.
+// pt() tine minte inregistrarea (_svLast, core.js), toastSaved() o pune la rand, render() o arata. Randul se gaseste dupa butoanele lui, care au id-ul in
+// onclick, deci o lista noua nu cere nimic in plus; un card fara buton cu id-ul lui primeste data-rid, iar capul unei grupe pliate poarta id-urile
+// randurilor ascunse (svRid): se lumineaza el, fara sa se deschida grupa.
+let _svQ=[],_svHold='',_svToast=null;
+function svMark(toast,more){
+  const l=_svLast;_svLast=null;_svToast=toast;_svHold=more?'wait':'';
+  if(l&&Date.now()-l.t<5000&&!_svQ.some(x=>x.id===l.id))_svQ.push(l);
+}
+function svRid(l){return ' data-rid="'+esc(l.map(r=>r.id).join(' '))+'"'}
+function _svHas(on,id){return typeof id==='number'?new RegExp('\\('+id+'[,)]').test(on):on.includes(JSON.stringify(id))}
+function _svRows(mn,id){
+  const out=new Set();
+  mn.querySelectorAll('[onclick]').forEach(e=>{if(_svHas(e.getAttribute('onclick'),id)){const r=e.closest('tr,.term-h,.foc-h');if(r)out.add(r)}});
+  mn.querySelectorAll('[data-rid]').forEach(e=>{if(e.dataset.rid.split(' ').includes(String(id)))out.add(e)});
+  // rand intr-un <details> inchis (miscarile unui produs biocid): se lumineaza titlul lui, al celui mai din afara, care se vede
+  return [...new Set([...out].map(e=>{let d=e.closest('details:not([open])'),t=e;while(d){t=d.querySelector('summary')||d;d=d.parentElement.closest('details:not([open])')}return t}))];
+}
+async function _svShow(){
+  if(!_svQ.length)return;
+  if(_svHold){_svHold='seen';return}
+  const mn=document.getElementById('app-mn'),q=_svQ;_svQ=[];if(!mn)return;
+  const vis=[],lost=[];
+  q.forEach(x=>{const r=_svRows(mn,x.id).filter(e=>e.getClientRects().length);if(r.length)vis.push(...r);else lost.push(x)});
+  if(vis.length){
+    vis.forEach(e=>{e.classList.add('sv-row');setTimeout(()=>e.classList.remove('sv-row'),3200)});
+    // prima celula, nu randul: un rand mai lat decat ecranul (telefon) ar misca tabelul si lateral
+    const b=vis[0].getBoundingClientRect(),still=window.matchMedia&&matchMedia('(prefers-reduced-motion:reduce)').matches;
+    if(b.top<100||b.bottom>window.innerHeight-20)(vis[0].cells?vis[0].cells[0]:vis[0]).scrollIntoView({block:'center',behavior:still?'auto':'smooth'});
+  }
+  const n=await _svNote(mn,lost);if(n)_svSay(n);
+}
+// de ce nu se vede randul; '' cand pagina nu are o lista a acelui registru (o proba salvata de pe pagina cu carduri), deci nu e nimic de explicat
+async function _svNote(mn,lost){
+  if(!lost.length)return '';
+  const E=CFG.lang==='en',x=lost[lost.length-1];
+  // fisa IAAM spune singura anul, intr-un mesaj (saveIAAM)
+  if(x.y&&+x.y!==+A.year)return x.s==='iaam'?'':E?'It is in '+x.y+'; the top bar shows '+A.year+'.':'E in anul '+x.y+'; bara de sus arata '+A.year+'.';
+  const on=[...mn.querySelectorAll('tr [onclick],.term-h [onclick],.foc-h [onclick]')].map(e=>e.getAttribute('onclick'));
+  if(!on.length||!(await ga(x.s)).some(r=>on.some(o=>_svHas(o,r.id))))return '';
+  return E?'It is not in the list shown now: a filter, another page of the list or a folded group hides it.':'Nu se vede in lista de acum: o ascunde un filtru, alta pagina a listei sau o grupa pliata.';
+}
+function _svSay(n){
+  let t=_svToast;if(!t||!t.isConnected){t=showToast(CFG.lang==='en'?'Saved':'Salvat');t.classList.add('sv');t.insertAdjacentHTML('afterbegin',ico('check'))}
+  const s=document.createElement('small');s.textContent=n;t.appendChild(s);
+  clearTimeout(t._tm);t._tm=setTimeout(()=>t.remove(),8000);
+}
 function dch(){Object.values(A.charts).forEach(c=>{try{c.destroy()}catch(e){}});A.charts={}}
 // Intoarce promisiunea, ca apelantii care au nevoie sa stie CAND s-a terminat randarea sa poata
 // astepta (startup-ul o foloseste ca sa nu ascunda ecranul de incarcare prea devreme).
 // Apelantii care o ignora se comporta exact ca inainte.
-function render(){return Promise.resolve(renderPage(A.page)).then(function(r){_chartsGc();_esOneFilled();return r})}
+function render(){return Promise.resolve(renderPage(A.page)).then(function(r){_chartsGc();_esOneFilled();_svShow();return r})}
 // 0.34 - regula 0.9 (un singur buton plin pe pagina): cand pagina arata un ecran gol cu actiunea lui (butonul plin din .es, 54), celelalte
 // butoane pline ale paginii trec pe contur, ca actiunea ecranului gol sa fie singura evidentiata (la Consum erau doua: „+ Add
 // Consumption” si „Import Data”). Doar in pagina (#app-mn), dupa randare; dialogurile nu sunt atinse.
@@ -95,7 +149,7 @@ function openM(t,body,foot){const m=document.getElementById('mdc');
     }catch(e){}
   },60);
 }
-function closeM(){_formDirty=false;document.getElementById('mov').classList.remove('sh')}
+function closeM(){_formDirty=false;document.getElementById('mov').classList.remove('sh');if(_svHold==='seen'){_svHold='';_svShow()}}
 function markFormDirty(){_formDirty=true}
 // 1.2: ascultatorul e pe caseta dialogului, nu pe fiecare camp: prinde si campurile adaugate dupa deschidere (rand nou, maparea importului). openM il
 // opreste, deci fiecare dialog cu date de salvat il cere. Nu conteaza campurile care se salveaza singure la schimbare (avizele produsului) si cele
@@ -134,6 +188,36 @@ function showUnsavedWarning(onClose){
 }
 function dismissWarning(){const w=document.getElementById('unsaved-warning');if(w)w.remove()}
 function dismissWarningAndClose(){dismissWarning();var f=_unsavedClose;_unsavedClose=null;if(f){f();return}_formDirty=false;closeM()}
+// 1.3 (cererea userului, 23.12.2026) - un mesaj care trimite undeva are drumul in el: fereastra aplicatiei in locul lui alert(), care nu poate avea
+// link. o = {title, text, link: {text (bucata din text care devine legatura), fn}, go: {label, fn}}; fara `go`, doar Inchide. Sta pe un strat propriu (#go-notice),
+// nu in #mov: mesajul poate veni din sondajul de sincronizare, peste o fisa deschisa, pe care openM ar sterge-o.
+var _goNoticeFn={},_goNoticeFocus=null;
+function showGoNotice(o){
+  closeGoNotice();
+  var isEN=CFG.lang==='en',g=o.go||null,txt=esc(o.text||''),lk=o.link?esc(o.link.text):'';
+  if(lk)txt=txt.split(lk).join('<a href="#" class="gon-link" onclick="goNoticeGo(\'link\');return false">'+lk+'</a>');
+  _goNoticeFn={link:lk?o.link.fn:null,go:g?g.fn:null};_goNoticeFocus=document.activeElement;
+  var d=document.createElement('div');d.id='go-notice';d.setAttribute('role','alertdialog');d.setAttribute('aria-modal','true');d.setAttribute('aria-labelledby','gon-t');d.setAttribute('aria-describedby','gon-x');
+  d.innerHTML='<div class="gon-box"><h3 class="gon-title" id="gon-t">'+ico('triangle-alert')+esc(o.title||'')+'</h3><p class="gon-text" id="gon-x">'+txt+'</p><div class="gon-btns">'+
+    '<button class="btn bo" onclick="closeGoNotice()">'+(isEN?'Close':'Inchide')+'</button>'+
+    (g?'<button class="btn bp" onclick="goNoticeGo(\'go\')">'+esc(g.label)+'</button>':'')+'</div></div>';
+  document.body.appendChild(d);
+  var b=d.querySelector('.btn.bp')||d.querySelector('.btn');if(b)b.focus({preventScroll:true});
+}
+function closeGoNotice(){var d=document.getElementById('go-notice');if(!d)return;d.remove();_goNoticeFn={};
+  var f=_goNoticeFocus;_goNoticeFocus=null;try{if(f&&f.isConnected&&f.focus)f.focus({preventScroll:true})}catch(e){}}
+// Drumul din mesaj: o fisa cu date nesalvate intreaba intai (ca X-ul ei), apoi se inchide si se deschide pagina
+function goNoticeGo(w){
+  var fn=_goNoticeFn[w];closeGoNotice();if(fn)_goNoticeRun(fn);
+}
+function _goNoticeRun(fn){
+  // antibiograma sta deasupra fisei IAAM si are steagul ei de date nesalvate
+  if(document.getElementById('abg-ov')){var next=function(){closeAbgModal();_goNoticeRun(fn)};if(_abgDirty)showUnsavedWarning(next);else next();return}
+  var mov=document.getElementById('mov');
+  if(!mov||!mov.classList.contains('sh')){fn();return}
+  if(_formDirty){showUnsavedWarning(function(){closeM();fn()});return}
+  closeM();fn();
+}
 // A1-07 (v13.61) — plasa de siguranta pentru overlay-ul de generare.
 // 10 din 27 de generatoare nu aveau try/finally, deci o eroare la mijloc lasa ecranul blocat
 // definitiv. Acum overlay-ul se ascunde singur daca generarea nu s-a incheiat in timp util,
@@ -220,6 +304,7 @@ function updateLangUI(){
   tbTitles();
   updateSidebar();updateSyncIndicator();
   document.getElementById('pt').textContent=getPageTitle(A.page);
+  if(typeof cqLang==='function')cqLang();   // 1.3 - cautarea rapida (cauta.js)
   if(typeof _a11yPass==='function')_a11yPass(document);}
 function getPageTitle(p){
   const map={aes:'pt_aes',icd:'pt_icd',focare:'pt_focare',statistici:'pt_statistici',dashboard:'pt_dashboard',iaam:'pt_iaam',autocontrol:'pt_autocontrol',deseuri:'pt_deseuri',
@@ -366,17 +451,6 @@ function clearNotif(){A.notifications=[];A._notifDismissedAt=Date.now();localSto
 // 5A.3 — PRINT DASHBOARD
 // ═══════════════════════════════════════════════════════════════
 // ═══════════════════════════════════════════════════════════════
-// 5A.4 — SPARKLINES (SVG inline)
-// ═══════════════════════════════════════════════════════════════
-function sparkSVG(data,w,h,color){
-  if(!data||!data.length)return '';
-  // v0.7 - null = luna fara date (inca n-a venit): punctul lipseste, linia se opreste acolo
-  const vals=data.filter(v=>v!=null);if(!vals.length)return '';
-  const max=Math.max(...vals,1);const min=Math.min(...vals,0);const range=max-min||1;
-  const pts=data.map((v,i)=>{if(v==null)return null;const x=(i/(data.length-1))*w;const y=h-((v-min)/range)*h;return x+','+y}).filter(p=>p).join(' ');
-  return '<svg class="sparkline" width="'+w+'" height="'+h+'" viewBox="0 0 '+w+' '+h+'"><polyline fill="none" stroke="'+(color||pal('neutral'))+'" stroke-width="1.5" points="'+pts+'"/></svg>'}
-
-// ═══════════════════════════════════════════════════════════════
 // 5A.5 — DASHBOARD WIDGET CONFIG
 // ═══════════════════════════════════════════════════════════════
 function toggleWidget(key){
@@ -390,7 +464,7 @@ function toggleWidget(key){
   if(tog){tog.classList.toggle('on',w[key]!==false);tog.setAttribute('aria-checked',w[key]!==false)}
   const allTogs=document.querySelectorAll('.dash-cfg-toggle');
   if(allTogs.length){var on=0;allTogs.forEach(t=>{if(t.classList.contains('on'))on++});var badge=document.getElementById('dash-cfg-count');if(badge)badge.textContent=on+'/'+allTogs.length}
-  if((key==='charts'||key==='desChart')&&w[key]!==false)setTimeout(()=>initDashCharts(),50);
+  if(key==='charts'&&w[key]!==false)setTimeout(()=>initDashCharts(),50);
   if(key==='miniCal'&&w[key]!==false){const mc=document.getElementById('dash-mini-cal');if(mc&&!mc.innerHTML)renderDashCalendar().then(html=>{mc.innerHTML=html})}
 }
 function widgetVisible(key){return(CFG.dash_widgets||{})[key]!==false}

@@ -98,9 +98,9 @@ async function rDes(el){
   (isEN?'<div class="ib inf">Enter the monthly quantities (kg). Data are saved whenever a field is changed.</div>':'<div class="ib inf">Completeaza cantitatile lunare (kg). Datele se salveaza la modificarea fiecarui camp.</div>')+
   '<div class="pn"><div class="pb des-scroll des-gridwrap">'+
     (isEN?'<table class="dt"><thead><tr><th class="des-mw130">Code</th>':'<table class="dt"><thead><tr><th class="des-mw130">Cod</th>')+MO.map(m=>'<th class="des-r65">'+m+'</th>').join('')+'<th class="des-r80">TOTAL</th></tr></thead><tbody>'+
-    activeWC.map(w=>{var _nn=wasteNatNote(w),noteHtml=_nn?'<br><span class="des-warn2" title="'+esc(_nn)+'">'+ico('triangle-alert')+_nn+'</span>':'';return '<tr><td><strong>'+w.code+'</strong><br><span class="des-sub" title="'+esc(w.name||w.code)+'">'+(w.name||w.code)+'</span>'+noteHtml+'</td>'+
+    activeWC.map(w=>{var _nn=wasteNatNote(w),noteHtml=_nn?'<br><span class="des-warn2" title="'+esc(_nn)+'">'+ico('triangle-alert')+esc(_nn)+'</span>':'';return '<tr><td><strong>'+esc(w.code)+'</strong><br><span class="des-sub" title="'+esc(w.name||w.code)+'">'+esc(w.name||w.code)+'</span>'+noteHtml+'</td>'+
       MO.map((_,mi)=>{const v=byM[mi+1]?byM[mi+1][w.id]||'':'';return'<td class="des-p3"><input class="des-in" type="number" step="0.01" min="0" value="'+v+'" onchange="sDes('+(mi+1)+','+_jsArg(w.id)+',this.value)"></td>'}).join('')+
-      '<td class="des-r" id="des-rt-'+w.id+'"><strong>'+fn(Math.round(ct[w.id]*100)/100)+'</strong> <span class="des-kg">kg</span></td></tr>'}).join('')+
+      '<td class="des-r" id="des-rt-'+esc(w.id)+'"><strong>'+fn(Math.round(ct[w.id]*100)/100)+'</strong> <span class="des-kg">kg</span></td></tr>'}).join('')+
     '<tr class="des-total"><td>TOTAL (kg)</td>'+
       MO.map((_,mi)=>{let mt=0;activeWC.forEach(w=>{mt+=+(byM[mi+1]?.[w.id])||0});return'<td class="des-r" id="des-mt-'+(mi+1)+'">'+(mt>0?fn(Math.round(mt*100)/100)+' kg':'')+'</td>'}).join('')+
       '<td class="des-r" id="des-gt">'+fn(Math.round(gt*100)/100)+' kg</td></tr>'+
@@ -115,7 +115,7 @@ function _wRecipForecastHtml(byM,activeWC){
   var isEN=CFG.lang==='en';
   if(typeof CFG.waste_recipients==='undefined'||(CFG.waste_recipients||[]).length===0){
     return (isEN?'<div class="pn"><div class="ph"><h3>Containers needed for the remaining months</h3></div><div class="pb">':'<div class="pn"><div class="ph"><h3>Necesar recipiente pentru luni ramase</h3></div><div class="pb">')+
-      (isEN?'<div class="ib inf des-sm"><span>To see the automatic forecast of the containers needed (sharps boxes, yellow bags, etc.), define the container catalogue below according to '+cpv('regulations.wasteOrder')+'. Click <strong>"Pre-fill standard categories"</strong> for 12 representative types.</span></div>':'<div class="ib inf des-sm"><span>Pentru a vedea forecast-ul automat al necesarului de recipiente (cutii taietoare-intepatoare, saci galbeni, etc.), defineste in jos catalogul de recipiente '+(_roTermOn('regulations.wasteOrder','OMS 1226/2012')?'conform Ord. MS 1226/2012':'in conformitate cu '+esc(cpv('regulations.wasteOrder')))+'. Click <strong>"Pre-populeaza categorii standard"</strong> pentru 12 tipuri reprezentative.</span></div>')+
+      (isEN?'<div class="ib inf des-sm"><span>To see the automatic forecast of the containers needed (sharps boxes, yellow bags, etc.), define the container catalogue below according to '+esc(cpv('regulations.wasteOrder'))+'. Click <strong>"Pre-fill standard categories"</strong> for 12 representative types.</span></div>':'<div class="ib inf des-sm"><span>Pentru a vedea forecast-ul automat al necesarului de recipiente (cutii taietoare-intepatoare, saci galbeni, etc.), defineste in jos catalogul de recipiente '+(_roTermOn('regulations.wasteOrder','OMS 1226/2012')?'conform Ord. MS 1226/2012':'in conformitate cu '+esc(cpv('regulations.wasteOrder')))+'. Click <strong>"Pre-populeaza categorii standard"</strong> pentru 12 tipuri reprezentative.</span></div>')+
       '</div></div>';
   }
   // Calculeaza luni cu date YTD si forecast pe luni ramase
@@ -154,12 +154,12 @@ function _wRecipForecastHtml(byM,activeWC){
       hasCost=true;
       var costVal=bucRem*recip.cost_lei;
       totalCost+=costVal;
-      costStr=fn(Math.round(costVal))+' '+CUR;
+      costStr=fn(Math.round(costVal))+' '+esc(CUR);
     }
     rows+='<tr><td><strong>'+esc(w.code||'')+'</strong> <span class="des-sub">'+esc(w.name||'')+'</span></td>'+
       '<td class="des-r">'+fn(Math.round(totalYTD*10)/10)+' kg<br><span class="des-sub">'+monthsYTD+(isEN?' months</span></td>':' luni</span></td>')+
       '<td class="des-rw7">'+fn(Math.round(forecastRem*10)/10)+' kg<br><span class="des-lbl">'+monthsRem+(isEN?' months remaining</span></td>':' luni ramase</span></td>')+
-      '<td><span class="des-cat" style="background:'+_wasteCatColor(recip.category)+';color:'+palOnData(_wasteCatColor(recip.category))+'">'+esc(recip.name||'')+'</span><br><span class="des-sub">'+(recip.capacity_kg||0)+(isEN?' kg / pc</span></td>':' kg / buc</span></td>')+
+      '<td><span class="des-cat" style="background:'+_wasteCatColor(recip.category)+';color:'+palOnData(_wasteCatColor(recip.category))+'">'+esc(recip.name||'')+'</span><br><span class="des-sub">'+esc(recip.capacity_kg||0)+(isEN?' kg / pc</span></td>':' kg / buc</span></td>')+
       '<td class="des-rbig">'+bucRem+(isEN?' pcs<br><span class="des-lbl">year total: ':' buc<br><span class="des-lbl">total an: ')+bucTotal+(isEN?' pcs</span></td>':' buc</span></td>')+
       '<td class="des-rw6">'+costStr+'</td></tr>';
   });
@@ -173,7 +173,7 @@ function _wRecipForecastHtml(byM,activeWC){
     '<div class="des-scroll"><table class="dt des-sm">'+
     (isEN?'<thead><tr><th>Waste code</th><th class="des-r">YTD consumption</th><th class="des-r">Forecast, remaining months</th><th>Container</th><th class="des-r">Pcs needed</th><th class="des-r">Cost (optional)</th></tr></thead>':'<thead><tr><th>Cod deseu</th><th class="des-r">Consum YTD</th><th class="des-r">Forecast luni ramase</th><th>Recipient</th><th class="des-r">Buc necesare</th><th class="des-r">Cost (optional)</th></tr></thead>')+
     '<tbody>'+rows+'</tbody>'+
-    (hasCost?(isEN?'<tfoot><tr class="des-total"><td class="des-r" colspan="5">ESTIMATED TOTAL BUDGET (remaining months, containers with a cost only)</td><td class="des-r">':'<tfoot><tr class="des-total"><td class="des-r" colspan="5">TOTAL BUGET ESTIMAT (luni ramase, doar recipiente cu cost)</td><td class="des-r">')+fn(Math.round(totalCost))+' '+CUR+'</td></tr></tfoot>':'')+
+    (hasCost?(isEN?'<tfoot><tr class="des-total"><td class="des-r" colspan="5">ESTIMATED TOTAL BUDGET (remaining months, containers with a cost only)</td><td class="des-r">':'<tfoot><tr class="des-total"><td class="des-r" colspan="5">TOTAL BUGET ESTIMAT (luni ramase, doar recipiente cu cost)</td><td class="des-r">')+fn(Math.round(totalCost))+' '+esc(CUR)+'</td></tr></tfoot>':'')+
     '</table></div>'+
     (anyHasMapping?'':(isEN?'<div class="ib wrn des-note">No container mapped to your active codes. Add containers with the correct waste codes to the catalogue below.</div>':'<div class="ib wrn des-note">Niciun recipient mapat la codurile tale active. Adauga recipiente in catalogul de mai jos cu coduri deseu corecte.</div>'))+
     '</div></div>';
@@ -184,7 +184,7 @@ function _wRecipCatalogHtml(){
   var recips=CFG.waste_recipients||[];
   var rows='';
   if(recips.length===0){
-    rows=(isEN?'<tr><td class="des-empty" colspan="6">No container defined. Click "Pre-fill standard categories" for 12 standard types ('+cpv('regulations.wasteOrder')+').</td></tr>':'<tr><td class="des-empty" colspan="6">Niciun recipient definit. Click "Pre-populeaza categorii standard" pentru 12 tipuri '+(_roTermOn('regulations.wasteOrder','OMS 1226/2012')?'Ord. 1226/2012':'din '+esc(cpv('regulations.wasteOrder')))+'.</td></tr>');
+    rows=(isEN?'<tr><td class="des-empty" colspan="6">No container defined. Click "Pre-fill standard categories" for 12 standard types ('+esc(cpv('regulations.wasteOrder'))+').</td></tr>':'<tr><td class="des-empty" colspan="6">Niciun recipient definit. Click "Pre-populeaza categorii standard" pentru 12 tipuri '+(_roTermOn('regulations.wasteOrder','OMS 1226/2012')?'Ord. 1226/2012':'din '+esc(cpv('regulations.wasteOrder')))+'.</td></tr>');
   } else {
     // Sortez dupa categorie + capacitate
     recips.slice().sort(function(a,b){
@@ -195,23 +195,23 @@ function _wRecipCatalogHtml(){
       var idx=recips.indexOf(r);
       var codes=(r.waste_codes||[]).map(function(c){return '<span class="des-code">'+esc(c)+'</span>'}).join(' ');
       rows+='<tr>'+
-        '<td><strong>'+esc(r.name||'')+'</strong><br><span class="des-sub">'+_wasteCtypeLabel(r.container_type)+'</span></td>'+
+        '<td><strong>'+esc(r.name||'')+'</strong><br><span class="des-sub">'+esc(_wasteCtypeLabel(r.container_type))+'</span></td>'+
         '<td><span class="des-cat" style="background:'+_wasteCatColor(r.category)+';color:'+palOnData(_wasteCatColor(r.category))+'">'+esc(_wasteCatLabel(r.category))+'</span></td>'+
         '<td>'+codes+'</td>'+
-        '<td class="des-rmono">'+(r.capacity_kg||'-')+' kg<br><span class="des-sub">'+(r.capacity_L||'-')+' L</span></td>'+
-        '<td class="des-r">'+(r.cost_lei?fn(r.cost_lei)+' '+CUR:'<span class="des-it">-</span>')+'</td>'+
+        '<td class="des-rmono">'+esc(r.capacity_kg||'-')+' kg<br><span class="des-sub">'+esc(r.capacity_L||'-')+' L</span></td>'+
+        '<td class="des-r">'+(r.cost_lei?fn(r.cost_lei)+' '+esc(CUR):'<span class="des-it">-</span>')+'</td>'+
         '<td class="act"><button onclick="wRecipEdit('+idx+(isEN?')" title="Edit">&#9998;</button><button onclick="wRecipDelete(':')" title="Editeaza">&#9998;</button><button onclick="wRecipDelete(')+idx+(isEN?')" title="Delete">'+ico('trash-2','solo')+'</button></td>':')" title="Sterge">'+ico('trash-2','solo')+'</button></td>')+
       '</tr>';
     });
   }
-  return (isEN?'<div class="pn"><div class="ph"><h3>Medical waste container catalogue ('+cpv('regulations.wasteOrder')+')</h3></div><div class="pb">':'<div class="pn"><div class="ph"><h3>Catalog recipiente deseuri ('+esc(_roTerm('regulations.wasteOrder','OMS 1226/2012','Ord. MS 1226/2012'))+')</h3></div><div class="pb">')+
+  return (isEN?'<div class="pn"><div class="ph"><h3>Medical waste container catalogue ('+esc(cpv('regulations.wasteOrder'))+')</h3></div><div class="pb">':'<div class="pn"><div class="ph"><h3>Catalog recipiente deseuri ('+esc(_roTerm('regulations.wasteOrder','OMS 1226/2012','Ord. MS 1226/2012'))+')</h3></div><div class="pb">')+
     '<div class="des-bar">'+
       (isEN?'<button class="btn bp" onclick="wRecipEdit(-1)">+ Add container</button>':'<button class="btn bp" onclick="wRecipEdit(-1)">+ Adauga recipient</button>')+
-      (recips.length===0?(isEN?'<button class="btn bo" onclick="wRecipPrePopulate()" title="Adds 12 standard types according to '+cpv('regulations.wasteOrder')+'">'+ico('chart-column')+'Pre-fill standard categories</button>':'<button class="btn bo" onclick="wRecipPrePopulate()" title="Adauga 12 tipuri standard '+(_roTermOn('regulations.wasteOrder','OMS 1226/2012')?'conform ord. 1226/2012':'in conformitate cu '+esc(cpv('regulations.wasteOrder')))+'">'+ico('chart-column')+'Pre-populeaza categorii standard</button>'):'')+
+      (recips.length===0?(isEN?'<button class="btn bo" onclick="wRecipPrePopulate()" title="Adds 12 standard types according to '+esc(cpv('regulations.wasteOrder'))+'">'+ico('chart-column')+'Pre-fill standard categories</button>':'<button class="btn bo" onclick="wRecipPrePopulate()" title="Adauga 12 tipuri standard '+(_roTermOn('regulations.wasteOrder','OMS 1226/2012')?'conform ord. 1226/2012':'in conformitate cu '+esc(cpv('regulations.wasteOrder')))+'">'+ico('chart-column')+'Pre-populeaza categorii standard</button>'):'')+
       '<span class="des-right">'+recips.length+(isEN?' types defined</span>':' tipuri definite</span>')+
     '</div>'+
     '<div class="des-scroll"><table class="dt des-sm">'+
-    (isEN?'<thead><tr><th>Name / Container type</th><th>Category</th><th>Waste codes</th><th class="des-r">Capacity</th><th class="des-r">Cost (':'<thead><tr><th>Nume / Tip container</th><th>Categorie</th><th>Cod-uri deseu</th><th class="des-r">Capacitate</th><th class="des-r">Cost (')+CUR+(isEN?') <span class="des-unit">opt.</span></th><th>Actions</th></tr></thead>':') <span class="des-unit">opt.</span></th><th>Actiuni</th></tr></thead>')+
+    (isEN?'<thead><tr><th>Name / Container type</th><th>Category</th><th>Waste codes</th><th class="des-r">Capacity</th><th class="des-r">Cost (':'<thead><tr><th>Nume / Tip container</th><th>Categorie</th><th>Cod-uri deseu</th><th class="des-r">Capacitate</th><th class="des-r">Cost (')+esc(CUR)+(isEN?') <span class="des-unit">opt.</span></th><th>Actions</th></tr></thead>':') <span class="des-unit">opt.</span></th><th>Actiuni</th></tr></thead>')+
     '<tbody>'+rows+'</tbody></table></div>'+
     '</div></div>';
 }
@@ -255,9 +255,9 @@ function wRecipEdit(idx){
     (isEN?'<div class="fg wrd-xw200"><label>Colour</label><select id="wr-color" class="wrd-w100p-p6_10-bd1_solid_varbrd-r6">':'<div class="fg wrd-xw200"><label>Culoare</label><select id="wr-color" class="wrd-w100p-p6_10-bd1_solid_varbrd-r6">')+colorOpts+'</select></div></div>'+
     (isEN?'<div class="wrd-mt10"><label class="wrd-b600-fs12">Compatible waste codes (HG 856/2002)</label>':'<div class="wrd-mt10"><label class="wrd-b600-fs12">Coduri deseu compatibile (HG 856/2002)</label>')+
       '<div id="wr-codes" class="wrd-mt4-p6-bd1_solid_varbrd-r6-bgbg">'+codesHtml+'</div></div>'+
-    (isEN?'<div class="fr wrd-mt10"><div class="fg"><label>Capacity (kg) - estimated maximum weight</label><input id="wr-capkg" type="number" step="0.1" min="0" value="':'<div class="fr wrd-mt10"><div class="fg"><label>Capacitate (kg) - greutate maxima estimata</label><input id="wr-capkg" type="number" step="0.1" min="0" value="')+(r.capacity_kg||'')+(isEN?'" placeholder="e.g. 5" class="wrd-w100p-p6_10-bd1_solid_varbrd-r6"></div>':'" placeholder="ex: 5" class="wrd-w100p-p6_10-bd1_solid_varbrd-r6"></div>')+
-    (isEN?'<div class="fg"><label>Capacity (L)</label><input id="wr-capl" type="number" step="0.1" min="0" value="':'<div class="fg"><label>Capacitate (L)</label><input id="wr-capl" type="number" step="0.1" min="0" value="')+(r.capacity_L||'')+(isEN?'" placeholder="e.g. 60" class="wrd-w100p-p6_10-bd1_solid_varbrd-r6"></div>':'" placeholder="ex: 60" class="wrd-w100p-p6_10-bd1_solid_varbrd-r6"></div>')+
-    '<div class="fg"><label>Cost ('+CUR+') <span class="wrd-b400-cinherit-op75-fs11">- optional</span></label><input id="wr-cost" type="number" step="0.01" min="0" value="'+(r.cost_lei||'')+(isEN?'" placeholder="e.g. 8.50" class="wrd-w100p-p6_10-bd1_solid_varbrd-r6"></div></div>':'" placeholder="ex: 8.50" class="wrd-w100p-p6_10-bd1_solid_varbrd-r6"></div></div>')+
+    (isEN?'<div class="fr wrd-mt10"><div class="fg"><label>Capacity (kg) - estimated maximum weight</label><input id="wr-capkg" type="number" step="0.1" min="0" value="':'<div class="fr wrd-mt10"><div class="fg"><label>Capacitate (kg) - greutate maxima estimata</label><input id="wr-capkg" type="number" step="0.1" min="0" value="')+esc(r.capacity_kg||'')+(isEN?'" placeholder="e.g. 5" class="wrd-w100p-p6_10-bd1_solid_varbrd-r6"></div>':'" placeholder="ex: 5" class="wrd-w100p-p6_10-bd1_solid_varbrd-r6"></div>')+
+    (isEN?'<div class="fg"><label>Capacity (L)</label><input id="wr-capl" type="number" step="0.1" min="0" value="':'<div class="fg"><label>Capacitate (L)</label><input id="wr-capl" type="number" step="0.1" min="0" value="')+esc(r.capacity_L||'')+(isEN?'" placeholder="e.g. 60" class="wrd-w100p-p6_10-bd1_solid_varbrd-r6"></div>':'" placeholder="ex: 60" class="wrd-w100p-p6_10-bd1_solid_varbrd-r6"></div>')+
+    '<div class="fg"><label>Cost ('+esc(CUR)+') <span class="wrd-b400-cinherit-op75-fs11">- optional</span></label><input id="wr-cost" type="number" step="0.01" min="0" value="'+esc(r.cost_lei||'')+(isEN?'" placeholder="e.g. 8.50" class="wrd-w100p-p6_10-bd1_solid_varbrd-r6"></div></div>':'" placeholder="ex: 8.50" class="wrd-w100p-p6_10-bd1_solid_varbrd-r6"></div></div>')+
     '<div class="wrd-mt8"><label class="wrd-dflex-aicenter-g6-fs12"><input type="checkbox" id="wr-innerbag"'+(r.needs_inner_bag?' checked':'')+(isEN?'> Needs an inner bag</label></div>':'> Necesita sac interior</label></div>')+
   '</div>';
   openM(isNew?(isEN?'+ New container':'+ Recipient nou'):(isEN?'Edit container':'Editare recipient'),h,

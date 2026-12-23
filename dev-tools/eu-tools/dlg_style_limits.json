@@ -112,9 +112,9 @@
    "keep": "J10 (10.12.2026, la inchiderea trecerii): raman pe pagina Analiza multianuala butonul unui an (chenar, fundal si culoarea textului dupa alegere, calculate) si sageata tendintei (culoarea ok / alarma, calculata); pagina e pe clase de la J7g"
   },
   "js/obiective.js": {
-   "limit": 7,
+   "limit": 6,
    "group": "D4",
-   "keep": "D4 (08.12.2026): obiectivul nou pe #mov .objd-*; ramane pagina Obiective (culorile categoriilor si ale starii, latimea barei de progres: calculate)"
+   "keep": "D4 (08.12.2026): obiectivul nou pe #mov .objd-*; ramane pagina Obiective (culorile categoriilor si ale starii: calculate); 23.12.2026: bara de progres e bullet (charts.js), fara latime pe element"
   },
   "js/pps.js": {
    "limit": 1,

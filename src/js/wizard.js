@@ -41,10 +41,13 @@ async function wizSkipImport(){
       const file=await fh.getFile();const text=await file.text();
       try{
         var _keyIn=false;try{var _raw=JSON.parse(text);_keyIn=!!(_raw&&_raw.config&&cfgLocalOnlyIn(_extractCfg0(_raw.config)).indexOf('ai_api_key')>=0)}catch(e){}   // 0.25 (4)
+        // 1.3: wizard-ul rulat din nou pe o aplicatie folosita: acelasi drum ca „Incarca Backup din fisier” (spune ce inlocuieste, deconecteaza fisierul legat)
+        if(CFG.setup_complete&&typeof _raw!=='undefined'&&syncFileIsMig(_raw)){hideWizard();return impAll(file)}
         // v13.96 (G-43) - acelasi drum ca impAll: migrarile de campuri, config despachetat cu _extractCfg,
         // identitatea locala (utilizator, autor) NU se ia de la colega, inregistrarile cu preserveMeta
         // (altfel toate primeau ora importului si castigau merge-ul in fata versiunilor colegei).
         const d=(typeof migrateBackupData==='function')?migrateBackupData(JSON.parse(text)):JSON.parse(text);
+        var _ownN=await syncOwnFileName();   // 1.3: wizard-ul rulat din nou pe un calculator legat pastreaza fisierul lui
         if(d.config){const cfg=(typeof _extractCfg==='function')?_extractCfg(d.config):d.config;if(cfg){const keep={current_user:CFG.current_user,author_name:CFG.author_name};Object.assign(CFG,cfg);Object.keys(keep).forEach(k=>{if(keep[k])CFG[k]=keep[k]});if(!cfg._cfg_ts)delete CFG._cfg_ts}CFG.setup_complete=true;await saveCfg(true)}   // 0.29 (1) fara marcaje noi; marcile din backup sau niciuna
         // Import all data stores
         const storeMap={ia:'iaam',au:'autocontrol',de:'deseuri',bi:'biocide',pp:'pps',docs:'documents',terms:'deadlines',events:'events',audits:'audits',trainings:'trainings',atp:'atp',uvcheck:'uvcheck',ac:'atb_consum'};
@@ -58,7 +61,8 @@ async function wizSkipImport(){
         // G0 (13.12.2026) - fisierul altei aplicatii (backup-ul sau fisierul de sincronizare CPIAAM Management: calea de trecere, Securitate §10) se
         // incarca, dar nu devine fisier de sincronizare, ca demo-ul: altfel IPC Manager ar scrie in el, iar calculatoarele celeilalte aplicatii ar lua datele.
         var _wOwn=(typeof syncFileOwner==='function'&&typeof _raw!=='undefined')?syncFileOwner(_raw):'unknown',_wForeign=_wOwn==='other'||_wOwn==='newer';
-        if(!_im.demo&&!_wForeign){_fileHandle=fh;CFG.sync_file_name=fh.name;await saveCfg();await saveFileHandle(fh)}else await saveCfg();
+        if(!_im.demo&&!_wForeign){_fileHandle=fh;CFG.sync_file_name=fh.name;await saveCfg();await saveFileHandle(fh)}else{if(_wOwn==='other')CFG.sync_file_name=_ownN;await saveCfg()}   // 1.3: numele fisierului altei aplicatii, venit cu configurarea, nu ramane (unul in format mai nou ramane numit, G0)
+        if(typeof _raw!=='undefined'&&syncFileIsMig(_raw))localStorage.setItem(LSP+'mig_guide','1');   // 1.3: pasii ramasi, la prima pornire (init.js)
         localStorage.setItem(LSP+'had_data','true');
         localStorage.setItem(LSP+'setup_complete','true');
         alert(_M('Date importate cu succes!')+(_wForeign?'\n\n'+wizForeignNote(_raw,CFG.lang==='en'):'')+(_keyIn?'\n\n'+aiKeyIgnoredNote(CFG.lang==='en'):''));location.reload();
@@ -69,7 +73,8 @@ async function wizSkipImport(){
     const inp=document.createElement('input');inp.type='file';inp.accept='.json';
     inp.onchange=async e=>{const f=e.target.files[0];if(!f)return;
       try{
-        let d=JSON.parse(await f.text());
+        let d=JSON.parse(await f.text());var _migF=syncFileIsMig(d),_ownN=await syncOwnFileName();
+        if(CFG.setup_complete&&_migF){hideWizard();return impAll(f)}   // 1.3 (ca mai sus)
         var _keyIn=!!(d&&d.config&&cfgLocalOnlyIn(_extractCfg0(d.config)).indexOf('ai_api_key')>=0);   // 0.25 (4)
         d=(typeof migrateBackupData==='function')?migrateBackupData(d):d;   // v13.96 (G-43)
         if(d.config){const cfg=(typeof _extractCfg==='function')?_extractCfg(d.config):d.config;if(cfg){const keep={current_user:CFG.current_user,author_name:CFG.author_name};Object.assign(CFG,cfg);Object.keys(keep).forEach(k=>{if(keep[k])CFG[k]=keep[k]});if(!cfg._cfg_ts)delete CFG._cfg_ts}CFG.setup_complete=true;await saveCfg(true)}   // 0.29 (1) fara marcaje noi; marcile din backup sau niciuna
@@ -80,6 +85,7 @@ async function wizSkipImport(){
         // 0.27 (0) - restaurare, nu editare: marcile de timp si marcajul de stergere raman cele din backup (ca la cheile lungi, mai sus)
         for(const[key,store] of Object.entries(storeMap)){if(d[key]&&Array.isArray(d[key]))for(const r of d[key])await pt(store,r,true)}
         importMarks(d);   // 1.0 G0-d (N1, N3)
+        if(_migF){CFG.sync_file_name=_ownN;await saveCfg(true);localStorage.setItem(LSP+'mig_guide','1')}   // 1.3 (ca mai sus)
         localStorage.setItem(LSP+'had_data','true');
         localStorage.setItem(LSP+'setup_complete','true');
         alert(_M('Date importate cu succes!')+(_keyIn?'\n\n'+aiKeyIgnoredNote(CFG.lang==='en'):''));location.reload();
@@ -122,9 +128,9 @@ function renderWizStep(step){
   else if(step===2){
     let rows=WZ.sections.map((s,i)=>
       '<tr><td><input id="wz-sn-'+i+'" value="'+esc(s.name)+'" class="wz-w100p-p4_6-bd1_solid_varbrd-r4-fs12"></td>'+
-      '<td><input id="wz-sc-'+i+'" value="'+(s.code||'')+'" class="wz-w100p-p4_6-bd1_solid_varbrd-r4-fs12-tac-w60"></td>'+
+      '<td><input id="wz-sc-'+i+'" value="'+esc(s.code||'')+'" class="wz-w100p-p4_6-bd1_solid_varbrd-r4-fs12-tac-w60"></td>'+
       '<td><select id="wz-st-'+i+'" class="wz-p3-bd1_solid_varbrd-r4-fs11"><option value="sectie"'+((s.type||'sectie')!=='compartiment'?' selected':'')+'>'+(isEN?'Ward':'Sectie')+'</option><option value="compartiment"'+((s.type||'sectie')==='compartiment'?' selected':'')+'>'+(isEN?'Unit':'Compartiment')+'</option></select></td>'+
-      '<td><input type="number" id="wz-sb-'+i+'" value="'+(s.beds||0)+'" min="0" class="wz-w60-p4_6-bd1_solid_varbrd-r4-fs12-tar"></td>'+
+      '<td><input type="number" id="wz-sb-'+i+'" value="'+esc(s.beds||0)+'" min="0" class="wz-w60-p4_6-bd1_solid_varbrd-r4-fs12-tar"></td>'+
       '<td><button onclick="collectWzSec();WZ.sections.splice('+i+',1);renderWizStep(2)" title="'+T('btn_delete')+'" class="wz-bgnone-bdnone-curpointer-fs14">'+ico('trash-2','solo')+'</button></td></tr>').join('');
     c.innerHTML=bar+
       (isEN?'<h2>Add the hospital wards</h2><p class="wiz-sub">Pick a template or add them one by one.</p>':'<h2>Adauga sectiile spitalului</h2><p class="wiz-sub">Alege un template sau adauga manual.</p>')+

@@ -13,7 +13,7 @@ Open **https://crstefan-lab.github.io/eu-ipc-manager/** in Google Chrome or Micr
 - **The data stays on your computer**, in the browser, tied to the address the app is opened from: the online app and a downloaded file are two separate databases. To keep the data safe and to work from several computers, link it to a synchronisation file (ideally in OneDrive or Google Drive); file synchronisation works only in Chrome and Edge.
 - **First steps:** the *Manual* in the side bar of the app (chapters *First setup* and *Installation and updates*); *Help → Security and data* says what the app stores, sends and deletes.
 
-**Status:** version 1.2. Changes are listed in the app (*Versions*, in the side bar).
+**Status:** version 1.3. Changes are listed in the app (*Versions*, in the side bar).
 
 ## Scope and limits
 

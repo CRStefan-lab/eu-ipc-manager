@@ -33,7 +33,7 @@ function _renderProbeApplicabilityUI(){
   var ambulSec=(CFG.sections||[]).filter(function(s){return s.type==='cabinet'}).slice().sort(function(a,b){return (a.name||'').localeCompare(b.name||'')});
   var h='<div class="ib inf cfg-mb10-fs12">'+(isEN?'Check the sample types that apply to each section. Unchecked types will NOT appear as "untested" in QC analysis. Sections grouped: Hospital / Day Hospital / Outpatient.':'Bifeaza tipurile de probe microbiologice care se aplica fiecarei sectii. Probele nebifate NU vor aparea ca &quot;netestate&quot; in analiza autocontrol. Sectiile sunt grupate: Spital / Spitalizare de Zi / Ambulatoriu.')+'</div>';
   h+='<div class="cfg-oxauto-xh500-overauto"><table class="dt cfg-fs11"><thead class="cfg-possticky-top0-zind3"><tr><th class="cfg-possticky-left0-bgneutral-conAccent">'+(isEN?'Section':'Sectie')+'</th>';
-  pts.forEach(function(pt){h+='<th class="cfg-writverticallr-tranrotate180deg-wsno">'+sn(pt)+'</th>'});
+  pts.forEach(function(pt){h+='<th class="cfg-writverticallr-tranrotate180deg-wsno">'+esc(sn(pt))+'</th>'});
   h+='<th class="cfg-fs11-bgneutral-conAccent">'+(isEN?'All':'Toate')+'</th></tr></thead><tbody>';
   // v13.34 - 3 grupuri colapsabile (default deschise) cu state persistent in window._cfgProbeAppOpen
   if(!window._cfgProbeAppOpen)window._cfgProbeAppOpen={spital:true,spzi:true,ambulatoriu:true};
@@ -47,10 +47,10 @@ function _renderProbeApplicabilityUI(){
     var ap=s.applicable_probes;var allChecked=!ap||!ap.length;
     var isOpen=window._cfgProbeAppOpen[groupKey]!==false;
     var hidden=isOpen?'':' style="display:none"';
-    var row='<tr class="cfg-pa-row cfg-pa-grp-'+groupKey+'"'+hidden+'><td class="cfg-possticky-left0-bgbg-zind1-wsnowrap">'+_secDisplayName(s)+'</td>';
+    var row='<tr class="cfg-pa-row cfg-pa-grp-'+groupKey+'"'+hidden+'><td class="cfg-possticky-left0-bgbg-zind1-wsnowrap">'+esc(_secDisplayName(s))+'</td>';
     pts.forEach(function(pt){
       var checked=allChecked||ap.includes(pt.id);
-      row+='<td class="cfg-tacenter"><input type="checkbox" data-sec="'+si+'" data-pt="'+pt.id+'" '+(checked?'checked':'')+' onchange="toggleProbeApplicability('+si+','+_jsArg(pt.id)+',this.checked)" class="cfg-acceinfo-w14-h14-curpointer"></td>';
+      row+='<td class="cfg-tacenter"><input type="checkbox" data-sec="'+si+'" data-pt="'+esc(pt.id)+'" '+(checked?'checked':'')+' onchange="toggleProbeApplicability('+si+','+_jsArg(pt.id)+',this.checked)" class="cfg-acceinfo-w14-h14-curpointer"></td>';
     });
     row+='<td class="cfg-tacenter"><button class="btn bo bsm" onclick="toggleAllProbes('+si+')">&#8645;</button></td></tr>';
     return row;
@@ -160,7 +160,7 @@ async function rCfg(el){
     '<div class="fg"><label>'+(isEN?'Short name':'Denumire scurta')+'</label><input id="c-short" value="'+esc(CFG.hospital_short||'')+'"></div></div>'+
     '<div class="fr"><div class="fg"><label>'+(isEN?'Department name':'Nume compartiment')+'</label><input id="c-cpiaam" value="'+esc(CFG.cpiaam_name)+'"></div>'+
     '<div class="fg"><label>'+(isEN?'PPS Hospital Code':'Cod spital PPS')+'</label><input id="c-code" value="'+esc(CFG.hospital_code||'')+'"></div></div>'+
-    '<div class="fr"><div class="fg"><label>'+(isEN?'Biocide budget limit ('+CUR+'/year)':'Limita bugetara biocide ('+CUR+'/an)')+'</label><input type="number" id="c-bb" value="'+(CFG.biocide_budget||'')+'"></div>'+
+    '<div class="fr"><div class="fg"><label>'+(isEN?'Biocide budget limit ('+esc(CUR)+'/year)':'Limita bugetara biocide ('+esc(CUR)+'/an)')+'</label><input type="number" id="c-bb" value="'+esc(CFG.biocide_budget||'')+'"></div>'+
     // v0.15 EU - moneda pe spital (statele din afara zonei euro); sumele salvate raman simple numere
     ('<div class="fg"><label>'+(isEN?'Currency':'Moneda')+' <span class="cfg-fs11-ctxtL">('+(isEN?'shown next to amounts':'afisata langa sume')+')</span></label><input id="c-cur" maxlength="8" value="'+esc(CFG.currency||'')+'" placeholder="'+esc(cpv('currency'))+'"></div></div>')+   // 0.40 M7: campul de moneda e mereu aici (D4; methods.currencySetting a iesit)
     // 0.28 (3) - pragul de focar al spitalului (CFG.foc_min_cazuri, 2-10); gol = pragul tarii (profilul, apoi editia), scris cu gri
@@ -209,11 +209,11 @@ async function rCfg(el){
       // Pentru sectiuni Spital, dropdown afisat sa permita schimbare intre tipuri compatibile.
       return '<tr>'+
       '<td><input value="'+esc(s.name)+'" onchange="CFG.sections['+i+'].name=this.value;if(!CFG.sections['+i+'].code)autoGenCode('+i+')" class="cfg-bd1_solid_varbrd-r4-p4_6-w100p-fs12"></td>'+
-      '<td><input value="'+(s.code||'')+'" onchange="CFG.sections['+i+'].code=this.value" placeholder="auto" class="cfg-bd1_solid_varbrd-r4-p4_6-w100p-fs122"></td>'+
+      '<td><input value="'+esc(s.code||'')+'" onchange="CFG.sections['+i+'].code=this.value" placeholder="auto" class="cfg-bd1_solid_varbrd-r4-p4_6-w100p-fs122"></td>'+
       (fixedType?'':
       '<td><select onchange="CFG.sections['+i+'].type=this.value;saveCfg();render()" class="cfg-bd1_solid_varbrd-r4-p3-fs11-w100p">'+_secTypeOpts(s.type)+'</select></td>')+
       '<td><div class="cfg-dflex-aicenter-g4">'+
-        '<input type="number" value="'+(s.beds||0)+'" min="0" onchange="CFG.sections['+i+'].beds=+this.value" class="cfg-w60-bd1_solid_varbrd-r4-p4_6-fs12-ta">'+
+        '<input type="number" value="'+esc(s.beds||0)+'" min="0" onchange="CFG.sections['+i+'].beds=+this.value" class="cfg-w60-bd1_solid_varbrd-r4-p4_6-fs12-ta">'+
         '<button class="btn bo bsm" onclick="editBedPeriods('+i+(isEN?')" title="Bed periods">'+ico('calendar','solo')+'</button>':')" title="Perioade paturi">'+ico('calendar','solo')+'</button>')+
         (nPer>0?'<span class="bdg bdg-b cfg-fs11">'+nPer+' per.</span>':'')+
       '</div>'+(nPer>0?(isEN?'<div class="cfg-fs11-cinfo-mt2">Weighted: ':'<div class="cfg-fs11-cinfo-mt2">Ponderat: ')+wb+(isEN?' beds</div>':' paturi</div>'):'')+'</td>'+
@@ -256,7 +256,7 @@ async function rCfg(el){
     // ═══ GRUPUL 1: IAAM ═══
   '<div class="pn" id="cfg-ecdc"><div class="ph"><h3>'+(isEN?'HAI categories (ECDC case definitions)':'Categorii IAAM (Anexa 9 ECDC)')+'</h3></div><div class="pb">'+
     (isEN?'<p class="cfg-fs12-ctxtL-mb10">ECDC categories are predefined and cannot be deleted. You can add custom categories.</p>':'<p class="cfg-fs12-ctxtL-mb10">Categoriile ECDC sunt predefinite si nu pot fi sterse. Poti adauga categorii personalizate.</p>')+
-    '<div class="cfg-dflex-fwwrap-g4-mb12">'+IAAM_CATS.map(g=>g.items.map(it=>'<span class="tag cfg-bgneutralbg-bd1_solid_varbrd-cneutra">'+iaamCodeShow(it.c)+' — '+it.n+' <span class="cfg-fs11-bgneutral-conAccent-p1_4-r3-ml3">ECDC</span></span>').join('')).join('')+'</div>'+
+    '<div class="cfg-dflex-fwwrap-g4-mb12">'+IAAM_CATS.map(g=>g.items.map(it=>'<span class="tag cfg-bgneutralbg-bd1_solid_varbrd-cneutra">'+esc(iaamCodeShow(it.c))+' — '+it.n+' <span class="cfg-fs11-bgneutral-conAccent-p1_4-r3-ml3">ECDC</span></span>').join('')).join('')+'</div>'+
     (isEN?'<h4 class="cfg-fs12-cneutral-mb6">Custom categories</h4>':'<h4 class="cfg-fs12-cneutral-mb6">Categorii personalizate</h4>')+
     '<div class="tag-list">'+(CFG.iaam_custom_cats||[]).map((c,i)=>'<span class="tag">'+esc(c.name)+'<span class="tag-x cfg-cinfo-mr4" onclick="renameCfgItem(\'iaam_custom_cats\','+i+(isEN?',\'HAI category\')" title="Rename">&#9998;</span><span class="tag-x" onclick="cfgDelete(&quot;iaam_custom_cats&quot;,':',\'categoria IAAM\')" title="Redenumeste">&#9998;</span><span class="tag-x" onclick="cfgDelete(&quot;iaam_custom_cats&quot;,')+i+(isEN?')" title="Delete">&#215;</span></span>':')" title="Sterge">&#215;</span></span>')).join('')+'</div>'+
     (isEN?'<div class="fr cfg-mt10"><div class="fg"><input id="new-iaam-cat" placeholder="New custom category"></div><div><button class="btn bp cfg-mt22" onclick="var v=document.getElementById(\'new-iaam-cat\').value.trim();if(v){if(!CFG.iaam_custom_cats)CFG.iaam_custom_cats=[];CFG.iaam_custom_cats.push({id:genId(\'icat\'),name:v});saveCfg();render()}">+ Add</button></div></div>':'<div class="fr cfg-mt10"><div class="fg"><input id="new-iaam-cat" placeholder="Categorie personalizata noua"></div><div><button class="btn bp cfg-mt22" onclick="var v=document.getElementById(\'new-iaam-cat\').value.trim();if(v){if(!CFG.iaam_custom_cats)CFG.iaam_custom_cats=[];CFG.iaam_custom_cats.push({id:genId(\'icat\'),name:v});saveCfg();render()}">+ Adauga</button></div></div>')+
@@ -330,7 +330,7 @@ async function rCfg(el){
   (isEN?'<div class="ib inf cfg-mb10">RLU \u2264 threshold = Compliant (green), RLU > threshold = Non-compliant (red). The result is calculated automatically when the sample is added.</div>':'<div class="ib inf cfg-mb10">RLU \u2264 prag = Conform (verde), RLU > prag = Neconform (ro\u0219u). Rezultatul se calculeaz\u0103 automat la ad\u0103ugarea probei.</div>')+
   (isEN?'<table class="dt cfg-fs12"><thead><tr><th>Surface name</th><th class="cfg-w120">RLU threshold (Compliant \u2264)</th><th class="cfg-w50">&#215;</th></tr></thead>':'<table class="dt cfg-fs12"><thead><tr><th>Nume suprafa\u021B\u0103</th><th class="cfg-w120">Prag RLU (Conform \u2264)</th><th class="cfg-w50">&#215;</th></tr></thead>')+
   '<tbody>'+(CFG.atp_surface_types||[]).map((s,i)=>
-    '<tr><td>'+s.name+'</td><td class="cfg-tacenter"><strong>'+s.threshold+'</strong> RLU</td>'+
+    '<tr><td>'+esc(s.name)+'</td><td class="cfg-tacenter"><strong>'+esc(s.threshold)+'</strong> RLU</td>'+
     '<td class="act"><button onclick="cfgDelete(&quot;atp_surface_types&quot;,'+i+')">'+ico('trash-2','solo')+'</button></td></tr>').join('')+
   '</tbody></table>'+
   '<div class="cfg-dflex-g6-mt8-aiflexend">'+
@@ -355,7 +355,7 @@ async function rCfg(el){
   (isEN?'<h4 class="cfg-cinfo-mb10">UV Check testing — Surface types</h4>':'<h4 class="cfg-cinfo-mb10">Testare UV Check — Tipuri Suprafete</h4>')+
   (isEN?'<div class="ib inf cfg-mb10">Surface types available in the UV Check form. The result is only Compliant/Non-compliant (no numeric value).</div>':'<div class="ib inf cfg-mb10">Tipurile de suprafe\u021Be disponibile \u00EEn formularul UV Check. Rezultatul este doar Conform/Neconform (f\u0103r\u0103 valoare numeric\u0103).</div>')+
   '<div class="tag-list">'+(CFG.uv_surface_types||[]).map((s,i)=>
-    '<span class="tag">'+s.name+'<span class="tag-x cfg-cinfo-mr4" onclick="renameCfgItem(\'uv_surface_types\','+i+(isEN?',\'UV surface type\')" title="Rename">&#9998;</span><span class="tag-x" onclick="cfgDelete(&quot;uv_surface_types&quot;,':',\'tip suprafata UV\')" title="Redenumeste">&#9998;</span><span class="tag-x" onclick="cfgDelete(&quot;uv_surface_types&quot;,')+i+(isEN?')" title="Delete">&#215;</span></span>':')" title="Sterge">&#215;</span></span>')).join('')+
+    '<span class="tag">'+esc(s.name)+'<span class="tag-x cfg-cinfo-mr4" onclick="renameCfgItem(\'uv_surface_types\','+i+(isEN?',\'UV surface type\')" title="Rename">&#9998;</span><span class="tag-x" onclick="cfgDelete(&quot;uv_surface_types&quot;,':',\'tip suprafata UV\')" title="Redenumeste">&#9998;</span><span class="tag-x" onclick="cfgDelete(&quot;uv_surface_types&quot;,')+i+(isEN?')" title="Delete">&#215;</span></span>':')" title="Sterge">&#215;</span></span>')).join('')+
   '</div>'+
   (isEN?'<div class="fr cfg-mt10"><div class="fg"><input id="new-uv-name" placeholder="UV surface type"></div>':'<div class="fr cfg-mt10"><div class="fg"><input id="new-uv-name" placeholder="Tip suprafata UV"></div>')+
   (isEN?'<div><button class="btn bp cfg-mt22" onclick="var n=document.getElementById(\'new-uv-name\').value.trim();if(n){if(!CFG.uv_surface_types)CFG.uv_surface_types=[];CFG.uv_surface_types.push({id:genId(\'uv\'),name:n});saveCfg();render()}">+ Add</button></div></div>':'<div><button class="btn bp cfg-mt22" onclick="var n=document.getElementById(\'new-uv-name\').value.trim();if(n){if(!CFG.uv_surface_types)CFG.uv_surface_types=[];CFG.uv_surface_types.push({id:genId(\'uv\'),name:n});saveCfg();render()}">+ Adauga</button></div></div>')+
@@ -384,7 +384,7 @@ async function rCfg(el){
     (CFG.custom_antibiotics||[]).map(function(c,i){
       return '<tr><td>'+esc(c.n||'')+'</td><td class="cfg-ffmonospace-fs11">'+esc(c.a||'—')+'</td><td class="cfg-fs11">'+esc(c.g||'—')+'</td>'+
       '<td class="cfg-tacenter"><span class="bdg '+(c.aw==='A'?'bdg-g':c.aw==='W'?'bdg-b':c.aw==='R'?'bdg-r':'')+' cfg-fs11">'+esc(c.aw||'X')+'</span></td>'+
-      '<td class="cfg-tacenter">'+(c.ddd?c.ddd:'—')+'</td>'+
+      '<td class="cfg-tacenter">'+(c.ddd?esc(c.ddd):'—')+'</td>'+
       '<td class="act"><button onclick="cfgDelete(&quot;custom_antibiotics&quot;,'+i+')">'+ico('trash-2','solo')+'</button></td></tr>';
     }).join('')+
     '</tbody></table>'+
@@ -426,7 +426,7 @@ async function rCfg(el){
   // Panou separat, NU o coloana noua in tabelul de sectii: tabelul acela are deja 5 coloane
   // si e aprobat vizual — nu il latesc pentru un camp folosit rar.
   '<div class="pn" id="cfg-ipc-resp"><div class="ph"><h3>'+(isEN?'Ward IPC Responsibles':'Responsabili IPC pe Secții')+'</h3></div><div class="pb">'+
-    '<div class="ib inf cfg-mb10">'+(isEN?'The person designated in each ward to support IPC activity and to report to the IPC team. Used to pre-fill the ward report register in Documents.':'Persoana desemnata in fiecare sectie care sustine activitatea IPC si transmite rapoarte catre '+_team('n')+'. Numele completat aici pre-completeaza automat registrul de rapoarte din modulul Documente.')+'</div>'+
+    '<div class="ib inf cfg-mb10">'+(isEN?'The person designated in each ward to support IPC activity and to report to the IPC team. Used to pre-fill the ward report register in Documents.':'Persoana desemnata in fiecare sectie care sustine activitatea IPC si transmite rapoarte catre '+esc(_team('n'))+'. Numele completat aici pre-completeaza automat registrul de rapoarte din modulul Documente.')+'</div>'+
     ((CFG.sections||[]).length
       ?('<table class="dt cfg-fs12"><thead><tr><th>'+(isEN?'Ward / Structure':'Sectie / Structura')+'</th><th class="cfg-w230">'+(isEN?'Designated responsible':'Responsabil desemnat')+'</th><th class="cfg-w180">'+(isEN?'Role':'Functia')+'</th><th class="cfg-w150">'+(isEN?'Decision no.':'Nr. decizie')+'</th></tr></thead><tbody>'+
         (CFG.sections||[]).map(function(s,i){
@@ -457,11 +457,11 @@ async function rCfg(el){
     '<tbody>'+(CFG.ipc_categories||[]).map((c,i)=>{
       var isEN=CFG.lang==='en';var nm=isEN?(c.name_en||c.name_ro):c.name_ro;
       return '<tr>'+
-      '<td><span class="cfg-catsw" style="background:'+(c.color||'var(--c-nodata)')+'" title="'+(c.color||'')+'"></span></td>'+
+      '<td><span class="cfg-catsw" style="background:'+esc(c.color||'var(--c-nodata)')+'" title="'+esc(c.color||'')+'"></span></td>'+
       ('<td>'+esc(nm||'')+'</td>')+
-      '<td>'+(isEN?(_ipcSrcLbl[c.source_module]||c.source_module||'Manual'):(c.source_module||'Manual'))+((c.audit_type&&!c.standard)?' <span class="cfg-fs11-ctxtL">('+esc(c.audit_type)+')</span>':'')+'</td>'+
+      '<td>'+(isEN?(_ipcSrcLbl[c.source_module]||esc(c.source_module)||'Manual'):esc(c.source_module||'Manual'))+((c.audit_type&&!c.standard)?' <span class="cfg-fs11-ctxtL">('+esc(c.audit_type)+')</span>':'')+'</td>'+
       '<td><span class="bdg '+(c.standard?'bdg-b':'bdg-g')+' cfg-fs11">'+(c.standard?T('obj_standard'):T('obj_personalizat'))+'</span></td>'+
-      '<td class="cfg-tacenter"><input type="checkbox" '+(c.active!==false?'checked':'')+' onchange="CFG.ipc_categories['+i+'].active=this.checked;saveCfg();render()" style="accent-color:'+(c.color||'var(--c-neutral)')+'"></td>'+
+      '<td class="cfg-tacenter"><input type="checkbox" '+(c.active!==false?'checked':'')+' onchange="CFG.ipc_categories['+i+'].active=this.checked;saveCfg();render()" style="accent-color:'+esc(c.color||'var(--c-neutral)')+'"></td>'+
       '<td class="act">'+(c.standard?'':'<button onclick="cfgDelete(&quot;ipc_categories&quot;,'+i+')">'+ico('trash-2','solo')+'</button>')+'</td></tr>'}).join('')+
     '</tbody></table>'+
   '</div></div>'+
@@ -486,17 +486,17 @@ async function rCfg(el){
   '</div></div>'+
 
     // ═══ GRUPUL 6: DEȘEURI ═══
-  '<div class="pn" id="cfg-des"><div class="ph"><h3>'+(isEN?'Waste Codes':'Coduri Deșeuri')+'</h3><span class="cfg-fs11-ctxtL-ml8">'+cpv('regulations.wasteOrderFull')+'</span></div><div class="pb">'+
+  '<div class="pn" id="cfg-des"><div class="ph"><h3>'+(isEN?'Waste Codes':'Coduri Deșeuri')+'</h3><span class="cfg-fs11-ctxtL-ml8">'+esc(cpv('regulations.wasteOrderFull'))+'</span></div><div class="pb">'+
     ((methodOf('wasteNationalNotes')===false)?(isEN?'<div class="ib inf cfg-mb10">Enable/disable the codes shown in the Waste module. The codes follow the European List of Waste (Decision 2000/532/EC, as amended by Decision 2014/955/EU); national rules on reporting separately collected waste are set by your competent authority.</div>':'<div class="ib inf cfg-mb10">Activeaza/dezactiveaza codurile care apar in modulul Deseuri. Codurile urmeaza Lista europeana a deseurilor (Decizia 2000/532/CE, modificata prin Decizia 2014/955/UE); regulile nationale de raportare a deseurilor colectate separat le stabileste autoritatea competenta.</div>'):
-    (isEN?'<div class="ib inf cfg-mb10">Enable/disable the codes shown in the Waste module. Codes 18 01 08* and 18 01 09 — quantities of medicines collected from the public are reported separately to ':'<div class="ib inf cfg-mb10">Activeaza/dezactiveaza codurile care apar in modulul Deseuri. Codurile 18 01 08* si 18 01 09 — cantitatile de medicamente de la populatie se raporteaza separat catre ')+cpv('authorities.publicHealthDir')+(isEN?' under Instruction no. 6.226/2024 and Decision 2014/955/EU.</div>':' conform Instructiunii nr. 6.226/2024 si Deciziei 2014/955/UE.</div>'))+
+    (isEN?'<div class="ib inf cfg-mb10">Enable/disable the codes shown in the Waste module. Codes 18 01 08* and 18 01 09 — quantities of medicines collected from the public are reported separately to ':'<div class="ib inf cfg-mb10">Activeaza/dezactiveaza codurile care apar in modulul Deseuri. Codurile 18 01 08* si 18 01 09 — cantitatile de medicamente de la populatie se raporteaza separat catre ')+esc(cpv('authorities.publicHealthDir'))+(isEN?' under Instruction no. 6.226/2024 and Decision 2014/955/EU.</div>':' conform Instructiunii nr. 6.226/2024 si Deciziei 2014/955/UE.</div>'))+
     (isEN?'<table class="dt"><thead><tr><th class="cfg-w50">Active</th><th class="cfg-mw90">Code</th><th>Name</th><th class="cfg-mw100">Category</th><th class="cfg-mw60">Type</th><th class="cfg-mw50">&#215;</th></tr></thead>':'<table class="dt"><thead><tr><th class="cfg-w50">Activ</th><th class="cfg-mw90">Cod</th><th>Denumire</th><th class="cfg-mw100">Categorie</th><th class="cfg-mw60">Tip</th><th class="cfg-mw50">&#215;</th></tr></thead>')+
     '<tbody>'+CFG.waste_codes.map((w,i)=>{
       var catSt=w.category==='periculos'?'background:var(--c-warn-bg);color:var(--c-warn-ink)':'background:var(--c-neutral-bg);color:var(--c-neutral)';   // 0.32: o clasificare, nu o stare; periculosul ramane marcat
       var catLabel=isEN?(w.category==='periculos'?'Hazardous':w.category==='reciclabil'?'Recyclable':'Non-hazardous'):(w.category==='periculos'?'Periculos':w.category==='reciclabil'?'Reciclabil':'Nepericulos');
       return '<tr style="'+(w.active===false?'opacity:.5':'')+'">'+
       '<td class="cfg-tacenter"><input type="checkbox" '+(w.active!==false?'checked':'')+' onchange="CFG.waste_codes['+i+'].active=this.checked;saveCfg();render()" class="cfg-acceinfo-w16-h16"></td>'+
-      '<td>'+(w.standard?'<strong>'+w.code+'</strong>':'<input value="'+esc(w.code)+'" onchange="CFG.waste_codes['+i+'].code=this.value;CFG.waste_codes['+i+'].dangerous=CFG.waste_codes['+i+'].category===\'periculos\'" class="cfg-bd1_solid_varbrd-r4-p4-w100p-fs12">')+'</td>'+
-      '<td>'+(w.standard?'<span class="cfg-fs12">'+w.name+'</span>':'<input value="'+esc(w.name)+'" onchange="CFG.waste_codes['+i+'].name=this.value" class="cfg-bd1_solid_varbrd-r4-p4-w100p-fs12">')+'</td>'+
+      '<td>'+(w.standard?'<strong>'+esc(w.code)+'</strong>':'<input value="'+esc(w.code)+'" onchange="CFG.waste_codes['+i+'].code=this.value;CFG.waste_codes['+i+'].dangerous=CFG.waste_codes['+i+'].category===\'periculos\'" class="cfg-bd1_solid_varbrd-r4-p4-w100p-fs12">')+'</td>'+
+      '<td>'+(w.standard?'<span class="cfg-fs12">'+esc(w.name)+'</span>':'<input value="'+esc(w.name)+'" onchange="CFG.waste_codes['+i+'].name=this.value" class="cfg-bd1_solid_varbrd-r4-p4-w100p-fs12">')+'</td>'+
       '<td>'+(w.standard?'<span class="cfg-wcat" style="'+catSt+'">'+catLabel+'</span>':'<select onchange="CFG.waste_codes['+i+'].category=this.value;CFG.waste_codes['+i+'].dangerous=this.value===\'periculos\'" class="cfg-bd1_solid_varbrd-r4-p4-fs12"><option value="periculos"'+(w.category==='periculos'?' selected':'')+(isEN?'>Hazardous</option><option value="nepericulos"':'>Periculos</option><option value="nepericulos"')+(w.category==='nepericulos'?' selected':'')+(isEN?'>Non-hazardous</option><option value="reciclabil"':'>Nepericulos</option><option value="reciclabil"')+(w.category==='reciclabil'?' selected':'')+(isEN?'>Recyclable</option></select>':'>Reciclabil</option></select>'))+'</td>'+
       '<td>'+(w.standard?'<span class="cfg-dinlineblock-p2_6-r10-fs11-bgneutral">Standard</span>':'<span class="cfg-fs11-ctxtL">Custom</span>')+'</td>'+
       '<td class="act">'+(w.standard?'':'<button onclick="cfgDelete(&quot;waste_codes&quot;,'+i+')" title="'+T('btn_delete')+'">'+ico('trash-2','solo')+'</button>')+'</td></tr>'}).join('')+'</tbody></table>'+
@@ -547,13 +547,13 @@ async function rCfg(el){
   '</div></div>'+
   // ── Backup ──
   (isEN?'<div class="pn" id="cfg-bkp"><div class="ph"><h3>Manual Backup</h3></div><div class="pb">':'<div class="pn" id="cfg-bkp"><div class="ph"><h3>Backup Manual</h3></div><div class="pb">')+
-    (CFG.last_backup?(isEN?'<div class="cfg-fs12-ctxtL-mb10">Last backup: <strong>':'<div class="cfg-fs12-ctxtL-mb10">Ultimul backup: <strong>')+fmtDate(CFG.last_backup.slice(0,10))+' '+CFG.last_backup.slice(11,16)+'</strong></div>':'')+
+    (CFG.last_backup?(isEN?'<div class="cfg-fs12-ctxtL-mb10">Last backup: <strong>':'<div class="cfg-fs12-ctxtL-mb10">Ultimul backup: <strong>')+esc(fmtDate(CFG.last_backup.slice(0,10)))+' '+esc(CFG.last_backup.slice(11,16))+'</strong></div>':'')+
     '<div class="cfg-dflex-g8-mb12-fwwrap">'+
       (isEN?'<button class="btn bw" onclick="expAll()">'+ico('download')+'Download JSON backup</button>':'<button class="btn bw" onclick="expAll()">'+ico('download')+'Descarca Backup JSON</button>')+
       (isEN?'<button class="btn bo" onclick="impAll()">'+ico('folder')+'Load backup from file</button>':'<button class="btn bo" onclick="impAll()">'+ico('folder')+'Incarca Backup din fisier</button>')+
       '<div class="cfg-flex100p-mt6-fs12-ctxtL" id="cfg-autobk"></div>'+
     '</div>'+
-    (isEN?'<div class="fr"><div class="fg"><label>Backup reminder (days)</label><input type="number" id="c-bkpint" value="':'<div class="fr"><div class="fg"><label>Reminder backup (zile)</label><input type="number" id="c-bkpint" value="')+(CFG.backup_interval_days||7)+(isEN?'" min="1" max="90" class="cfg-w80" onchange="CFG.backup_interval_days=+this.value||7;saveCfg()"><span class="cfg-fs11-ctxtL-ml6">You get a notification if you have not made a backup within this interval</span></div></div>':'" min="1" max="90" class="cfg-w80" onchange="CFG.backup_interval_days=+this.value||7;saveCfg()"><span class="cfg-fs11-ctxtL-ml6">Primesti notificare daca nu ai facut backup in acest interval</span></div></div>')+
+    (isEN?'<div class="fr"><div class="fg"><label>Backup reminder (days)</label><input type="number" id="c-bkpint" value="':'<div class="fr"><div class="fg"><label>Reminder backup (zile)</label><input type="number" id="c-bkpint" value="')+esc(CFG.backup_interval_days||7)+(isEN?'" min="1" max="90" class="cfg-w80" onchange="CFG.backup_interval_days=+this.value||7;saveCfg()"><span class="cfg-fs11-ctxtL-ml6">You get a notification if you have not made a backup within this interval</span></div></div>':'" min="1" max="90" class="cfg-w80" onchange="CFG.backup_interval_days=+this.value||7;saveCfg()"><span class="cfg-fs11-ctxtL-ml6">Primesti notificare daca nu ai facut backup in acest interval</span></div></div>')+
   '</div></div>'+
 
   // ── File Location Config ──
@@ -570,7 +570,7 @@ async function rCfg(el){
   // ── Attachment Storage Config ──
   (isEN?'<div class="pn" id="cfg-att"><div class="ph"><h3>Attachment Storage</h3></div><div class="pb">':'<div class="pn" id="cfg-att"><div class="ph"><h3>Stocare Atasamente</h3></div><div class="pb">')+
     (_attDirHandle?
-      (isEN?'<div class="ib suc"><span>'+ico('folder')+'Attachments folder: <strong>':'<div class="ib suc"><span>'+ico('folder')+'Folder atasamente: <strong>')+(_attDirHandle.name||CFG.att_dir_name||'—')+'</strong></span></div>':
+      (isEN?'<div class="ib suc"><span>'+ico('folder')+'Attachments folder: <strong>':'<div class="ib suc"><span>'+ico('folder')+'Folder atasamente: <strong>')+esc(_attDirHandle.name||CFG.att_dir_name||'—')+'</strong></span></div>':
       (isEN?'<div class="ib wrn">'+ico('triangle-alert')+'No folder selected — attachments are saved in the database (slower for large files).</div>':'<div class="ib wrn">'+ico('triangle-alert')+'Niciun folder selectat — atasamentele se salveaza in baza de date (mai lent pentru fisiere mari).</div>'))+
     '<div class="cfg-dflex-g8-mt10-fwwrap">'+
       '<button class="btn bp" onclick="pickAttDir()">'+ico('folder')+ (_attDirHandle?(isEN?'Change folder':'Schimba folder'):(isEN?'Choose attachments folder':'Alege folder atasamente'))+'</button>'+
@@ -862,6 +862,7 @@ async function saveCfgDP(){
 // cardul, dintr-un link (pagina „Securitate si date”): functie cu nume propriu, nu un onclick cu „tab” (capcana capturii, v0.9)
 // 1.2 - fila Tara deschisa dintr-un link (fraza din Calendar); functie cu nume propriu, ca _goCfgDP
 function _goCfgTara(){_cfgTab='tara';nav('config')}
+function _goCfgBackup(){_cfgTab='date';nav('config');_goTo('cfg-bkp')}
 function _goCfgDP(){_cfgTab='spital';nav('config');setTimeout(function(){var e=document.getElementById('cfg-dp');if(e&&e.scrollIntoView)e.scrollIntoView({block:'start'})},60)}
 
 // ═══════════════════════════════════════════════════════════════
@@ -1046,13 +1047,13 @@ function renderBPModal(si){
   const body=(isEN?'<div class="ib inf">Define periods with a different number of beds. Date format: DD.MM (e.g. 01.01 = 1 January). If you add no periods, the simple bed count is used.</div>':'<div class="ib inf">Defineste perioadele cu numar diferit de paturi. Format date: ZZ.LL (ex: 01.01 = 1 ianuarie). Daca nu adaugi perioade, se foloseste valoarea simpla de paturi.</div>')+
     (isEN?'<table class="dt"><thead><tr><th>#</th><th>From (DD.MM)</th><th>To (DD.MM)</th><th>No. of beds</th><th>&#215;</th></tr></thead><tbody>':'<table class="dt"><thead><tr><th>#</th><th>De la (ZZ.LL)</th><th>Pana la (ZZ.LL)</th><th>Nr. paturi</th><th>&#215;</th></tr></thead><tbody>')+
     periods.map((p,i)=>'<tr><td>'+(i+1)+'</td>'+
-      '<td><input id="bp-s-'+i+'" value="'+(p.start||'')+'" placeholder="01.01" class="bpd-w70-p4-bd1_solid_varbrd-r4-fs12-tace"></td>'+
-      '<td><input id="bp-e-'+i+'" value="'+(p.end||'')+'" placeholder="31.12" class="bpd-w70-p4-bd1_solid_varbrd-r4-fs12-tace"></td>'+
-      '<td><input type="number" id="bp-b-'+i+'" value="'+(p.beds||0)+'" min="0" class="bpd-w60-p4-bd1_solid_varbrd-r4-fs12-tari"></td>'+
+      '<td><input id="bp-s-'+i+'" value="'+esc(p.start||'')+'" placeholder="01.01" class="bpd-w70-p4-bd1_solid_varbrd-r4-fs12-tace"></td>'+
+      '<td><input id="bp-e-'+i+'" value="'+esc(p.end||'')+'" placeholder="31.12" class="bpd-w70-p4-bd1_solid_varbrd-r4-fs12-tace"></td>'+
+      '<td><input type="number" id="bp-b-'+i+'" value="'+esc(p.beds||0)+'" min="0" class="bpd-w60-p4-bd1_solid_varbrd-r4-fs12-tari"></td>'+
       '<td><button onclick="collectBPValues();window._tmpBP.splice('+i+',1);renderBPModal('+si+');markFormDirty()" title="'+T('btn_delete')+'" class="bpd-bgnone-bdnone-curpointer-fs14">'+ico('trash-2','solo')+'</button></td></tr>').join('')+
     '</tbody></table>'+
     '<button class="btn bo bsm" onclick="collectBPValues();window._tmpBP.push({start:\'01.01\',end:\'31.12\',beds:0});renderBPModal('+si+(isEN?');markFormDirty()" style="margin-top:8px">+ Add period</button>':');markFormDirty()" style="margin-top:8px">+ Adauga perioada</button>');
-  openM((isEN?'Bed periods — ':'Perioade Paturi — ')+sec.name,body,
+  openM((isEN?'Bed periods — ':'Perioade Paturi — ')+esc(sec.name),body,
     (isEN?'<button class="btn bo" onclick="safeCloseM()">Cancel</button><button class="btn bp" onclick="saveBedPeriods(':'<button class="btn bo" onclick="safeCloseM()">Anuleaza</button><button class="btn bp" onclick="saveBedPeriods(')+si+(isEN?')">Save</button>':')">Salveaza</button>'));
   attachDirtyTracking();
 }
@@ -1108,7 +1109,7 @@ function showAiFields(){
       ?(isEN?'The API key is kept only on this computer (in this browser): it is not part of the synchronisation file or of backups.':'Cheia API sta doar pe acest calculator (in acest browser): nu intra in fisierul de sincronizare si nici in backup.')
       :(isEN?'No API key is saved on this computer. The key does not come through the synchronisation file: enter it here, on each computer that uses AI.':'Pe acest calculator nu e salvata nicio cheie API. Cheia nu vine prin fisierul de sincronizare: introdu-o aici, pe fiecare calculator care foloseste AI.'))+'</span></div>':'')+
     '<div class="fr">'+
-      '<div class="fg"><label>Model</label><input id="c-aimodel" value="'+(CFG.ai_model||info.defaultModel)+'" placeholder="'+info.defaultModel+'"></div>'+
+      '<div class="fg"><label>Model</label><input id="c-aimodel" value="'+esc(CFG.ai_model||info.defaultModel)+'" placeholder="'+info.defaultModel+'"></div>'+
       (prov==='custom'?'<div class="fg"><label>Endpoint URL</label><input id="c-aiendpoint" value="'+esc(CFG.ai_endpoint||'')+'" placeholder="https://..."></div>':'<div></div>')+
     '</div>';
 }
@@ -1205,7 +1206,7 @@ function atbOptsFlat(sel){
   var h=(CFG.lang==='en'?'<option value="">— select —</option>':'<option value="">— selecteaza —</option>');
   (typeof getAtbList==='function'?getAtbList():ATB_LIST).forEach(function(g){
     h+='<optgroup label="'+esc(g.g)+'">';
-    g.items.forEach(function(it){h+='<option value="'+it.a+'"'+(it.a===sel?' selected':'')+'>'+esc(atbLabel(it.a,it.n))+'</option>'});
+    g.items.forEach(function(it){h+='<option value="'+esc(it.a)+'"'+(it.a===sel?' selected':'')+'>'+esc(atbLabel(it.a,it.n))+'</option>'});
     h+='</optgroup>';
   });
   return h;

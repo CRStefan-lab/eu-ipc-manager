@@ -123,6 +123,31 @@ function _focMkCluster(key,chain){
     mdr:(chain.map(function(c){return (c.r.germeni||[]).filter(function(g){return g.mdr&&g.mdr!=='Nu'}).map(function(g){return g.mdr})}).flat()[0]||'')};
 }
 
+// 1.3 (3, cererea userului, 23.12.2026) - povestea paginii (stBox), in locul cardurilor: focarele active, cat a trecut de la ultimul caz fata de regula de
+// inchidere (focIncubationText, aceeasi fraza ca in detaliu), masurile nefinalizate si cazurile. d = cifrele calculate in rFocare.
+function _focStShow(id){_focOpen[id]=true;_focFilters={status:'',q:''};render()}
+function _focStoryHTML(d,caseById,isEN){
+  var E=isEN,y=A.year,na=d.active.length,nm=function(f){return f.name||f.pathogen||(E?'(untitled)':'(fara denumire)')},W=E?['outbreaks','outbreak']:['focare','focar'];
+  var lk=function(l,cls){return stList(l.map(function(f){return [nm(f),'','_focStShow('+_jsArg(f.id)+')']}),cls,E,W)};
+  var closed=d.all.filter(function(f){return f.status==='inchis'}),P=[];
+  var title=na?stW('al',E?na+' active '+enPl(na,'outbreak','outbreaks'):roNum(na,'focare active','focar activ'))+': '+lk(d.active,'b')
+    :stW(d.clusters?'b':'ok',E?'No active outbreak':'Niciun focar activ')+' in '+y;
+  if(d.clusters)P.push(stW('wn',E?d.clusters+' possible undeclared '+enPl(d.clusters,'outbreak','outbreaks'):roNum(d.clusters,'posibile focare nedeclarate','posibil focar nedeclarat'))+(E?', below: to be checked.':', mai jos: de verificat.'));
+  d.active.slice(0,2).forEach(function(f){var t=focIncubationText(focIncubationState(f,caseById),E);if(t)P.push((na>1?'<b>'+esc(nm(f))+'</b>: ':'')+esc(t))});
+  var acts=[],late=0;d.active.forEach(function(f){(f.actions||[]).forEach(function(a){acts.push(a);if(focActionLate(a))late++})});
+  var open=acts.filter(function(a){return a.status!=='finalizat'}).length;
+  if(acts.length)P.push(open?(E?'Control measures: ':'Masurile din plan: ')+stW('wn',E?open+' of '+acts.length+' not completed':open+' din '+acts.length+(open===1?' nefinalizata':' nefinalizate'))+
+      (late?', '+stW('al',E?late+' past '+enPl(late,'its deadline','their deadline'):late+' cu termenul depasit'):'')+'.'
+    :stW('ok',E?'All '+acts.length+' control measures are completed':'Toate masurile din plan sunt finalizate')+'.');
+  if(d.share.of)P.push(E?'<b>'+d.share.n+'</b> of the '+d.share.of+' HAI cases in '+y+' '+enPl(d.share.n,'is','are')+' part of an outbreak ('+stPct(d.share.n,d.share.of)+').'
+    :'<b>'+d.share.n+'</b> din '+roNum(d.share.of,'cazuri','caz')+' IAAM din '+y+(d.share.n===1?' face':' fac')+' parte dintr-un focar ('+stPct(d.share.n,d.share.of)+').');
+  if(closed.length)P.push((E?'Closed: ':(closed.length===1?'Inchis: ':'Inchise: '))+lk(closed,'b')+'.');
+  return stBox({title:title,paras:P,figs:[
+    {v:na,l:E?enPl(na,'active outbreak','active outbreaks'):na===1?'focar activ':'focare active',st:na?'al':'',sub:E?'of '+d.all.length+' in '+y:'din '+d.all.length+' in '+y},
+    {v:d.days===null?nd():d.days,l:E?'days since the last case':'zile de la ultimul caz',sub:d.inc||(!na?(E?'no active outbreak':'niciun focar activ'):d.days===null?(E?'no linked cases':'fara cazuri legate'):'')},
+    {v:acts.length?open:nd(),l:E?'measures not completed':'masuri nefinalizate',st:open?(late?'al':'wn'):'',sub:acts.length?(E?'of '+acts.length+' in the plan':'din '+acts.length+' in plan'):(E?'no measure in the plan':'nicio masura in plan')},
+    {v:d.share.n,l:E?'cases in outbreaks':'cazuri in focare',sub:(E?'of '+d.share.of+' HAI cases':'din '+roNum(d.share.of,'cazuri','caz')+' IAAM')}]});
+}
 // ═══ Pagina principala ═══
 async function rFocare(el){
   const isEN=CFG.lang==='en';
@@ -162,17 +187,12 @@ async function rFocare(el){
       (nInc?(isEN?' ('+nInc+' without a period)':' ('+nInc+' fara perioada)'):'');
   })();
 
-  let h='<div class="kg">'+
-    '<div class="kc'+kcState('n')+'">'+kcIco('hash')+'<div class="kl">'+(isEN?'Total outbreaks':'Total focare')+'</div><div class="kv">'+all.length+'</div><div class="ks">'+A.year+'</div></div>'+
-    '<div class="kc'+kcState('al',active.length)+'">'+kcIco('bell')+'<div class="kl">'+(isEN?'Active':'Active')+'</div><div class="kv">'+active.length+'</div><div class="ks">'+(isEN?(active.length?'requires monitoring':'no active outbreak'):(active.length?'necesita monitorizare':'niciun focar activ'))+'</div></div>'+
-    '<div class="kc'+kcState('n')+'">'+kcIco('hash')+'<div class="kl">'+(isEN?'Cases involved':'Cazuri implicate')+'</div><div class="kv">'+casesInvolved+(isEN?'</div><div class="ks">of ':'</div><div class="ks">din ')+share.of+(isEN?' HAI cases</div></div>':' cazuri IAAM</div></div>')+
-    '<div class="kc'+kcState('n')+'">'+kcIco('clock')+'<div class="kl">'+(isEN?'Days since last case':'Zile de la ultimul caz')+'</div><div class="kv">'+(lastCaseDays===null?'—':lastCaseDays)+'</div><div class="ks">'+(incNote||(isEN?(!active.length?'no active outbreak':(lastCaseDays===null?'no linked cases':'open the outbreak for the incubation period')):(!active.length?'niciun focar activ':(lastCaseDays===null?'fara cazuri legate':'deschide focarul pentru perioada de incubatie'))))+'</div></div>'+
-  '</div>';
-
+  _focRp={};
   // ── Alerta clustere nedeclarate ──
   // 0.20 (R2 §1.14; CPIAAM 14.12) - fara cazurile infirmate (iaamRateCases exclude DOAR classification==='infirmat'; un caz
   // inca neverificat, cu incadrarea goala, ramane in detectie)
   const clusters=focDetectClusters(iaamRateCases(iaamAll),assigned).filter(function(c){return (c.ids||[]).some(function(id){return caseById[id]&&caseById[id].year===A.year})});   // v13.97 (G-54) doar lanturile cu macar un caz in anul barei
+  let h=all.length?_focStoryHTML({all:all,active:active,share:share,days:lastCaseDays,inc:incNote,clusters:clusters.length},caseById,isEN):'';
   if(clusters.length>0){
     // 1.0+ J4c (sistemul J) - pagina Focare pe clase (styles.css, „Focare (J4)”); asezarea ramane cea de azi
     h+='<div class="pn foc-clu"><div class="ph"><h3>'+ico('triangle-alert')+
@@ -181,7 +201,7 @@ async function rFocare(el){
     clusters.forEach(function(cl,i){
       h+='<div class="foc-clu-r">'+
         '<div class="foc-main"><strong>'+esc(cl.pathogen)+'</strong>'+(cl.mdr?' <span class="bdg bdg-r">'+esc(cl.mdr)+'</span>':'')+
-          '<div class="foc-meta">'+esc(rSec(cl.section))+' · '+cl.ids.length+(isEN?' cases · ':' cazuri · ')+fmtDate(cl.date_start)+' — '+fmtDate(cl.date_stop)+'</div></div>'+
+          '<div class="foc-meta">'+esc(rSec(cl.section))+' · '+cl.ids.length+(isEN?' cases · ':' cazuri · ')+esc(fmtDate(cl.date_start))+' — '+esc(fmtDate(cl.date_stop))+'</div></div>'+
         '<button class="btn bp bsm" onclick="focFromCluster('+i+')">'+(isEN?'Declare outbreak':'Declara focar')+'</button>'+
       '</div>';
     });
@@ -223,8 +243,8 @@ async function rFocare(el){
             '<div class="term-name">'+esc(f.name||(isEN?'(untitled)':'(fara denumire)'))+'</div>'+
             '<div class="term-meta">'+
               esc(f.pathogen||'—')+(f.mdr?' · <span class="term-late-n">'+esc(f.mdr)+'</span>':'')+
-              ' · '+((f.sections||[]).map(function(s){return rSec(s)}).join(', ')||'—')+
-              ' · '+(f.date_start?fmtDate(f.date_start):'—')+(f.date_stop?' — '+fmtDate(f.date_stop):(isEN?' — ongoing':' — in desfasurare'))+
+              ' · '+((f.sections||[]).map(function(s){return esc(rSec(s))}).join(', ')||'—')+
+              ' · '+(f.date_start?esc(fmtDate(f.date_start)):'—')+(f.date_stop?' — '+esc(fmtDate(f.date_stop)):(isEN?' — ongoing':' — in desfasurare'))+
             '</div>'+
           '</div>'+
           '<span class="bdg bdg-b">'+cs.length+(isEN?' cases</span>':' cazuri</span>')+
@@ -243,6 +263,7 @@ async function rFocare(el){
     h+='</div></div>';
   }
   el.innerHTML=h;
+  focReplayMount(el);
 }
 
 // ═══ Detaliu focar: descriere + curba epidemica + cazuri + masuri ═══
@@ -254,7 +275,8 @@ function _focDetail(f,cs){
   // 1.0 G3-e - starea fata de regula de inchidere, deasupra curbei; atins = ok (punctul + cuvantul), altfel neutru
   var _inc=focIncubationState(f,cs);
   if(_inc)h+='<div class="foc-inc"'+(_inc.reached?' title="'+(isEN?'reached':'atins')+'"':'')+'>'+(_inc.reached?icoDot('ok'):'')+esc(focIncubationText(_inc,isEN))+'</div>';
-  h+=focCurveHTML(cs);
+  // 1.3 - focarul derulat zi cu zi (foc_derulat.js); curba pe saptamani ramane pentru un focar prea lung
+  h+=focReplayHTML(f,cs)||focCurveHTML(cs);
   // cazuri
   if(cs.length){
     h+='<div class="foc-tbl"><table class="dt foc-dt"><thead><tr>'+
@@ -262,7 +284,7 @@ function _focDetail(f,cs){
     cs.sort(function(a,b){return (focCaseDate(a)||'').localeCompare(focCaseDate(b)||'')});
     cs.forEach(function(c){
       h+='<tr><td>'+esc(c.patient||('P-'+c.id))+'</td>'+(dpUseFo()?'<td>'+esc(c.fo_number||'—')+'</td>':'')+'<td>'+esc(rSec(c.section))+'</td>'+
-        '<td>'+(focCaseDate(c)?fmtDate(focCaseDate(c)):'—')+'</td>'+
+        '<td>'+(focCaseDate(c)?esc(fmtDate(focCaseDate(c))):'—')+'</td>'+
         '<td>'+esc(focCaseGerms(c).join(', ')||'—')+'</td>'+
         '<td>'+esc(typeof classifLabel==='function'?classifLabel(c):(c.classification||'—'))+'</td>'+
         '<td class="act"><button onclick="editIAAM('+_jsArg(c.id)+(isEN?')" title="Open the case">&#9998;</button></td></tr>':')" title="Deschide cazul">&#9998;</button></td></tr>');
@@ -281,7 +303,7 @@ function _focDetail(f,cs){
     acts.forEach(function(a,i){
       const late=focActionLate(a);
       h+='<tr'+(late?' class="term-late"':'')+'><td>'+esc(a.action||'—')+'</td><td>'+esc(a.responsible||'—')+'</td>'+
-        '<td>'+(a.deadline?fmtDate(a.deadline):'—')+(late?(isEN?' <span class="term-late-n">overdue</span>':' <span class="term-late-n">depasit</span>'):'')+'</td>'+
+        '<td>'+(a.deadline?esc(fmtDate(a.deadline)):'—')+(late?(isEN?' <span class="term-late-n">overdue</span>':' <span class="term-late-n">depasit</span>'):'')+'</td>'+
         '<td><select onchange="focSetActionStatus('+_jsArg(f.id)+','+i+',this.value)" class="term-st">'+
           ['neinceput','in_lucru','finalizat'].map(function(s){return '<option value="'+s+'"'+((a.status||'neinceput')===s?' selected':'')+'>'+(isEN?{neinceput:'Not started',in_lucru:'In progress',finalizat:'Completed'}:{neinceput:'Neinceput',in_lucru:'In lucru',finalizat:'Finalizat'})[s]+'</option>'}).join('')+
         '</select></td></tr>';
@@ -293,6 +315,8 @@ function _focDetail(f,cs){
   return h;
 }
 
+// 1.3 - focarul derulat zi cu zi (foc_derulat.js): cel mult atatea zile in desen; zile inainte de primul debut; zile dupa ultimul eveniment
+const FOC_RP_MAX=183,FOC_RP_PRE=14,FOC_RP_POST=7;
 // ═══ Curba epidemica — histograma pe zile (fara Chart.js: div-uri, zero lifecycle de curatat) ═══
 function focCurveHTML(cs){
   var isEN=CFG.lang==='en';
@@ -380,11 +404,11 @@ async function editFocar(id,preset){
       '<input type="number" id="f-foc-inc" min="1" max="365" step="1" class="focd-w120" value="'+(_focDraft.incubation_max_days!=null?esc(String(_focDraft.incubation_max_days)):'')+'">'+
       (isEN?'<small class="focd-ctxtL-fs11-dblock-mt2">In days, rounded up. Leave empty if the agent has no defined incubation period (for example CPE colonisation).</small></div>'
            :'<small class="focd-ctxtL-fs11-dblock-mt2">In zile, rotunjit in sus. Lasa gol daca agentul nu are o perioada de incubatie definita (de exemplu colonizarile cu CPE).</small></div>')+
-    (isEN?'<div class="fr"><div class="fg"><label>Outbreak start date</label><input type="date" id="f-foc-start" value="':'<div class="fr"><div class="fg"><label>Data debut focar</label><input type="date" id="f-foc-start" value="')+(_focDraft.date_start||'')+'"></div>'+
-    (isEN?'<div class="fg"><label>Closure date</label><input type="date" id="f-foc-stop" value="':'<div class="fg"><label>Data inchidere</label><input type="date" id="f-foc-stop" value="')+(_focDraft.date_stop||'')+'">'+
+    (isEN?'<div class="fr"><div class="fg"><label>Outbreak start date</label><input type="date" id="f-foc-start" value="':'<div class="fr"><div class="fg"><label>Data debut focar</label><input type="date" id="f-foc-start" value="')+esc(_focDraft.date_start||'')+'"></div>'+
+    (isEN?'<div class="fg"><label>Closure date</label><input type="date" id="f-foc-stop" value="':'<div class="fg"><label>Data inchidere</label><input type="date" id="f-foc-stop" value="')+esc(_focDraft.date_stop||'')+'">'+
       (isEN?'<small class="focd-ctxtL-fs11-dblock-mt2">Leave empty if the outbreak is ongoing</small></div></div>':'<small class="focd-ctxtL-fs11-dblock-mt2">Lasa gol daca focarul e in desfasurare</small></div></div>')+
     (isEN?'<div class="fg"><label>Wards involved</label><div id="f-foc-secs" class="focd-dflex-fwwrap-g8-xh120-overauto-bd1">':'<div class="fg"><label>Sectii implicate</label><div id="f-foc-secs" class="focd-dflex-fwwrap-g8-xh120-overauto-bd1">')+
-      (CFG.sections||[]).map(function(s){return '<label class="focd-dflex-aicenter-g5-fs11-curpointer-w"><input type="checkbox" value="'+s.id+'"'+(_focDraft.sections.indexOf(s.id)>=0?' checked':'')+' onchange="_focToggleSec('+_jsArg(s.id)+',this.checked)"> '+esc(_secDisplayName?_secDisplayName(s):s.name)+'</label>'}).join('')+
+      (CFG.sections||[]).map(function(s){return '<label class="focd-dflex-aicenter-g5-fs11-curpointer-w"><input type="checkbox" value="'+esc(s.id)+'"'+(_focDraft.sections.indexOf(s.id)>=0?' checked':'')+' onchange="_focToggleSec('+_jsArg(s.id)+',this.checked)"> '+esc(_secDisplayName?_secDisplayName(s):s.name)+'</label>'}).join('')+
     '</div></div>'+
     (isEN?'<div class="fg"><label>Linked HAI cases <span class="focd-fs11-ctxtL">(':'<div class="fg"><label>Cazuri IAAM legate <span class="focd-fs11-ctxtL">(')+_focDraft.case_ids.length+(isEN?' selected)</span></label>':' selectate)</span></label>')+
       '<div id="f-foc-cases" class="focd-xh160-overauto-bd1_solid_varbrd-r6">'+_focCaseChecks(iaamAll)+'</div></div>'+
@@ -401,8 +425,8 @@ function _focCaseChecks(iaamAll){
   return iaamAll.slice().sort(function(a,b){return (focCaseDate(b)||'').localeCompare(focCaseDate(a)||'')}).map(function(c){
     const g=focCaseGerms(c).join(', ');
     return '<label class="focd-dflex-aicenter-g6-fs11-curpointer-p">'+
-      '<input type="checkbox" value="'+c.id+'"'+(_focDraft.case_ids.indexOf(c.id)>=0?' checked':'')+' onchange="_focToggleCase('+_jsArg(c.id)+',this.checked)"> '+
-      '<span>'+esc(c.patient||('P-'+c.id))+(c.fo_number&&dpUseFo()?(isEN?' (record ':' (FO ')+esc(c.fo_number)+')':'')+' · '+esc(rSec(c.section))+' · '+(focCaseDate(c)?fmtDate(focCaseDate(c)):'—')+(g?' · '+esc(g):'')+'</span></label>';
+      '<input type="checkbox" value="'+esc(c.id)+'"'+(_focDraft.case_ids.indexOf(c.id)>=0?' checked':'')+' onchange="_focToggleCase('+_jsArg(c.id)+',this.checked)"> '+
+      '<span>'+esc(c.patient||('P-'+c.id))+(c.fo_number&&dpUseFo()?(isEN?' (record ':' (FO ')+esc(c.fo_number)+')':'')+' · '+esc(rSec(c.section))+' · '+(focCaseDate(c)?esc(fmtDate(focCaseDate(c))):'—')+(g?' · '+esc(g):'')+'</span></label>';
   }).join('');
 }
 function _focToggleSec(id,on){
@@ -422,7 +446,7 @@ function _focActRows(){
     return '<div class="foc-act-row">'+
       '<input class="fa-act" value="'+esc(a.action||'')+(isEN?'" placeholder="Control measure" oninput="_focDraft.actions[':'" placeholder="Masura de control" oninput="_focDraft.actions[')+i+'].action=this.value">'+
       '<input class="fa-resp" value="'+esc(a.responsible||'')+(isEN?'" placeholder="Responsible" oninput="_focDraft.actions[':'" placeholder="Responsabil" oninput="_focDraft.actions[')+i+'].responsible=this.value">'+
-      '<input type="date" class="fa-dl" value="'+(a.deadline||'')+(isEN?'" title="Deadline" oninput="_focDraft.actions[':'" title="Termen" oninput="_focDraft.actions[')+i+'].deadline=this.value">'+
+      '<input type="date" class="fa-dl" value="'+esc(a.deadline||'')+(isEN?'" title="Deadline" oninput="_focDraft.actions[':'" title="Termen" oninput="_focDraft.actions[')+i+'].deadline=this.value">'+
       '<button class="contact-del" onclick="focRemoveAction('+i+')">&times;</button></div>';
   }).join('');
 }

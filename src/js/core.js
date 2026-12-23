@@ -57,6 +57,7 @@ async function gaAll(s){const d=await odb();return new Promise((ok,no)=>{const t
 // tacuta intr-o duplicare tacuta. Coliziunile deja produse nu se pot repara retroactiv —
 // datele suprascrise nu mai exista. Oprim doar producerea altora noi.
 // Valoarea intoarsa de pt() (cheia generata de baza) nu e folosita nicaieri — verificat.
+var _svLast=null;
 async function pt(s,i,preserveMeta){
   if(i&&i.id===undefined&&s!=='config'){
     i.id=(typeof genId==='function')?genId(s.slice(0,3)):(s.slice(0,3)+'_'+Date.now()+'_'+Math.random().toString(36).slice(2,8));
@@ -71,6 +72,7 @@ async function pt(s,i,preserveMeta){
     if(!i._createdBy){i._createdBy=user;i._createdAt=new Date().toISOString()}
     i._modifiedBy=user;i._modifiedAt=new Date().toISOString();
     i._appVersion=APP_VERSION;
+    if(s!=='config')_svLast={s:s,id:i.id,y:i.year,t:Date.now()};   // 1.3 (2): ce a salvat utilizatorul, pentru randul evidentiat (svMark, ui.js)
   }
   const d=await odb();return new Promise((ok,no)=>{const t=_txClose(d,d.transaction(s,'readwrite')),r=t.objectStore(s).put(i);r.onsuccess=()=>{ok(r.result);_syncDebounce()};r.onerror=()=>no(r.error)})
 }

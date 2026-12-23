@@ -158,7 +158,7 @@ async function rInstr(el){
   const haY=await getHospitalActivity(A.year);if(haY&&haY.id)_editRemember('hospital_activity',haY);
   h+='<div class="in-bar10">'+
     '<label class="in-lbl" for="instr-staff">'+(isEN?'Staff who must be trained in ':'Personal care trebuie instruit in ')+A.year+'</label>'+
-    '<input type="number" id="instr-staff" min="1" step="1" value="'+(cov.target||'')+'" onchange="_instrSetStaffTotal(this)" class="in-staff">'+
+    '<input type="number" id="instr-staff" min="1" step="1" value="'+esc(cov.target||'')+'" onchange="_instrSetStaffTotal(this)" class="in-staff">'+
     '<span class="in-sm" id="instr-cov">'+_instrCovHTML(cov)+'</span>'+
     '<span class="in-sub">'+(isEN?'(without staff who have no care duties, e.g. administrative staff)':'(fara personalul fara atributii de ingrijire, ex. TESA)')+'</span>'+
   '</div>';
@@ -185,10 +185,10 @@ async function rInstr(el){
     if(!(f.sec||f.search)){var _ei=h.lastIndexOf('<div class="es">');h=h.slice(0,_ei)+esAct(h.slice(_ei),null,'instruire')}   // 0.34 (54) - capitolul din manual
   } else {
     h+=(isEN?'<table class="dt"><thead><tr><th>#</th><th>Date</th><th>Topic</th><th>Ward</th><th>Trainer(s)</th><th>Participants</th><th>Duration</th><th>Actions</th></tr></thead><tbody>':'<table class="dt"><thead><tr><th>#</th><th>Data</th><th>Tema</th><th>Sectie</th><th>Formator(i)</th><th>Participanti</th><th>Durata</th><th>Actiuni</th></tr></thead><tbody>')+
-    data.map((r,i)=>'<tr><td>'+(i+1)+'</td><td>'+fmtDate(r.date)+'</td>'+
-      '<td>'+(r.topic||'—')+'</td><td>'+rSec(r.section)+'</td>'+
+    data.map((r,i)=>'<tr><td>'+(i+1)+'</td><td>'+esc(fmtDate(r.date))+'</td>'+
+      '<td>'+esc(r.topic||'—')+'</td><td>'+esc(rSec(r.section))+'</td>'+
       '<td>'+esc(_getTrainers(r))+'</td><td>'+(Array.isArray(r.participants)?r.participants.length:(+r.participants||0))+'</td>'+
-      '<td>'+(r.duration_hours||'—')+' h</td>'+
+      '<td>'+esc(r.duration_hours||'—')+' h</td>'+
       '<td class="act"><button onclick="editTraining('+_jsArg(r.id)+(isEN?')" title="Edit">&#9998;</button>':')" title="Editeaza">&#9998;</button>')+
         '<button onclick="genTrainingWord('+_jsArg(r.id)+(isEN?')" title="Training record (Word)">'+ico('file-text','solo')+'</button>':')" title="PV Word">'+ico('file-text','solo')+'</button>')+
         '<button onclick="delRec(\'trainings\','+_jsArg(r.id)+(isEN?')" title="Delete">'+ico('trash-2','solo')+'</button></td></tr>':')" title="Sterge">'+ico('trash-2','solo')+'</button></td></tr>')).join('')+
@@ -222,8 +222,8 @@ async function editTraining(id){
   }
 
   openM(id?(isEN?'Edit Training':'Editare Instruire'):(isEN?'New Training':'Instruire Noua'),
-    (isEN?'<div class="fr"><div class="fg"><label>Date</label><input type="date" id="f-tdate" value="':'<div class="fr"><div class="fg"><label>Data</label><input type="date" id="f-tdate" value="')+(r.date||'')+'"></div>'+
-    (isEN?'<div class="fg"><label>Duration (hours)</label><input type="number" id="f-tdur" value="':'<div class="fg"><label>Durata (ore)</label><input type="number" id="f-tdur" value="')+(r.duration_hours||1)+'" min="0.5" step="0.5"></div></div>'+
+    (isEN?'<div class="fr"><div class="fg"><label>Date</label><input type="date" id="f-tdate" value="':'<div class="fr"><div class="fg"><label>Data</label><input type="date" id="f-tdate" value="')+esc(r.date||'')+'"></div>'+
+    (isEN?'<div class="fg"><label>Duration (hours)</label><input type="number" id="f-tdur" value="':'<div class="fg"><label>Durata (ore)</label><input type="number" id="f-tdur" value="')+esc(r.duration_hours||1)+'" min="0.5" step="0.5"></div></div>'+
     (isEN?'<div class="fg"><label>Topic / Subject</label><input id="f-ttopic" value="':'<div class="fg"><label>Tema / Subiect</label><input id="f-ttopic" value="')+esc(r.topic||'')+'"></div>'+
     (isEN?'<div class="fr"><div class="fg"><label>Ward</label><select id="f-tsec"><option value="">— All / General —</option>':'<div class="fr"><div class="fg"><label>Sectie</label><select id="f-tsec"><option value="">— Toate / General —</option>')+secOptsGrouped(r.section)+'</select></div>'+
     (isEN?'<div class="fg"><label>Trainer(s)</label>':'<div class="fg"><label>Formator(i)</label>')+
@@ -232,14 +232,14 @@ async function editTraining(id){
     // v13.56 - testarea cunostintelor (ceruta de noul ordin). Optionala: o instruire fara test
     // lasa campurile goale si nu intra in statistica de promovabilitate.
     (isEN?'<div class="fr instd-mt10"><div class="fg"><label>Maximum test score <span class="instd-b400-ctxtL-fs11">(optional)</span></label>':'<div class="fr instd-mt10"><div class="fg"><label>Punctaj maxim test <span class="instd-b400-ctxtL-fs11">(optional)</span></label>')+
-      '<input type="number" id="f-tmax" min="1" step="1" value="'+(r.test_max||'')+(isEN?'" placeholder="e.g. 10" oninput="_instrRefreshTest()"></div>':'" placeholder="ex: 10" oninput="_instrRefreshTest()"></div>')+
+      '<input type="number" id="f-tmax" min="1" step="1" value="'+esc(r.test_max||'')+(isEN?'" placeholder="e.g. 10" oninput="_instrRefreshTest()"></div>':'" placeholder="ex: 10" oninput="_instrRefreshTest()"></div>')+
     (isEN?'<div class="fg"><label>Pass mark</label>':'<div class="fg"><label>Prag de promovare</label>')+
-      '<input type="number" id="f-tpass" min="0" step="0.5" value="'+(r.test_pass||'')+(isEN?'" placeholder="e.g. 6" oninput="_instrRefreshTest()"></div>':'" placeholder="ex: 6" oninput="_instrRefreshTest()"></div>')+
+      '<input type="number" id="f-tpass" min="0" step="0.5" value="'+esc(r.test_pass||'')+(isEN?'" placeholder="e.g. 6" oninput="_instrRefreshTest()"></div>':'" placeholder="ex: 6" oninput="_instrRefreshTest()"></div>')+
     (isEN?'<div class="fg"><label>Result</label><div id="f-tres" class="instd-p7_10-bgbg-r6-fs12-mh34"></div></div></div>':'<div class="fg"><label>Rezultat</label><div id="f-tres" class="instd-p7_10-bgbg-r6-fs12-mh34"></div></div></div>')+
     (isEN?'<div class="instd-m12_0"><h4 class="instd-cneutral-fs13-mb8">Participants</h4>':'<div class="instd-m12_0"><h4 class="instd-cneutral-fs13-mb8">Participanti</h4>')+
     '<div id="train-part-container">'+renderTrainParticipants()+'</div>'+
     (isEN?'<button class="btn bo bsm instd-mt6" onclick="addTrainParticipant()">+ Add participant</button></div>':'<button class="btn bo bsm instd-mt6" onclick="addTrainParticipant()">+ Adauga participant</button></div>')+
-    (isEN?'<div class="fg"><label>Notes</label><textarea id="f-tobs" rows="2">':'<div class="fg"><label>Observatii</label><textarea id="f-tobs" rows="2">')+(r.observations||'')+'</textarea></div>',
+    (isEN?'<div class="fg"><label>Notes</label><textarea id="f-tobs" rows="2">':'<div class="fg"><label>Observatii</label><textarea id="f-tobs" rows="2">')+esc(r.observations||'')+'</textarea></div>',
   (isEN?'<button class="btn bo" onclick="safeCloseM()">Cancel</button><button class="btn bp" onclick="saveTraining(':'<button class="btn bo" onclick="safeCloseM()">Anuleaza</button><button class="btn bp" onclick="saveTraining(')+_jsArg(id||null)+(isEN?')">Save</button>':')">Salveaza</button>'));
   setTimeout(()=>{addDatePreview('f-tdate');attachDirtyTracking();_instrRefreshTest()},50);
 }
@@ -251,7 +251,7 @@ function renderTrainParticipants(){
   _instrParticipants.forEach((p,i)=>{
     h+='<tr><td><input value="'+esc(p.name||'')+'" onchange="_instrParticipants['+i+'].name=this.value" class="instd-w100p-p3-bd1_solid_varbrd-r4-fs12"></td>'+
     '<td><input value="'+esc(p.title||'')+'" onchange="_instrParticipants['+i+'].title=this.value" class="instd-w100p-p3-bd1_solid_varbrd-r4-fs12"></td>'+
-    '<td><input type="number" step="0.5" min="0" value="'+(p.score||p.score===0?p.score:'')+'" oninput="_instrSetScore('+i+',this.value)" class="instd-w100p-p3-bd1_solid_varbrd-r4-fs12" placeholder="—"></td>'+
+    '<td><input type="number" step="0.5" min="0" value="'+(p.score||p.score===0?esc(p.score):'')+'" oninput="_instrSetScore('+i+',this.value)" class="instd-w100p-p3-bd1_solid_varbrd-r4-fs12" placeholder="—"></td>'+
     '<td class="instd-tacenter"><input type="checkbox" '+(p.signed?'checked':'')+' onchange="_instrParticipants['+i+'].signed=this.checked"></td>'+
     '<td><button onclick="removeTrainParticipant('+i+')" class="btn bo bsm" aria-label="'+(CFG.lang==='en'?'Remove':'Elimina')+'">'+ico('x','solo')+'</button></td></tr>';
   });
@@ -313,7 +313,7 @@ async function genTrainingWord(id){
       wP((isEN?'Date: ':'Data: ')+fmtDate(r.date)),
       wP((isEN?'Topic: ':'Tema: ')+(r.topic||'—'),{bold:true}),
       wP(r.section?secLabel(r.section):(CFG.lang==='en'?'Ward: general (all staff)':'Sectia: generala (tot personalul)')),   // v13.97 - fara „Sectia —"
-      wP((isEN?'Trainer(s): ':'Formator(i): ')+trainerStr),
+      wP((isEN?'Trainers: ':'Formatori: ')+trainerStr),
       wP(isEN?'Duration: '+(r.duration_hours||'—')+' hours':'Durata: '+(r.duration_hours||'—')+' ore'),
       wH1(isEN?'LIST OF PARTICIPANTS':'LISTA PARTICIPANTI'),
       new Table({rows,width:{size:11000,type:WidthType.DXA}}),
@@ -322,7 +322,7 @@ async function genTrainingWord(id){
       wP((isEN?'Signed: ':'Au semnat: ')+parts.filter(p=>p.signed).length,{bold:true}),
       ...(hasTest?[wH2(isEN?'KNOWLEDGE ASSESSMENT':'EVALUAREA CUNOSTINTELOR'),
         wP(isEN?'Maximum score: '+(r.test_max||'—')+'   |   Pass mark: '+(r.test_pass===null||r.test_pass===undefined||r.test_pass===''?'—':r.test_pass):'Punctaj maxim: '+(r.test_max||'—')+'   |   Prag de promovare: '+(r.test_pass===null||r.test_pass===undefined||r.test_pass===''?'—':r.test_pass)),
-        wP(isEN?'Participants tested: '+st.testati+'   |   Average score: '+(st.medie===null?'—':st.medie):'Participanti testati: '+st.testati+'   |   Media punctajelor: '+(st.medie===null?'—':st.medie)),
+        wP(isEN?'Participants tested: '+st.testati+'   |   Average score: '+(st.medie===null?'—':fnr(st.medie,2)):'Participanti testati: '+st.testati+'   |   Media punctajelor: '+(st.medie===null?'—':fnr(st.medie,2))),
         wP(isEN?'Passed: '+(st.pct===null?'— (pass mark not set)':st.promovati+' of '+st.testati+' ('+st.pct+'%)'):'Promovati: '+(st.pct===null?'— (prag nedefinit)':st.promovati+' din '+st.testati+' ('+st.pct+'%)'),{bold:true})
       ]:[]),
       ...(r.observations?[wH2(isEN?'NOTES':'OBSERVATII'),wP(r.observations)]:[]),

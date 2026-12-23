@@ -7,7 +7,8 @@
 //   2. cautarea in glosar (#gl-q): la fel, cu #gl-none;
 //   3. „Ruleaza diagnostic”: #diag-result ascuns la deschidere, apare cu continut dupa click;
 //   4. Versiuni: lista de versiuni; un buton „Detalii tehnice”, daca exista, deschide si inchide nota (in dist notele sunt scoase);
-//   5. Despre: legatura spre pagina Securitate o deschide;
+//      „Verifica update-uri” (1.3, mutat din Despre): versiunea instalata langa buton; click = cererea la version.json, mesaj, butonul revine;
+//   5. Despre: fara butonul de verificare; legatura spre pagina Securitate o deschide;
 //   6. Termeni: pagina contine textul termenilor (termsText()) neschimbat.
 //   7. Securitate (J8d): cele 11 sectiuni; bifa „Verifica automat versiunea” scrie CFG.update_check_auto in ambele sensuri; legatura spre
 //      cardul „Protectia datelor” deschide Configurarea pe cardul cfg-dp.
@@ -56,8 +57,19 @@ const ok = (name, got, want) => { const g = JSON.stringify(got), w = JSON.string
     if (ch.n) { const id = await p.$eval('#app-mn [id^="ch-techbtn-"]', b => b.id.replace('ch-techbtn-', '')); const s = '#ch-tech-' + id;
       const a = await vis(s); await p.click('#ch-techbtn-' + id); const b = await vis(s); await p.click('#ch-techbtn-' + id); const c = await vis(s); t4 = [!a && b, !c]; }
     ok('4. Versiuni: versiunea curenta in lista; butoanele „Detalii tehnice” (' + ch.n + ') deschid si inchid nota', [ch.txt, t4], [true, [true, true]]);
+    // 4b. verificarea actualizarilor, cu trei raspunsuri: la zi, versiune noua, retea cazuta
+    const cur = await p.evaluate(() => APP_VERSION), B = '#app-mn button[onclick="checkForUpdateManual(event)"]'; let ans = null, asked = 0;
+    await p.route(u => /version\.json/.test(u.href), r => { asked++; return ans === null ? r.abort() : r.fulfill({ contentType: 'application/json', body: JSON.stringify(ans) }); });
+    const upd = async a => { ans = a; asked = 0; await p.evaluate(() => { const b = document.getElementById('update-banner'); if (b) b.remove(); document.querySelectorAll('.toast').forEach(x => x.remove()); });
+      const h = await p.$eval(B, b => b.innerHTML); await p.click(B); await p.waitForTimeout(500);
+      return [asked, await p.evaluate(() => !!document.getElementById('update-banner')), await p.$eval(B, b => !b.disabled && b.innerHTML) === h]; };
+    ok('4b. Versiuni: versiunea instalata (' + cur + ') langa buton', await p.$eval('.ch-upd strong', e => e.textContent), cur);
+    ok('4b. „Verifica update-uri”: la zi = fara banner; versiune noua = banner; fara retea = fara banner; butonul revine',
+      [await upd({ version: cur, changelog: '' }), await upd({ version: '99.0', changelog: 'x', url: 'https://example.org/' }), await upd(null)], [[1, false, true], [1, true, true], [1, false, true]]);
+    await p.evaluate(() => { const b = document.getElementById('update-banner'); if (b) b.remove(); });
     // 5. Despre -> Securitate
     await go('about');
+    ok('5. Despre: fara butonul de verificare', await p.$$eval(B, e => e.length), 0);
     await p.click('#app-mn a[onclick^="_goSecuritate"]'); await p.waitForTimeout(800);
     ok('5. Despre: legatura spre Securitate o deschide', await p.evaluate(() => A.page), 'securitate');
     // 6. Termenii

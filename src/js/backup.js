@@ -381,25 +381,33 @@ function atcMigNote(st,isEN){
 // raman neatinse (asa functioneaza importul, si e bine ca e asa). La restaurarea unui backup mai
 // vechi decat un modul nou — focare, avizari ATB, registru IPC — acele date NU se intorc la starea
 // din backup. Userul trebuie sa stie asta inainte, nu dupa.
-function impAll(){if(!confirm(CFG.lang==='en'?'Import replaces the data categories present in the backup file.\nCategories missing from the backup (e.g. modules added after it was made) stay unchanged.\n\nContinue?':'Importul inlocuieste categoriile de date care exista in fisierul de backup.\nCategoriile care lipsesc din backup (module aparute dupa realizarea lui) raman neschimbate.\n\nContinua?'))return;
+// `file` (1.3): fisierul deja ales (wizard-ul rulat din nou pe o aplicatie folosita, wizSkipImport); fara el, se cere aici
+function impAll(file){if(!file&&!confirm(CFG.lang==='en'?'Import replaces the data categories present in the backup file.\nCategories missing from the backup (e.g. modules added after it was made) stay unchanged.\n\nContinue?':'Importul inlocuieste categoriile de date care exista in fisierul de backup.\nCategoriile care lipsesc din backup (module aparute dupa realizarea lui) raman neschimbate.\n\nContinua?'))return;
   const inp=document.createElement('input');inp.type='file';inp.accept='.json';
-  inp.onchange=async e=>{const f=e.target.files[0];if(!f)return;
+  const run=async f=>{if(!f)return;var _rel=null;
     try{let d=JSON.parse(await f.text());
     // 0.25 (4) - cheia API dintr-un backup vechi nu se preia (_extractCfg o scoate); se spune o data, la sfarsit
     var _keyIn=!!(d&&d.config&&typeof cfgLocalOnlyIn==='function'&&cfgLocalOnlyIn(_extractCfg0(d.config)).indexOf('ai_api_key')>=0);
     // Afiseaza info versiune
     const fromVer=d.version||'necunoscuta';
+    // 1.3 (cererea userului, 23.12.2026) - backup CPIAAM pe un calculator unde aplicatia a fost deja folosita: se spune ce se inlocuieste, iar
+    // fisierul de sincronizare propriu se deconecteaza (syncUnlink), ca sa nu primeasca datele din backup peste ale lui
+    var _mig=typeof syncFileIsMig==='function'&&syncFileIsMig(d);
+    if(_mig){_rel=await importLock();if(!_rel){importBusyNotice(CFG.lang==='en');return}}
+    var _ownSync=_mig?await syncOwnFileName():'',_here=_mig?migUsedNote(await migLocalCount(d),_ownSync,!_fileHandle,CFG.lang==='en'):'';
     if(fromVer!==APP_VERSION){
       // 0.40 M5 (D7) - in editia cu profil, un backup de pe liniile aplicatiei romanesti (migFromVersion, ajutor.js) spune de unde vine
       var _mf=(typeof migFromVersion==='function'&&migFromVersion(fromVer))?' '+(CFG.lang==='en'?'from ':'din ')+MIG_FROM.name:'';
-      if(!confirm(CFG.lang==='en'?'Backup is from version '+fromVer+_mf+' (current: v'+APP_VERSION+').\nData will be migrated automatically.\n\nContinue?':'Backup-ul este din versiunea '+fromVer+_mf+' (actuala: v'+APP_VERSION+').\nDatele vor fi migrate automat.\n\nContinua?'))return;
+      if(!confirm(CFG.lang==='en'?'Backup is from version '+fromVer+_mf+' (current: v'+APP_VERSION+').\nData will be migrated automatically.\n\n'+_here+'Continue?':'Backup-ul este din versiunea '+fromVer+_mf+' (actuala: v'+APP_VERSION+').\nDatele vor fi migrate automat.\n\n'+_here+'Continua?'))return;
     }
     // Aplica migrarile de campuri
     d=migrateBackupData(d);
     // Support old format keys (ia→iaam, etc.)
     const oldMap={ia:'iaam',au:'autocontrol',de:'deseuri',bi:'biocide',pp:'pps',docs:'documents',terms:'deadlines'};
     for(const[key,store] of Object.entries(oldMap)){if(d[key]&&!d[store]){d[store]=d[key];delete d[key]}}
-    if(d.config){const cfg=_extractCfg(d.config);if(cfg){var savedId={hospital_name:CFG.hospital_name,hospital_short:CFG.hospital_short,current_user:CFG.current_user,author_name:CFG.author_name};Object.assign(CFG,cfg);Object.assign(CFG,savedId);if(!cfg._cfg_ts)delete CFG._cfg_ts}await saveCfg(true)}   // 0.29 (1) restaurarea nu pune marcaje noi pe configurare; marcile sunt cele din backup sau niciuna (altfel marcile vechi ale acestui calculator ar sta langa valorile restaurate)
+    if(_mig&&!await syncUnlink(CFG.lang==='en'))return;
+    // 1.3: numele spitalului ramane cel de aici doar daca e completat; la un backup CPIAAM vine din backup (aici poate fi unul scris de proba). Numele intreg si cel scurt vin din acelasi loc
+    if(d.config){const cfg=_extractCfg(d.config);if(cfg){var savedId={current_user:CFG.current_user,author_name:CFG.author_name};var _idSrc=CFG.hospital_name&&!(_mig&&cfg.hospital_name)?CFG:cfg;['hospital_name','hospital_short'].forEach(function(k){savedId[k]=_idSrc[k]||''});if(_mig)savedId.sync_file_name='';Object.assign(CFG,cfg);Object.assign(CFG,savedId);if(!cfg._cfg_ts)delete CFG._cfg_ts}await saveCfg(true)}   // 0.29 (1) restaurarea nu pune marcaje noi pe configurare; marcile sunt cele din backup sau niciuna (altfel marcile vechi ale acestui calculator ar sta langa valorile restaurate)
     // Import all stores by name.
     // v13.62 - pt(...,true): restaurarea NU trebuie sa reScrie _modifiedAt/_modifiedBy. Inainte
     // fiecare inregistrare restaurata primea ora importului, deci parea cea mai recenta versiune.
@@ -451,7 +459,9 @@ function impAll(){if(!confirm(CFG.lang==='en'?'Import replaces the data categori
     // 1.0 G0-d (N1, N3): bara pe cel mai recent an cu date; marcajul demo pus sau scos dupa fisier
     var _im=importMarks(d);importYearTake();if(_im.year){A.year=_im.year;var _ys=document.getElementById('ys');if(_ys)_ys.value=A.year}
     alert(_Mf('Import finalizat din v{v}! ({n} module importate)',{v:fromVer,n:ST.filter(s=>d[s]&&d[s].length).length})+(_keyIn?'\n\n'+aiKeyIgnoredNote(CFG.lang==='en'):''));
-    await loadCfg();demoBandRefresh();render()}catch(e){errAlert(e,'Importul nu a reusit. Datele existente nu au fost modificate.','The import failed. Existing data was left unchanged.')}};inp.click()}
+    await loadCfg();demoBandRefresh();if(_mig)updateSyncIndicator();render();if(_mig)migGuideAfterImport()}catch(e){errAlert(e,'Importul nu a reusit. Datele existente nu au fost modificate.','The import failed. Existing data was left unchanged.')}finally{if(_rel)_rel()}};
+  if(file)return run(file);
+  inp.onchange=e=>run(e.target.files[0]);inp.click()}
 
 // ═══ 1.0 D1 (planul §14, completarea 2b a lui Fable) - inregistrarile de consum cu calea IV la cele trei coduri al caror DDD scade ═══
 // Ampicilina (J01CA01) 2 -> 6 g, amoxicilina (J01CA04) 1,5 -> 3 g, claritromicina (J01FA09) 0,5 -> 1 g la calea parenterala. O cale „IV” pusa automat de

@@ -113,6 +113,37 @@ function _bioAvizBandText(nExp,nSoon,isEN){var d=CAL_EVT_EXP_SOON;
 function _bioTpKey(tp){return BIO_PRODUCT_TYPES.some(function(t){return t.id===tp})?tp:'_none'}
 function _bioSetTp(tp){_bioFilters.tp=tp;render()}
 function _bioAvizOnly(){_bioFilters.aviz=_bioFilters.aviz?'':'alert';render()}
+// starea stocului unui produs, dupa cantitate: 0 epuizat, 1 scazut (sub 5), 2 ok; o citesc sumarul si povestea paginii
+function bioStockState(q){return q<=0?0:q<5?1:2}
+// 1.3 (3, cererea userului, 23.12.2026) - povestea paginii (stBox), in locul cardurilor: stocul ramas, consumul fata de aceleasi luni din anul trecut
+// (dataLastMonth pe iesiri), produsele fara stoc. Avizele raman in banda de dedesubt, unde e si filtrul lor. v = {si, intr, ies} ale anului.
+async function _bioStoryHTML(allData,v,isEN){
+  var E=isEN,y=A.year,cur=esc(CUR),mon=function(x){return fn(Math.round(x))+' '+cur},fin=v.si+v.intr-v.ies,d=Math.round(fin)-Math.round(v.si);
+  var val=function(l,t,m){return l.reduce(function(s,r){return s+(r.type===t&&(+r.month||0)<=m?(+r.value_lei||0):0)},0)};
+  var mx=dataLastMonth(allData,y,function(r){return r.type==='iesire'})||dataLastMonth(allData,y);
+  var prev=(await ga('biocide')).filter(function(r){return r.year===y-1}),perP=mx?periodLabel(1,mx)+' '+(y-1):'',iP=mx?val(prev,'intrare',mx):0,eP=mx?val(prev,'iesire',mx):0;
+  // stocul pe produs, ca in sumar: miscarile anului + produsele din catalog fara nicio miscare
+  var G={};(CFG.biocide_products||[]).forEach(function(p){G[p.id]={n:p.name||p.id,q:0}});
+  allData.forEach(function(r){var k=r.product_id||'name:'+(r.product_name||'—'),g=G[k]||(G[k]={n:r.product_id?rBioProd(r.product_id):(r.product_name||'—'),q:0});
+    g.q+=(r.type==='iesire'?-1:(r.type==='intrare'||r.type==='stoc_initial')?1:0)*(+r.quantity||0)});
+  var L=Object.keys(G).map(function(k){return {k:k,n:G[k].n,s:bioStockState(G[k].q)}}),out=L.filter(function(x){return x.s===0}),low=L.filter(function(x){return x.s===1});
+  var ls=function(l,cls){return stList(l.map(function(x){return [x.n,'','bioSumarFocus('+_jsArg(x.k)+')']}),cls,E,E?['products','product']:['produse','produs'])};
+  var P=[];
+  P.push((E?'Consumption: ':'Consumul: ')+'<b>'+mon(v.ies)+'</b>'+(mx?(E?' in ':' in ')+periodLabel(1,mx)+' '+y:'')+(eP>0?' ('+mon(eP)+' in '+perP+')':'')+
+    (E?'; receipts: ':'; intrarile: ')+'<b>'+mon(v.intr)+'</b>'+(iP>0?' ('+mon(iP)+' in '+perP+')':'')+'.');
+  if(+CFG.biocide_budget>0){var u=v.ies/CFG.biocide_budget*100;
+    P.push((E?'Of the '+mon(CFG.biocide_budget)+' budget for the year, ':'Din bugetul anului, '+mon(CFG.biocide_budget)+', s-a consumat ')+stW(u>100?'al':'b',stPct(v.ies,+CFG.biocide_budget))+(E?' has been used.':'.'))}
+  if(out.length)P.push((E?'Out of stock: ':'Fara stoc: ')+ls(out,'al')+'.');
+  if(low.length)P.push((E?'Running low, fewer than 5 units left: ':'Pe terminate, sub 5 unitati: ')+ls(low,'wn')+'.');
+  if(!out.length&&!low.length)P.push(stW('ok',E?(L.length===1?'The product is in stock':'All '+L.length+' products are in stock'):(L.length===1?'Produsul are stoc':'Toate cele '+roNum(L.length,'produse')+' au stoc'))+'.');
+  return stBox({title:(E?'Biocide stock: ':'Stocul de biocide: ')+stW('b',mon(fin))+(d===0?(E?', the same as at the start of the year':', cat la inceputul anului')
+      :(E?', '+fn(Math.abs(d))+(d>0?' more':' less')+' than at the start of the year':', cu '+fn(Math.abs(d))+(d>0?' mai mult':' mai putin')+' decat la inceputul anului')),
+    paras:P,figs:[
+    {v:fn(Math.round(fin)),l:cur+(E?', closing stock':', stoc final'),sub:(E?'opening stock ':'stoc initial ')+mon(v.si)},
+    {v:fn(Math.round(v.ies)),l:cur+(E?', consumption':', consum'),sub:eP>0?mon(eP)+' in '+perP:''},
+    {v:fn(Math.round(v.intr)),l:cur+(E?', receipts':', intrari'),sub:iP>0?mon(iP)+' in '+perP:''},
+    {v:out.length+low.length,l:E?'products out of stock or low':'produse fara stoc sau pe terminate',st:out.length?'al':low.length?'wn':'',sub:(E?'of '+L.length:'din '+L.length)}]});
+}
 async function rBio(el){
   var isEN=CFG.lang==='en';
   const allData=(await ga('biocide')).filter(r=>r.year===A.year);
@@ -153,12 +184,7 @@ async function rBio(el){
   const si=allData.filter(b=>b.type==='stoc_initial').reduce((s,b)=>s+(+b.value_lei||0),0);
   const intr=allData.filter(b=>b.type==='intrare').reduce((s,b)=>s+(+b.value_lei||0),0);
   const ies=allData.filter(b=>b.type==='iesire').reduce((s,b)=>s+(+b.value_lei||0),0);
-  // 1.0+ J2b - „Stoc Final” e cardul plin al paginii (coloana „Principal”, KPI_CARDS_0.32.md); fara culoare de stare: kcState('n') = neutru
-  let h='<div class="kg">'+
-    (isEN?'<div class="kc'+kcState('n')+'">'+kcIco('banknote')+'<div class="kl">Opening stock</div><div class="kv">':'<div class="kc'+kcState('n')+'">'+kcIco('banknote')+'<div class="kl">Stoc Initial</div><div class="kv">')+(allData.length?fn(Math.round(si))+' '+CUR:nd())+'</div></div>'+
-    (isEN?'<div class="kc'+kcState('n')+'">'+kcIco('banknote')+'<div class="kl">Receipts</div><div class="kv">':'<div class="kc'+kcState('n')+'">'+kcIco('banknote')+'<div class="kl">Intrari</div><div class="kv">')+(allData.length?fn(Math.round(intr))+' '+CUR:nd())+'</div></div>'+
-    (isEN?'<div class="kc'+kcState('n')+'">'+kcIco('banknote')+'<div class="kl">Consumption</div><div class="kv">':'<div class="kc'+kcState('n')+'">'+kcIco('banknote')+'<div class="kl">Consum</div><div class="kv">')+(allData.length?fn(Math.round(ies))+' '+CUR:nd())+'</div></div>'+
-    (isEN?'<div class="kc'+kcState('n')+' k-main">'+kcIco('banknote')+'<div class="kl">Closing stock</div><div class="kv">':'<div class="kc'+kcState('n')+' k-main">'+kcIco('banknote')+'<div class="kl">Stoc Final</div><div class="kv">')+(allData.length?fn(Math.round(si+intr-ies))+' '+CUR:nd())+'</div></div></div>';
+  let h=allData.length?await _bioStoryHTML(allData,{si:si,intr:intr,ies:ies},isEN):'';
   // 1.0+ J2b (W1 d) - banda avizelor: ultimul aviz al fiecarui produs, expirat sau care expira in CAL_EVT_EXP_SOON zile
   var nAvExp=0,nAvSoon=0;Object.keys(_avSt).forEach(function(k){if(_avSt[k]==='expired')nAvExp++;else if(_avSt[k]==='soon')nAvSoon++});
   if(nAvExp||nAvSoon)h+='<div class="bio-band '+(nAvExp?'al':'av')+'"><span class="bio-band-t">'+_bioAvizBandText(nAvExp,nAvSoon,isEN)+'</span>'+
@@ -241,11 +267,8 @@ async function rBio(el){
       var outQ=g.rows.filter(function(r){return r.type==='iesire'}).reduce(function(s,r){return s+(+r.quantity||0)},0);
       var stoc=siQ+inQ-outQ;
       // 1.0+ J2b - starea stocului ca pastila de stare (.bdg-r / -a / -g), cifra in cerneala starii (.bio-st-*)
-      var status,stCls;
-      if(stoc<=0){status=isEN?'Out of stock':'Epuizat';stCls='r'}
-      else if(stoc<5){status=isEN?'Low':'Scazut';stCls='a'}
-      else{status='OK';stCls='g'}
-      return {key:key,pname:g.pname,pid:g.pid,tp:tp,um:um,stoc:stoc,nMisc:g.rows.length,status:status,stCls:stCls,statusOrder:(stoc<=0?0:stoc<5?1:2)};
+      var so=bioStockState(stoc),stCls=['r','a','g'][so],status=so===0?(isEN?'Out of stock':'Epuizat'):so===1?(isEN?'Low':'Scazut'):'OK';
+      return {key:key,pname:g.pname,pid:g.pid,tp:tp,um:um,stoc:stoc,nMisc:g.rows.length,status:status,stCls:stCls,statusOrder:so};
     });
   }
   // Helper-i declarati inainte de folosire (evitam dependent hoisting in async block)
@@ -386,7 +409,7 @@ async function rBio(el){
         ico('clipboard-list','solo')+
         (isEN?'<strong>Product authorisations</strong>':'<strong>Avize produs</strong>')+
         '<span class="bio-sec-s">'+avizSummaryLine+'</span>'+
-        (g.pid?'<button class="btn bo bsm" onclick="event.preventDefault();event.stopPropagation();bioAddAviz(\''+String(g.pid).replace(/'/g,"\\'")+(isEN?'\')">+ New authorisation</button>':'\')">+ Aviz nou</button>'):'')+
+        (g.pid?'<button class="btn bo bsm" onclick="event.preventDefault();event.stopPropagation();bioAddAviz('+_jsArg(g.pid)+(isEN?')">+ New authorisation</button>':')">+ Aviz nou</button>'):'')+
         (isEN?'<span class="bio-muted">\u25BE edit</span>':'<span class="bio-muted">\u25BE editare</span>')+
       '</summary>'+
       '<div class="bio-sec-b">';
@@ -402,8 +425,8 @@ async function rBio(el){
         }
         avizPanel+='<tr>'+
           '<td><input class="bio-in bio-in-nr" value="'+esc(a.nr||a.number||'')+(isEN?'" placeholder="No." onchange="CFG.biocide_products[':'" placeholder="Nr." onchange="CFG.biocide_products[')+pidx+'].avize['+ai+'].nr=this.value;saveCfg()"></td>'+
-          '<td><input class="bio-in" type="date" value="'+(a.date_issued||'')+'" onchange="_bioAvizDate(this,'+pidx+','+ai+',\'date_issued\')" onblur="_bioAvizDateBlur(this,'+pidx+','+ai+',\'date_issued\')"></td>'+
-          '<td><input class="bio-in" type="date" value="'+(a.date_expiry||'')+'" onchange="_bioAvizDate(this,'+pidx+','+ai+',\'date_expiry\')" onblur="_bioAvizDateBlur(this,'+pidx+','+ai+',\'date_expiry\')"></td>'+
+          '<td><input class="bio-in" type="date" value="'+esc(a.date_issued||'')+'" onchange="_bioAvizDate(this,'+pidx+','+ai+',\'date_issued\')" onblur="_bioAvizDateBlur(this,'+pidx+','+ai+',\'date_issued\')"></td>'+
+          '<td><input class="bio-in" type="date" value="'+esc(a.date_expiry||'')+'" onchange="_bioAvizDate(this,'+pidx+','+ai+',\'date_expiry\')" onblur="_bioAvizDateBlur(this,'+pidx+','+ai+',\'date_expiry\')"></td>'+
           '<td>'+stat+'</td>'+
           '<td><button class="bio-icobtn bio-del" onclick="if(confirm(\''+_M('Stergi acest aviz?')+'\')){CFG.biocide_products['+pidx+'].avize.splice('+ai+(isEN?',1);saveCfg();render()}" title="Delete authorisation">'+ico('trash-2','solo')+'</button></td>':',1);saveCfg();render()}" title="Sterge aviz">'+ico('trash-2','solo')+'</button></td>')+
           '</tr>';
@@ -413,7 +436,7 @@ async function rBio(el){
     avizPanel+='</div></details>';
     // v12.77 — Balanta compacta (dropdown) + Stoc Actual vizibil in header
     const umLabel=esc(um||'');
-    var _bc=function(lbl,q,v,cur){return '<div class="bio-bal-c'+(cur?' cur':'')+'"><div class="bio-bal-l">'+lbl+'</div><div class="bio-bal-v">'+fn(q)+' <span class="bio-bal-u">'+umLabel+'</span></div><div class="bio-bal-m">'+fn(Math.round(v))+' '+CUR+'</div></div>'};
+    var _bc=function(lbl,q,v,cur){return '<div class="bio-bal-c'+(cur?' cur':'')+'"><div class="bio-bal-l">'+lbl+'</div><div class="bio-bal-v">'+fn(q)+' <span class="bio-bal-u">'+umLabel+'</span></div><div class="bio-bal-m">'+fn(Math.round(v))+' '+esc(CUR)+'</div></div>'};
     var balancePanel='<details class="bio-sec">'+
       '<summary class="bio-sec-h">'+
         ico('chart-column','solo')+
@@ -488,7 +511,7 @@ async function rBio(el){
             (isEN?'<div class="bio-legacy-h">Old documents on movements (legacy): ':'<div class="bio-legacy-h">Documente vechi pe miscari (legacy): ')+legacyCount+'</div>'+
             (isEN?'<div>The documents are attached to each movement separately (the old way). Click to move them to product level (deduplicated) - cleaner and easier to manage.</div>':'<div>Documentele apar pe fiecare miscare individual (vechiul mod). Click pentru a le muta la nivel de produs (deduplicat) - rezultat mai curat si mai usor de gestionat.</div>')+
           '</div>'+
-          '<button class="btn bo bsm" style="white-space:nowrap" onclick="bioMigrateDocsToProduct(\''+String(prod.id).replace(/\x27/g,"\\x27")+(isEN?'\')">'+ico('refresh-cw')+'Move to product</button>':'\')">'+ico('refresh-cw')+'Migreaza la produs</button>')+
+          '<button class="btn bo bsm" style="white-space:nowrap" onclick="bioMigrateDocsToProduct('+_jsArg(prod.id)+(isEN?')">'+ico('refresh-cw')+'Move to product</button>':')">'+ico('refresh-cw')+'Migreaza la produs</button>')+
         '</div>';
       }
       BIO_ATT_TYPES.forEach(function(t){
@@ -496,23 +519,23 @@ async function rBio(el){
         docsPanel+='<div class="bio-doc">'+
           '<div class="bio-doc-h">'+
             '<span>'+t.icon+' '+(isEN?t.label_en:t.label)+' ('+items.length+')</span>'+
-            (prod?'<button class="btn bo bsm" style="margin-left:auto" onclick="bioAddProductDoc(\''+String(prod.id).replace(/\x27/g,"\\x27")+'\',\''+t.key+(isEN?'\')">+ Add</button>':'\')">+ Adauga</button>'):'')+
+            (prod?'<button class="btn bo bsm" style="margin-left:auto" onclick="bioAddProductDoc('+_jsArg(prod.id)+','+_jsArg(t.key)+(isEN?')">+ Add</button>':')">+ Adauga</button>'):'')+
           '</div>';
         if(items.length===0){docsPanel+=(isEN?'<div class="bio-muted bio-i">(no documents)</div>':'<div class="bio-muted bio-i">(niciun document)</div>')}
         else items.forEach(function(it){
           if(it.src==='product'){
             docsPanel+='<div class="bio-doc-r">'+
               '<span class="bio-doc-n" title="'+esc(it.file.name)+'">'+esc(it.file.name)+'</span>'+
-              '<button class="bio-icobtn" onclick="bioViewProductDoc(\''+String(it.pid).replace(/\x27/g,"\\x27")+'\',\''+it.key+'\','+it.fi+(isEN?')" title="View">'+ico('eye','solo')+'</button>':')" title="Vizualizeaza">'+ico('eye','solo')+'</button>')+
-              '<button class="bio-icobtn" onclick="bioDownloadProductDoc(\''+String(it.pid).replace(/\x27/g,"\\x27")+'\',\''+it.key+'\','+it.fi+(isEN?')" title="Download">'+ico('download','solo')+'</button>':')" title="Descarca">'+ico('download','solo')+'</button>')+
-              '<button class="bio-icobtn bio-del" onclick="bioDeleteProductDoc(\''+String(it.pid).replace(/\x27/g,"\\x27")+'\',\''+it.key+'\','+it.fi+(isEN?')" title="Delete">'+ico('trash-2','solo')+'</button>':')" title="Sterge">'+ico('trash-2','solo')+'</button>')+
+              '<button class="bio-icobtn" onclick="bioViewProductDoc('+_jsArg(it.pid)+','+_jsArg(it.key)+','+(+it.fi)+(isEN?')" title="View">'+ico('eye','solo')+'</button>':')" title="Vizualizeaza">'+ico('eye','solo')+'</button>')+
+              '<button class="bio-icobtn" onclick="bioDownloadProductDoc('+_jsArg(it.pid)+','+_jsArg(it.key)+','+(+it.fi)+(isEN?')" title="Download">'+ico('download','solo')+'</button>':')" title="Descarca">'+ico('download','solo')+'</button>')+
+              '<button class="bio-icobtn bio-del" onclick="bioDeleteProductDoc('+_jsArg(it.pid)+','+_jsArg(it.key)+','+(+it.fi)+(isEN?')" title="Delete">'+ico('trash-2','solo')+'</button>':')" title="Sterge">'+ico('trash-2','solo')+'</button>')+
               '</div>';
           } else { // src=record (legacy)
             var src=(it.type==='intrare'?(isEN?'Receipt ':'Intrare '):it.type==='iesire'?(isEN?'Issue ':'Iesire '):(isEN?'Opening stock ':'Stoc initial '))+(it.month?MO[it.month-1]:'');
             docsPanel+='<div class="bio-doc-r legacy">'+
               '<span class="bio-doc-n" title="'+esc(it.file.name)+'">'+esc(it.file.name)+' <span class="bio-st-a">('+src+' — legacy)</span></span>'+
-              '<button class="bio-icobtn" onclick="bioViewAttByRec('+_jsArg(it.recId)+',\''+it.key+'\','+it.fi+(isEN?')" title="View">'+ico('eye','solo')+'</button>':')" title="Vizualizeaza">'+ico('eye','solo')+'</button>')+
-              '<button class="bio-icobtn" onclick="bioDownloadAttByRec('+it.recId+',\''+it.key+'\','+it.fi+(isEN?')" title="Download">'+ico('download','solo')+'</button>':')" title="Descarca">'+ico('download','solo')+'</button>')+
+              '<button class="bio-icobtn" onclick="bioViewAttByRec('+_jsArg(it.recId)+','+_jsArg(it.key)+','+(+it.fi)+(isEN?')" title="View">'+ico('eye','solo')+'</button>':')" title="Vizualizeaza">'+ico('eye','solo')+'</button>')+
+              '<button class="bio-icobtn" onclick="bioDownloadAttByRec('+_jsArg(it.recId)+','+_jsArg(it.key)+','+(+it.fi)+(isEN?')" title="Download">'+ico('download','solo')+'</button>':')" title="Descarca">'+ico('download','solo')+'</button>')+
               '</div>';
           }
         });
@@ -524,7 +547,7 @@ async function rBio(el){
     // 1.0+ J2b - capul produsului: neutru (fara gradientul in culoarea tipului, v12.90), eticheta tipului plina, „+ Miscare” (W1 c) si editarea
     var tpName=(BIO_PRODUCT_TYPES.find(function(t){return t.id===tp})||{})[isEN?'name_en':'name']||'';
     h+='<div data-bio-key="'+esc(k)+'" class="bio-card'+(expanded?' open':'')+'">';
-    h+='<div onclick="bioToggleProd(this.parentElement.dataset.bioKey)" class="bio-ph">';
+    h+='<div onclick="bioToggleProd(this.parentElement.dataset.bioKey)" class="bio-ph"'+(expanded?'':svRid(rows))+'>';
     h+='<span class="bio-chev">'+ico(expanded?'chevron-down':'chevron-right','solo')+'</span>';
     h+='<strong class="bio-ph-name">'+esc(g.pname)+'</strong>';
     if(tp)h+='<span title="'+esc(tpName)+'" class="bio-tp '+_bioTpCls(tp)+'">'+esc(bioTpShow(tp))+'</span>';
@@ -538,7 +561,7 @@ async function rBio(el){
     // 1.0+ J2b (W1 c) - miscare noua pentru acest produs: dialogul de azi, cu produsul ales
     if(g.pid)h+='<button class="btn bo bsm" onclick="event.stopPropagation();editBio(null,'+_jsArg(g.pid)+')">'+(isEN?'+ Movement':'+ Miscare')+'</button>';
     // v12.79 — edit pencil pentru proprietati produs (doar daca are product_id)
-    if(g.pid)h+='<button onclick="event.stopPropagation();bioEditProduct(\''+String(g.pid).replace(/\x27/g,"\\x27")+(isEN?'\')" title="Edit product properties (name, PT, unit, manufacturer)" class="bio-icobtn bio-ph-edit">&#9998;</button>':'\')" title="Editeaza proprietati produs (nume, TP, UM, producator)" class="bio-icobtn bio-ph-edit">&#9998;</button>');
+    if(g.pid)h+='<button onclick="event.stopPropagation();bioEditProduct('+_jsArg(g.pid)+(isEN?')" title="Edit product properties (name, PT, unit, manufacturer)" class="bio-icobtn bio-ph-edit">&#9998;</button>':')" title="Editeaza proprietati produs (nume, TP, UM, producator)" class="bio-icobtn bio-ph-edit">&#9998;</button>');
     h+='</div>';
     // v12.84 — Panelele (Avize/Documente/Balanta) apar DOAR cand produsul e expandat (▼).
     // Balanta include in dropdown-ul sau KPI grid + tabel MISCARI LUNARE (mutat din bloc separat).
@@ -569,8 +592,8 @@ function _renderBioAvizeInDialog(prodId){
     avize.forEach(function(a,ai){
       var status='—';if(a.date_expiry){var _avSt3=bioAvizState(a.date_expiry);status=_avSt3==='expired'?'<span class="biod-calarm-b700">'+(isEN?'Expired':'Expirat')+'</span>':_avSt3==='soon'?'<span class="biod-cwarnink-b700">'+(isEN?'Expiring soon':'Expira curand')+'</span>':'<span class="biod-cok">'+(isEN?'Valid':'Valabil')+'</span>'}
       h+='<tr><td><input value="'+esc(a.nr||'')+(isEN?'" placeholder="Authorisation No." onchange="CFG.biocide_products[':'" placeholder="Nr. aviz" onchange="CFG.biocide_products[')+pidx+'].avize['+ai+'].nr=this.value;saveCfg()" class="biod-bd1_solid_varbrd-r4-p3_6-fs11-w90"></td>'+
-        '<td><input type="date" value="'+(a.date_issued||'')+'" onchange="_bioAvizDate(this,'+pidx+','+ai+',\'date_issued\',null,\'save\')" onblur="_bioAvizDateBlur(this,'+pidx+','+ai+',\'date_issued\',null,\'save\')" class="biod-bd1_solid_varbrd-r4-p3_6-fs11"></td>'+
-        '<td><input type="date" value="'+(a.date_expiry||'')+'" onchange="_bioAvizDate(this,'+pidx+','+ai+',\'date_expiry\',null,\'save\')" onblur="_bioAvizDateBlur(this,'+pidx+','+ai+',\'date_expiry\',null,\'save\')" class="biod-bd1_solid_varbrd-r4-p3_6-fs11"></td>'+
+        '<td><input type="date" value="'+esc(a.date_issued||'')+'" onchange="_bioAvizDate(this,'+pidx+','+ai+',\'date_issued\',null,\'save\')" onblur="_bioAvizDateBlur(this,'+pidx+','+ai+',\'date_issued\',null,\'save\')" class="biod-bd1_solid_varbrd-r4-p3_6-fs11"></td>'+
+        '<td><input type="date" value="'+esc(a.date_expiry||'')+'" onchange="_bioAvizDate(this,'+pidx+','+ai+',\'date_expiry\',null,\'save\')" onblur="_bioAvizDateBlur(this,'+pidx+','+ai+',\'date_expiry\',null,\'save\')" class="biod-bd1_solid_varbrd-r4-p3_6-fs11"></td>'+
         '<td>'+status+'</td>'+
         '<td class="act"><button onclick="CFG.biocide_products['+pidx+'].avize.splice('+ai+(isEN?',1);saveCfg();editBio(_editBioRec?.id)" title="Delete authorisation">'+ico('trash-2','solo')+'</button></td></tr>':',1);saveCfg();editBio(_editBioRec?.id)" title="Sterge aviz">'+ico('trash-2','solo')+'</button></td></tr>');
     });
@@ -583,7 +606,7 @@ function bioQuickAddProduct(){
   var isEN=CFG.lang==='en';
   var tpOpts=BIO_PRODUCT_TYPES.map(function(t){return '<option value="'+t.id+'">'+esc(bioTpShow(t.id))+' — '+(isEN?t.name_en:t.name)+'</option>'}).join('');
   var umList=['buc','flacon','bidon','cutie','tablete','L','mL','kg','g'];
-  var umOpts=umList.map(function(u){return '<option value="'+u+'">'+bioUnitLabel(u)+'</option>'}).join('');
+  var umOpts=umList.map(function(u){return '<option value="'+u+'">'+esc(bioUnitLabel(u))+'</option>'}).join('');
   // Pre-fill from f-prod-custom daca user scrisese acolo ceva
   var prefilled='';try{var el=document.getElementById('f-prod-custom');if(el&&el.value)prefilled=el.value}catch(e){}
   var h=(isEN?'<div class="biod-fs13"><p class="biod-fs11-ctxtL-mb10">Create a new product in the catalogue. After saving you return to the current movement with the product preselected.</p>':'<div class="biod-fs13"><p class="biod-fs11-ctxtL-mb10">Creare produs nou in catalog. Dupa salvare te intorci la miscarea curenta cu produsul preselectat.</p>')+
@@ -662,7 +685,7 @@ async function editBio(id,pid){
   if(id==null&&pid)r.product_id=pid;
   _editBioRec=r;
   const selProd=r.product_id||'';
-  const prods=CFG.biocide_products.map(p=>'<option value="'+p.id+'"'+(p.id===selProd?' selected':'')+'>'+sn(p)+'</option>').join('');
+  const prods=CFG.biocide_products.map(p=>'<option value="'+esc(p.id)+'"'+(p.id===selProd?' selected':'')+'>'+esc(sn(p))+'</option>').join('');
   // v12.82 — Documentele NU se mai ataseaza pe miscare. Se gestioneaza la nivel de produs.
   // Afisam un info box cu instructiuni si legacy warning daca mai exista atasamente pe acest record.
   var legacyAtt=0;if(r.attachments)BIO_ATT_TYPES.forEach(function(t){legacyAtt+=(_getBioAttFiles(r,t.key)||[]).length});
@@ -682,12 +705,12 @@ async function editBio(id,pid){
       (function(){var cust=CFG.biocide_products.find(p=>p.id===(r.product_id||r.product_name))?'':(r.product_name||'');
         return '<div class="biod-mt4"><a href="#" id="f-prod-custom-lnk" style="font-size:11px;'+(cust?'display:none':'')+'" onclick="this.style.display=\'none\';var c=document.getElementById(\'f-prod-custom\');c.style.display=\'\';c.focus();return false">'+(isEN?'Product not in the catalogue? Type its name':'Produs care nu e in catalog? Scrie-i numele')+'</a>'+
         (isEN?'<input id="f-prod-custom" placeholder="or enter a new product manually" value="':'<input id="f-prod-custom" placeholder="sau introdu manual un produs nou" value="')+esc(cust)+'" style="font-size:11px;'+(cust?'':'display:none')+'"></div></div>'})()+
-    (isEN?'<div class="fg"><label>Unit</label><input id="f-um" value="':'<div class="fg"><label>UM</label><input id="f-um" value="')+(r.unit||'')+(isEN?'" placeholder="pcs 0.5L"></div></div>':'" placeholder="buc 0.5L"></div></div>')+
+    (isEN?'<div class="fg"><label>Unit</label><input id="f-um" value="':'<div class="fg"><label>UM</label><input id="f-um" value="')+esc(r.unit||'')+(isEN?'" placeholder="pcs 0.5L"></div></div>':'" placeholder="buc 0.5L"></div></div>')+
     (isEN?'<div class="fr3"><div class="fg"><label>Type</label><select id="f-tp"><option value="stoc_initial" ':'<div class="fr3"><div class="fg"><label>Tip</label><select id="f-tp"><option value="stoc_initial" ')+(r.type==='stoc_initial'?'selected':'')+(isEN?'>Opening stock</option><option value="intrare" ':'>Stoc initial</option><option value="intrare" ')+(r.type==='intrare'?'selected':'')+(isEN?'>Receipt</option><option value="iesire" ':'>Intrare</option><option value="iesire" ')+(r.type==='iesire'?'selected':'')+(isEN?'>Issue</option></select></div>':'>Iesire</option></select></div>')+
     (isEN?'<div class="fg"><label>Month</label><select id="f-mo"><option value="">—</option>':'<div class="fg"><label>Luna</label><select id="f-mo"><option value="">—</option>')+moOpts(r.month)+'</select></div>'+
-    '<div class="fg"><label>Lot</label><input id="f-lot" value="'+(r.lot||'')+'"></div></div>'+
-    (isEN?'<div class="fr"><div class="fg"><label>Quantity</label><input type="number" step="0.01" id="f-qty" value="':'<div class="fr"><div class="fg"><label>Cantitate</label><input type="number" step="0.01" id="f-qty" value="')+(r.quantity||'')+'"></div>'+
-    (isEN?'<div class="fg"><label>Value (':'<div class="fg"><label>Valoare (')+CUR+')</label><input type="number" step="0.01" id="f-val" value="'+(r.value_lei||'')+'"></div></div>'+
+    '<div class="fg"><label>Lot</label><input id="f-lot" value="'+esc(r.lot||'')+'"></div></div>'+
+    (isEN?'<div class="fr"><div class="fg"><label>Quantity</label><input type="number" step="0.01" id="f-qty" value="':'<div class="fr"><div class="fg"><label>Cantitate</label><input type="number" step="0.01" id="f-qty" value="')+esc(r.quantity||'')+'"></div>'+
+    (isEN?'<div class="fg"><label>Value (':'<div class="fg"><label>Valoare (')+esc(CUR)+')</label><input type="number" step="0.01" id="f-val" value="'+esc(r.value_lei||'')+'"></div></div>'+
     (isEN?'<div class="fr3"><div class="fg"><label>Manufacturer</label><input id="f-bio-mfr" value="':'<div class="fr3"><div class="fg"><label>Producator</label><input id="f-bio-mfr" value="')+esc(r.manufacturer||'')+(isEN?'" list="dl-bio-mfr" placeholder="Manufacturer"></div>':'" list="dl-bio-mfr" placeholder="Producator"></div>')+
     (isEN?'<div class="fg"><label>Distributor</label><input id="f-bio-dist" value="':'<div class="fg"><label>Distribuitor</label><input id="f-bio-dist" value="')+esc(r.distributor||'')+(isEN?'" list="dl-bio-dist" placeholder="Distributor"></div>':'" list="dl-bio-dist" placeholder="Distribuitor"></div>')+
     (isEN?'<div class="fg"><label>Product type (EU)</label><select id="f-bio-ptype"><option value="">— Not selected —</option>':'<div class="fg"><label>Tip produs (EU)</label><select id="f-bio-ptype"><option value="">— Neselectat —</option>')+BIO_PRODUCT_TYPES.map(function(t){return '<option value="'+t.id+'"'+(r.product_type===t.id?' selected':'')+' title="'+esc(isEN?t.desc_en:t.desc)+'">'+esc(t.id)+' — '+esc(isEN?t.name_en:t.name)+'</option>'}).join('')+'</select></div></div>'+
@@ -820,7 +843,7 @@ function bioEditProduct(pid){
     BIO_PRODUCT_TYPES.map(function(t){return '<option value="'+t.id+'"'+(p.product_type===t.id?' selected':'')+'>'+esc(bioTpShow(t.id))+' — '+esc(isEN?t.name_en:t.name)+'</option>'}).join('');
   var umList=['buc','flacon','bidon','cutie','tablete','L','mL','kg','g'];
   var umOpts='<option value=""'+(p.unit?'':' selected')+(isEN?'>— Not selected —</option>':'>— Neselectat —</option>')+
-    umList.map(function(u){return '<option value="'+u+'"'+(p.unit===u?' selected':'')+'>'+bioUnitLabel(u)+'</option>'}).join('');
+    umList.map(function(u){return '<option value="'+u+'"'+(p.unit===u?' selected':'')+'>'+esc(bioUnitLabel(u))+'</option>'}).join('');
   // 1.0+ J2a - starea avizului: bioAvizState
   // Sectiunea avize tabel
   var avizHtml='';
@@ -834,10 +857,10 @@ function bioEditProduct(pid){
         stat=_avSt4==='expired'?(isEN?'<span class="biod-calarm-b700">'+ico('triangle-alert')+'Expired</span>':'<span class="biod-calarm-b700">'+ico('triangle-alert')+'Expirat</span>'):_avSt4==='soon'?(isEN?'<span class="biod-cwarnink-b700">'+ico('hourglass')+'Soon</span>':'<span class="biod-cwarnink-b700">'+ico('hourglass')+'Curand</span>'):(isEN?'<span class="biod-cok">'+ico('check')+'Valid</span>':'<span class="biod-cok">'+ico('check')+'Valabil</span>');}
       avizHtml+='<tr>'+
         '<td class="biod-p3_4"><input value="'+esc(a.nr||a.number||'')+(isEN?'" placeholder="No." onchange="CFG.biocide_products[':'" placeholder="Nr." onchange="CFG.biocide_products[')+idx+'].avize['+ai+'].nr=this.value;saveCfg()" class="biod-w110-p3_6-bd1_solid_varbrd-r4-fs11"></td>'+
-        '<td class="biod-p3_4"><input type="date" value="'+(a.date_issued||'')+'" onchange="_bioAvizDate(this,'+idx+','+ai+',\'date_issued\','+_jsArg(pid)+')" onblur="_bioAvizDateBlur(this,'+idx+','+ai+',\'date_issued\','+_jsArg(pid)+')" class="biod-p3_6-bd1_solid_varbrd-r4-fs11"></td>'+
-        '<td class="biod-p3_4"><input type="date" value="'+(a.date_expiry||'')+'" onchange="_bioAvizDate(this,'+idx+','+ai+',\'date_expiry\','+_jsArg(pid)+')" onblur="_bioAvizDateBlur(this,'+idx+','+ai+',\'date_expiry\','+_jsArg(pid)+')" class="biod-p3_6-bd1_solid_varbrd-r4-fs11"></td>'+
+        '<td class="biod-p3_4"><input type="date" value="'+esc(a.date_issued||'')+'" onchange="_bioAvizDate(this,'+idx+','+ai+',\'date_issued\','+_jsArg(pid)+')" onblur="_bioAvizDateBlur(this,'+idx+','+ai+',\'date_issued\','+_jsArg(pid)+')" class="biod-p3_6-bd1_solid_varbrd-r4-fs11"></td>'+
+        '<td class="biod-p3_4"><input type="date" value="'+esc(a.date_expiry||'')+'" onchange="_bioAvizDate(this,'+idx+','+ai+',\'date_expiry\','+_jsArg(pid)+')" onblur="_bioAvizDateBlur(this,'+idx+','+ai+',\'date_expiry\','+_jsArg(pid)+')" class="biod-p3_6-bd1_solid_varbrd-r4-fs11"></td>'+
         '<td class="biod-p3_4">'+stat+'</td>'+
-        '<td class="biod-p3_4"><button onclick="if(confirm(\''+_M('Stergi aviz?')+'\')){CFG.biocide_products['+idx+'].avize.splice('+ai+',1);_bioKeepAndRerender(\''+String(pid).replace(/\x27/g,"\\x27")+(isEN?'\')}" title="Delete" class="biod-bgnone-bdnone-curpointer-calarm-fs1">'+ico('trash-2','solo')+'</button></td>':'\')}" title="Sterge" class="biod-bgnone-bdnone-curpointer-calarm-fs1">'+ico('trash-2','solo')+'</button></td>')+
+        '<td class="biod-p3_4"><button onclick="if(confirm(\''+_M('Stergi aviz?')+'\')){CFG.biocide_products['+idx+'].avize.splice('+ai+',1);_bioKeepAndRerender('+_jsArg(pid)+(isEN?')}" title="Delete" class="biod-bgnone-bdnone-curpointer-calarm-fs1">'+ico('trash-2','solo')+'</button></td>':')}" title="Sterge" class="biod-bgnone-bdnone-curpointer-calarm-fs1">'+ico('trash-2','solo')+'</button></td>')+
       '</tr>';
     });
     avizHtml+='</table>';
@@ -849,15 +872,15 @@ function bioEditProduct(pid){
     docsHtml+='<div style="border:2px solid '+t.brd+';border-radius:8px;padding:10px;background:'+t.bg+';margin-bottom:8px">'+
       '<div class="biod-dflex-aicenter-g8-mb6">'+
       '<span class="biod-fs16">'+t.icon+'</span><strong style="font-size:12px;color:'+t.color+'">'+(isEN?t.label_en:t.label)+'</strong>'+
-      '<button class="btn bo bsm biod-mlauto" onclick="bioAddProductDoc(\''+String(pid).replace(/\x27/g,"\\x27")+'\',\''+t.key+(isEN?'\')">+ Add</button></div>':'\')">+ Adauga</button></div>');
+      '<button class="btn bo bsm biod-mlauto" onclick="bioAddProductDoc('+_jsArg(pid)+','+_jsArg(t.key)+(isEN?')">+ Add</button></div>':')">+ Adauga</button></div>');
     if(files.length===0){docsHtml+=(isEN?'<div class="biod-fs11-ctxtL-tacenter-p4_0">No documents</div>':'<div class="biod-fs11-ctxtL-tacenter-p4_0">Niciun document</div>')}
     else{
       files.forEach(function(f,fi){
         docsHtml+='<div class="biod-dflex-aicenter-g6-p3_0-fs11">'+
           '<span class="biod-f1-ohidden-textellipsis-wsnowrap" title="'+esc(f.name)+'">'+esc(f.name)+'</span>'+
-          '<button onclick="bioViewProductDoc(\''+String(pid).replace(/\x27/g,"\\x27")+'\',\''+t.key+'\','+fi+(isEN?')" title="View" class="biod-bgnone-bdnone-curpointer-fs13-p2_4">'+ico('eye','solo')+'</button>':')" title="Vizualizare" class="biod-bgnone-bdnone-curpointer-fs13-p2_4">'+ico('eye','solo')+'</button>')+
-          '<button onclick="bioDownloadProductDoc(\''+String(pid).replace(/\x27/g,"\\x27")+'\',\''+t.key+'\','+fi+(isEN?')" title="Download" class="biod-bgnone-bdnone-curpointer-fs13-p2_4">'+ico('download','solo')+'</button>':')" title="Descarca" class="biod-bgnone-bdnone-curpointer-fs13-p2_4">'+ico('download','solo')+'</button>')+
-          '<button onclick="bioDeleteProductDoc(\''+String(pid).replace(/\x27/g,"\\x27")+'\',\''+t.key+'\','+fi+(isEN?')" title="Delete" class="biod-bgnone-bdnone-curpointer-fs13-p2_42">'+ico('trash-2','solo')+'</button>':')" title="Sterge" class="biod-bgnone-bdnone-curpointer-fs13-p2_42">'+ico('trash-2','solo')+'</button>')+
+          '<button onclick="bioViewProductDoc('+_jsArg(pid)+','+_jsArg(t.key)+','+fi+(isEN?')" title="View" class="biod-bgnone-bdnone-curpointer-fs13-p2_4">'+ico('eye','solo')+'</button>':')" title="Vizualizare" class="biod-bgnone-bdnone-curpointer-fs13-p2_4">'+ico('eye','solo')+'</button>')+
+          '<button onclick="bioDownloadProductDoc('+_jsArg(pid)+','+_jsArg(t.key)+','+fi+(isEN?')" title="Download" class="biod-bgnone-bdnone-curpointer-fs13-p2_4">'+ico('download','solo')+'</button>':')" title="Descarca" class="biod-bgnone-bdnone-curpointer-fs13-p2_4">'+ico('download','solo')+'</button>')+
+          '<button onclick="bioDeleteProductDoc('+_jsArg(pid)+','+_jsArg(t.key)+','+fi+(isEN?')" title="Delete" class="biod-bgnone-bdnone-curpointer-fs13-p2_42">'+ico('trash-2','solo')+'</button>':')" title="Sterge" class="biod-bgnone-bdnone-curpointer-fs13-p2_42">'+ico('trash-2','solo')+'</button>')+
           '</div>';
       });
     }
@@ -877,11 +900,11 @@ function bioEditProduct(pid){
     (isEN?'<div class="fr"><div class="fg"><label>Manufacturer</label><input id="bep-mfr" value="':'<div class="fr"><div class="fg"><label>Producator</label><input id="bep-mfr" value="')+esc(p.manufacturer||'')+'" class="biod-w100p-p6_10-bd1_solid_varbrd-r6"></div>'+
     (isEN?'<div class="fg"><label>Distributor</label><input id="bep-dist" value="':'<div class="fg"><label>Distribuitor</label><input id="bep-dist" value="')+esc(p.distributor||'')+'" class="biod-w100p-p6_10-bd1_solid_varbrd-r6"></div></div></div>'+
     // AVIZE
-    (isEN?'<div class="biod-mb14"><h4 class="biod-fs13-cneutral-m0_0_8-bb1_solid_varb">BPR AUTHORISATIONS <button class="btn bo bsm biod-ml8" onclick="bioAddAviz(\'':'<div class="biod-mb14"><h4 class="biod-fs13-cneutral-m0_0_8-bb1_solid_varb">AVIZE BPR <button class="btn bo bsm biod-ml8" onclick="bioAddAviz(\'')+String(pid).replace(/\x27/g,"\\x27")+'\');bioEditProduct(\''+String(pid).replace(/\x27/g,"\\x27")+(isEN?'\')">+ Authorisation</button></h4>':'\')">+ Aviz</button></h4>')+
+    (isEN?'<div class="biod-mb14"><h4 class="biod-fs13-cneutral-m0_0_8-bb1_solid_varb">BPR AUTHORISATIONS <button class="btn bo bsm biod-ml8" onclick="bioAddAviz(':'<div class="biod-mb14"><h4 class="biod-fs13-cneutral-m0_0_8-bb1_solid_varb">AVIZE BPR <button class="btn bo bsm biod-ml8" onclick="bioAddAviz(')+_jsArg(pid)+');bioEditProduct('+_jsArg(pid)+(isEN?')">+ Authorisation</button></h4>':')">+ Aviz</button></h4>')+
     avizHtml+'</div>'+
     // DOCUMENTE PRODUS
     (isEN?'<div class="biod-mb14"><h4 class="biod-fs13-cneutral-m0_0_8-bb1_solid_varb2">PRODUCT DOCUMENTS':'<div class="biod-mb14"><h4 class="biod-fs13-cneutral-m0_0_8-bb1_solid_varb2">DOCUMENTE PRODUS')+
-      '<button class="btn bo bsm biod-mlauto" onclick="bioDownloadAllProductDocs(\''+String(pid).replace(/\x27/g,"\\x27")+(isEN?'\')" title="Download all documents for this product">'+ico('download')+'Download all</button>':'\')" title="Descarca toate documentele pentru acest produs">'+ico('download')+'Descarca tot</button>')+
+      '<button class="btn bo bsm biod-mlauto" onclick="bioDownloadAllProductDocs('+_jsArg(pid)+(isEN?')" title="Download all documents for this product">'+ico('download')+'Download all</button>':')" title="Descarca toate documentele pentru acest produs">'+ico('download')+'Descarca tot</button>')+
     '</h4>'+
     (isEN?'<div class="biod-fs11-ctxtL-mb8">BPR authorisation, technical data sheet, SDS and other documents — attached once per product (not on each movement).</div>':'<div class="biod-fs11-ctxtL-mb8">Aviz BPR, Fisa tehnica, SDS si alte documente — se ataseaza o singura data pe produs (nu pe fiecare miscare).</div>')+
     docsHtml+'</div>'+
@@ -892,7 +915,7 @@ function bioEditProduct(pid){
     _bioMergeSectionHtml(pid,p)+
   '</div>';
   openM((isEN?'Edit product: ':'Editare produs: ')+esc(p.name||''),h,
-    '<button class="btn bp" onclick="bioSaveProduct(\''+String(pid).replace(/\x27/g,"\\x27")+(isEN?'\')">Save</button>':'\')">Salveaza</button>')+
+    '<button class="btn bp" onclick="bioSaveProduct('+_jsArg(pid)+(isEN?')">Save</button>':')">Salveaza</button>')+
     (isEN?'<button class="btn bo" onclick="safeCloseM()">Close</button>':'<button class="btn bo" onclick="safeCloseM()">Inchide</button>'));
   attachDirtyTracking();
   // v12.94 — modal mai lat (1100px) pentru tabel Profile + sectiunea Fuzioneaza colapsata
@@ -987,7 +1010,7 @@ function _bioMergeSectionHtml(pid,p){
     opts+='<option value="'+esc(op.id)+'"'+(defaultSel===op.id?' selected':'')+'>'+esc(op.name||op.id)+scoreStr+'</option>';
   });
   // v12.94 — sectiune COLAPSATA default (ascunsa pana cand user da click; rar folosit)
-  return (isEN?'<details class="biod-mb14-bgwarnbg-bd1_solid_varcwa-r8"><summary class="biod-curpointer-p10_12-fs12-b700-cwarnin">'+ico('triangle-alert')+'MERGE WITH ANOTHER PRODUCT (advanced option) <span class="biod-fs11-b400-cwarnink">- click to expand</span></summary><div class="biod-p0_12_12_12"><div class="biod-fs11-cwarnink-mb8">Use ONLY if you entered this product as a duplicate of an existing one. Choose the target product from the dropdown - ALL movements, authorisations and documents here will be moved to that product, and this product will be deleted.</div><div class="fr biod-aiflexend"><div class="fg"><label class="biod-fs11-cwarnink">Target product</label><select id="bep-merge-target" class="biod-w100p-p6_10-bd1_solid_varcwa-r6-fs1">':'<details class="biod-mb14-bgwarnbg-bd1_solid_varcwa-r8"><summary class="biod-curpointer-p10_12-fs12-b700-cwarnin">'+ico('triangle-alert')+'FUZIONEAZA CU ALT PRODUS (optiune avansata) <span class="biod-fs11-b400-cwarnink">- click pentru a expanda</span></summary><div class="biod-p0_12_12_12"><div class="biod-fs11-cwarnink-mb8">Foloseste DOAR daca ai introdus acest produs ca duplicat al altuia existent. Alege produsul destinatie din dropdown - TOATE miscarile, avizele si documentele de aici vor fi mutate la acel produs, iar acest produs va fi sters.</div><div class="fr biod-aiflexend"><div class="fg"><label class="biod-fs11-cwarnink">Produs destinatie</label><select id="bep-merge-target" class="biod-w100p-p6_10-bd1_solid_varcwa-r6-fs1">')+opts+'</select></div><button class="btn btn-danger bsm biod-wsnowrap" onclick="bioMergeProduct(\''+String(pid).replace(/\x27/g,"\\x27")+(isEN?'\')">'+ico('link')+'Merge</button></div></div></details>':'\')">'+ico('link')+'Fuzioneaza</button></div></div></details>');
+  return (isEN?'<details class="biod-mb14-bgwarnbg-bd1_solid_varcwa-r8"><summary class="biod-curpointer-p10_12-fs12-b700-cwarnin">'+ico('triangle-alert')+'MERGE WITH ANOTHER PRODUCT (advanced option) <span class="biod-fs11-b400-cwarnink">- click to expand</span></summary><div class="biod-p0_12_12_12"><div class="biod-fs11-cwarnink-mb8">Use ONLY if you entered this product as a duplicate of an existing one. Choose the target product from the dropdown - ALL movements, authorisations and documents here will be moved to that product, and this product will be deleted.</div><div class="fr biod-aiflexend"><div class="fg"><label class="biod-fs11-cwarnink">Target product</label><select id="bep-merge-target" class="biod-w100p-p6_10-bd1_solid_varcwa-r6-fs1">':'<details class="biod-mb14-bgwarnbg-bd1_solid_varcwa-r8"><summary class="biod-curpointer-p10_12-fs12-b700-cwarnin">'+ico('triangle-alert')+'FUZIONEAZA CU ALT PRODUS (optiune avansata) <span class="biod-fs11-b400-cwarnink">- click pentru a expanda</span></summary><div class="biod-p0_12_12_12"><div class="biod-fs11-cwarnink-mb8">Foloseste DOAR daca ai introdus acest produs ca duplicat al altuia existent. Alege produsul destinatie din dropdown - TOATE miscarile, avizele si documentele de aici vor fi mutate la acel produs, iar acest produs va fi sters.</div><div class="fr biod-aiflexend"><div class="fg"><label class="biod-fs11-cwarnink">Produs destinatie</label><select id="bep-merge-target" class="biod-w100p-p6_10-bd1_solid_varcwa-r6-fs1">')+opts+'</select></div><button class="btn btn-danger bsm biod-wsnowrap" onclick="bioMergeProduct('+_jsArg(pid)+(isEN?')">'+ico('link')+'Merge</button></div></div></details>':')">'+ico('link')+'Fuzioneaza</button></div></div></details>');
 }
 // v12.91 — Sectiune PROPRIETATI PROTOCOL (substante active, valabilitate dupa deschidere, apa, avertismente)
 function _bioProtocolSectionHtml(pid,p){
@@ -1013,10 +1036,10 @@ function _bioProtocolSectionHtml(pid,p){
     });
   }
   var tplBox='<div class="biod-m0_0_10-p8_10-bginfobg-bd1_solid_va">'+
-    (isEN?'<div class="biod-fs11-cinfo-mb6"><strong>Generic protocol templates</strong> (classified by active substance, per '+cpv('termsEn.disinfectionOrder')+'). Not tied to a specific brand.</div>':'<div class="biod-fs11-cinfo-mb6"><strong>Template-uri generice protocol</strong> (clasificare dupa substanta activa'+((methodOf('biocideGuide')===false)?'':', conform Ord. 1761/2021')+'). Nu sunt asociate cu un brand specific.</div>')+
+    (isEN?'<div class="biod-fs11-cinfo-mb6"><strong>Generic protocol templates</strong> (classified by active substance, per '+esc(cpv('termsEn.disinfectionOrder'))+'). Not tied to a specific brand.</div>':'<div class="biod-fs11-cinfo-mb6"><strong>Template-uri generice protocol</strong> (clasificare dupa substanta activa'+((methodOf('biocideGuide')===false)?'':', conform Ord. 1761/2021')+'). Nu sunt asociate cu un brand specific.</div>')+
     '<div class="biod-dflex-g6-aicenter">'+
       '<select id="bep-tpl-choose" class="biod-f1-p6_10-bd1_solid_varbrd-r6-fs12">'+tplOpts+'</select>'+
-      '<button class="btn bp bsm" onclick="bioApplyTemplateByKey(\''+String(pid).replace(/\x27/g,"\\x27")+(isEN?'\')" style="white-space:nowrap">Apply template</button>':'\')" style="padding:6px 14px;font-size:11px;white-space:nowrap">Aplica template</button>')+
+      '<button class="btn bp bsm" onclick="bioApplyTemplateByKey('+_jsArg(pid)+(isEN?')" style="white-space:nowrap">Apply template</button>':')" style="padding:6px 14px;font-size:11px;white-space:nowrap">Aplica template</button>')+
     '</div>'+
     (isEN?'<div class="biod-fs11-cinfo-mt4">Apply fills ONLY the empty fields - your manual edits are kept.</div>':'<div class="biod-fs11-cinfo-mt4">Aplica suprascrie DOAR campurile goale - editarea ta manuala este pastrata.</div>')+
   '</div>';
@@ -1040,7 +1063,7 @@ function _bioUsageProfilesSectionHtml(pid,p){
   var useOpts=(typeof BIO_USE_TYPES!=='undefined'?BIO_USE_TYPES:[]).map(function(u){return '<option value="'+esc(u.id)+'">'+esc(isEN&&u.label_en||u.label)+'</option>'}).join('');
   var levelOpts=(typeof BIO_USAGE_LEVELS!=='undefined'?BIO_USAGE_LEVELS:[]).map(function(l){return '<option value="'+esc(l.id)+'">'+esc(isEN&&l.label_en||l.label)+'</option>'}).join('');
   var rows='';
-  var pidEsc=String(pid).replace(/\x27/g,"\\x27");
+  var pidEsc=_jsArg(pid);
   if(profiles.length===0){
     rows=(isEN?'<div class="biod-tacenter-ctxtL-fstitalic-p14-fs11-b">No usage profile. Click “+ Add profile” or “Apply template” above.</div>':'<div class="biod-tacenter-ctxtL-fstitalic-p14-fs11-b">Niciun profil de utilizare. Click „+ Adauga profil" sau „Aplica template" de mai sus.</div>');
   } else {
@@ -1052,7 +1075,7 @@ function _bioUsageProfilesSectionHtml(pid,p){
         '<div class="bio-prof-head">'+
           (isEN?'<span>Profile #':'<span>Profil #')+(i+1)+'</span>'+
           '<span class="biod-f1"></span>'+
-          '<button onclick="bioDeleteUsageProfile(\''+pidEsc+'\','+i+(isEN?')" title="Delete profile" class="biod-bgnone-bdnone-curpointer-calarm-fs12">'+ico('trash-2','solo')+'</button>':')" title="Sterge profil" class="biod-bgnone-bdnone-curpointer-calarm-fs12">'+ico('trash-2','solo')+'</button>')+
+          '<button onclick="bioDeleteUsageProfile('+pidEsc+','+i+(isEN?')" title="Delete profile" class="biod-bgnone-bdnone-curpointer-calarm-fs12">'+ico('trash-2','solo')+'</button>':')" title="Sterge profil" class="biod-bgnone-bdnone-curpointer-calarm-fs12">'+ico('trash-2','solo')+'</button>')+
         '</div>'+
         '<div class="bio-prof-body">'+
           '<div class="bio-prof-row">'+
@@ -1075,7 +1098,7 @@ function _bioUsageProfilesSectionHtml(pid,p){
     });
   }
   return (isEN?'<div class="biod-mb14"><h4 class="biod-fs13-cneutral-m0_0_8-bb1_solid_varb2">USAGE PROFILES':'<div class="biod-mb14"><h4 class="biod-fs13-cneutral-m0_0_8-bb1_solid_varb2">PROFILE DE UTILIZARE')+
-    '<button class="btn bo bsm" onclick="bioAddUsageProfile(\''+pidEsc+(isEN?'\')" style="margin-left:auto">+ Add profile</button></h4>':'\')" style="padding:2px 10px;font-size:11px;margin-left:auto">+ Adauga profil</button></h4>')+
+    '<button class="btn bo bsm" onclick="bioAddUsageProfile('+pidEsc+(isEN?')" style="margin-left:auto">+ Add profile</button></h4>':')" style="padding:2px 10px;font-size:11px;margin-left:auto">+ Adauga profil</button></h4>')+
     (isEN?'<div class="biod-fs11-ctxtL-mb8">Each profile = a combination of use + level + concentration. A product can have several profiles (e.g. surfaces 5 min clean conditions, surfaces 60 min dirty conditions).</div>':'<div class="biod-fs11-ctxtL-mb8">Fiecare profil = o combinatie utilizare + nivel + concentratie. Un produs poate avea mai multe profile (ex: suprafete 5 min curatenie, suprafete 60 min murdarie).</div>')+
     '<div id="bep-prof-body">'+rows+'</div>'+
   '</div>';
@@ -1381,7 +1404,7 @@ function bioAttIcons(r){
     const files=_getBioAttFiles(r,t.key);
     if(!files.length)return '';
     const cnt=files.length>1?' ('+files.length+')':'';
-    return '<button onclick="showBioAttPopup(event,'+_jsArg(r.id)+',\''+t.key+'\')" title="'+(isEN?t.title_en:t.title)+cnt+'" style="display:inline-flex;align-items:center;gap:3px;padding:2px 7px;border-radius:4px;font-size:11px;font-weight:600;cursor:pointer;border:1px solid '+t.brd+';background:'+t.bg+';color:'+t.color+'">'+t.icon+' '+(isEN?t.label_en:t.label)+cnt+'</button>';
+    return '<button onclick="showBioAttPopup(event,'+_jsArg(r.id)+','+_jsArg(t.key)+')" title="'+(isEN?t.title_en:t.title)+cnt+'" style="display:inline-flex;align-items:center;gap:3px;padding:2px 7px;border-radius:4px;font-size:11px;font-weight:600;cursor:pointer;border:1px solid '+t.brd+';background:'+t.bg+';color:'+t.color+'">'+t.icon+' '+(isEN?t.label_en:t.label)+cnt+'</button>';
   }).join('')+'</div>';
 }
 function showBioAttPopup(evt,id,key){
@@ -1511,8 +1534,8 @@ function _renderBioAvizeRows(prodIdx){
   p.avize.forEach(function(a,ai){
     h+='<tr>'+
       '<td><input value="'+esc(a.nr||'')+'" onchange="CFG.biocide_products['+prodIdx+'].avize['+ai+(isEN?'].nr=this.value;saveCfg()" placeholder="Authorisation No." class="biod-bd1_solid_varbrd-r4-p3_6-w100p-fs11"></td>':'].nr=this.value;saveCfg()" placeholder="Nr. aviz" class="biod-bd1_solid_varbrd-r4-p3_6-w100p-fs11"></td>')+
-      '<td><input type="date" value="'+(a.date_issued||'')+'" onchange="_bioAvizDate(this,'+prodIdx+','+ai+',\'date_issued\',null,\'save\')" onblur="_bioAvizDateBlur(this,'+prodIdx+','+ai+',\'date_issued\',null,\'save\')" class="biod-bd1_solid_varbrd-r4-p3_6-fs11"></td>'+
-      '<td><input type="date" value="'+(a.date_expiry||'')+'" onchange="_bioAvizDate(this,'+prodIdx+','+ai+',\'date_expiry\',null,\'save\')" onblur="_bioAvizDateBlur(this,'+prodIdx+','+ai+',\'date_expiry\',null,\'save\')" class="biod-bd1_solid_varbrd-r4-p3_6-fs11"></td>'+
+      '<td><input type="date" value="'+esc(a.date_issued||'')+'" onchange="_bioAvizDate(this,'+prodIdx+','+ai+',\'date_issued\',null,\'save\')" onblur="_bioAvizDateBlur(this,'+prodIdx+','+ai+',\'date_issued\',null,\'save\')" class="biod-bd1_solid_varbrd-r4-p3_6-fs11"></td>'+
+      '<td><input type="date" value="'+esc(a.date_expiry||'')+'" onchange="_bioAvizDate(this,'+prodIdx+','+ai+',\'date_expiry\',null,\'save\')" onblur="_bioAvizDateBlur(this,'+prodIdx+','+ai+',\'date_expiry\',null,\'save\')" class="biod-bd1_solid_varbrd-r4-p3_6-fs11"></td>'+
       '<td class="act"><button onclick="CFG.biocide_products['+prodIdx+'].avize.splice('+ai+',1);saveCfg();editBioAvize('+prodIdx+')">'+ico('trash-2','solo')+'</button></td></tr>';
   });
   h+='</tbody></table>';
@@ -1752,11 +1775,11 @@ function _showBioImportPreview(){
   var d=_bioImportData;var p=d.period;
   var monthOpts=function(sel){return MO.map(function(m,i){return '<option value="'+(i+1)+'"'+(sel===i+1?' selected':'')+'>'+m+'</option>'}).join('')};
   var h='<div class="biod-fs13">';
-  h+=(isEN?'<div class="ib inf biod-mb12"><span><strong>Detected period:</strong> ':'<div class="ib inf biod-mb12"><span><strong>Perioada detectata:</strong> ')+esc(p.start||'—')+' → '+esc(p.end||'—')+(isEN?' (year ':' (an ')+p.year+')<br>'+
+  h+=(isEN?'<div class="ib inf biod-mb12"><span><strong>Detected period:</strong> ':'<div class="ib inf biod-mb12"><span><strong>Perioada detectata:</strong> ')+esc(p.start||'—')+' → '+esc(p.end||'—')+(isEN?' (year ':' (an ')+esc(p.year)+')<br>'+
     '<strong>'+d.products.length+(isEN?' products</strong> aggregated from the file.</span></div>':' produse</strong> agregate din fisier.</span></div>');
   // Optiuni import
   h+='<div class="pn"><div class="pb">';
-  h+=(isEN?'<div class="fr"><div class="fg"><label>Year</label><input type="number" id="bimp-year" value="':'<div class="fr"><div class="fg"><label>An</label><input type="number" id="bimp-year" value="')+p.year+'" min="2000" max="2099" class="biod-p4_8-bd1_solid_varbrd-r4"></div>';
+  h+=(isEN?'<div class="fr"><div class="fg"><label>Year</label><input type="number" id="bimp-year" value="':'<div class="fr"><div class="fg"><label>An</label><input type="number" id="bimp-year" value="')+esc(p.year)+'" min="2000" max="2099" class="biod-p4_8-bd1_solid_varbrd-r4"></div>';
   h+=(isEN?'<div class="fg"><label>Month for opening stock</label><select id="bimp-m-ini" class="biod-p4_8-bd1_solid_varbrd-r4">':'<div class="fg"><label>Luna pentru Stoc Initial</label><select id="bimp-m-ini" class="biod-p4_8-bd1_solid_varbrd-r4">')+monthOpts(p.monthStart)+'</select></div>';
   h+=(isEN?'<div class="fg"><label>Month for receipts</label><select id="bimp-m-int" class="biod-p4_8-bd1_solid_varbrd-r4">':'<div class="fg"><label>Luna pentru Intrari</label><select id="bimp-m-int" class="biod-p4_8-bd1_solid_varbrd-r4">')+monthOpts(p.monthEnd)+'</select></div>';
   h+=(isEN?'<div class="fg"><label>Month for issues (consumption)</label><select id="bimp-m-ies" class="biod-p4_8-bd1_solid_varbrd-r4">':'<div class="fg"><label>Luna pentru Iesiri (consum)</label><select id="bimp-m-ies" class="biod-p4_8-bd1_solid_varbrd-r4">')+monthOpts(p.monthEnd)+'</select></div>';
@@ -1820,9 +1843,9 @@ function _showBioImportPreview(){
   var sumIesQ=d.products.reduce(function(s,p){return s+p.iesiri.q},0);
   var sumIesV=d.products.reduce(function(s,p){return s+p.iesiri.v},0);
   h+='<div class="biod-mt10-p8-bgbg-r6-fs12">'+
-    (isEN?'<strong>Totals:</strong> Opening: ':'<strong>Totaluri:</strong> Initial: ')+fn(sumIniQ)+(isEN?' units / ':' um / ')+fn(Math.round(sumIniV))+' '+CUR+' | '+
-    (isEN?'Receipts: ':'Intrari: ')+fn(sumIntQ)+(isEN?' units / ':' um / ')+fn(Math.round(sumIntV))+' '+CUR+' | '+
-    (isEN?'Issues: ':'Iesiri: ')+fn(sumIesQ)+(isEN?' units / ':' um / ')+fn(Math.round(sumIesV))+' '+CUR+'</div>';
+    (isEN?'<strong>Totals:</strong> Opening: ':'<strong>Totaluri:</strong> Initial: ')+fn(sumIniQ)+(isEN?' units / ':' um / ')+fn(Math.round(sumIniV))+' '+esc(CUR)+' | '+
+    (isEN?'Receipts: ':'Intrari: ')+fn(sumIntQ)+(isEN?' units / ':' um / ')+fn(Math.round(sumIntV))+' '+esc(CUR)+' | '+
+    (isEN?'Issues: ':'Iesiri: ')+fn(sumIesQ)+(isEN?' units / ':' um / ')+fn(Math.round(sumIesV))+' '+esc(CUR)+'</div>';
   h+='</div>';
   openM(isEN?'Biocide Stock Balance Import — Preview':'Import Balanta Biocide — Previzualizare',h,
     (isEN?'<button class="btn bp" onclick="_doBioImport()">'+ico('check')+'Import</button>':'<button class="btn bp" onclick="_doBioImport()">'+ico('check')+'Importa</button>')+

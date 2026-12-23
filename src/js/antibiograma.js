@@ -118,37 +118,74 @@ function buildAntibiogramMatrix(cases,year,secFilter){
 }
 
 var _abgSource='lab'; // 'lab' = from lab_isolates, 'iaam' = fallback
+// 1.2+ (povestea pe Antibiograma, 23.12.2026) - cifrele unui an, pe lunile 1..m2: izolatele, cate din IAAM, numararea pe germene si rezultatele S din
+// toate cele testate. useLab = din laborator; altfel germenii cu antibiograma din fisele IAAM. Fara niciun rezultat testat media e null, nu 0.
+function _abgYear(labData,cases,y,useLab,m2){
+  var o={n:0,iaam:0,germs:{},s:0,t:0},inM=function(d,m){var k=+String(d||'').slice(5,7)||+m||0;return !k||k<=m2};
+  var add=function(k,sus){o.n++;o.germs[k]=(o.germs[k]||0)+1;(sus||[]).forEach(function(x){o.t++;if(x.result==='S')o.s++})};
+  if(useLab)labData.forEach(function(r){if(r.year!==y||!inM(r.date))return;if(r.source==='iaam')o.iaam++;add(r.organism_code||r.organism,r.susceptibility)});
+  else cases.forEach(function(r){if(r.year===y&&inM(null,r.month))(r.germeni||[]).forEach(function(g){if(g.susceptibility&&g.susceptibility.length)add(g.code||g.name,g.susceptibility)})});
+  o.mean=o.t>0?o.s/o.t*100:null;return o;
+}
+// perechile germen–antibiotic cu cel putin minN izolate testate, fara rezistentele naturale ale speciei (XDR_INTRINSIC, prin _mdrIntrinsic): matricea
+// le arata pe toate, dar o rezistenta naturala nu e o constatare. test(pctS) alege; cele cu cele mai multe izolate nesensibile primele.
+function abgPairs(germeni,test,minN){
+  var out=[];
+  germeni.forEach(function(g){
+    var nat=_mdrIntrinsic({name:g.name}),pre=nat?nat.pre:[];
+    g.atbs.forEach(function(a){if(a.tested>=minN&&test(a.pctS)&&!pre.some(function(p){return a.code.indexOf(p)===0}))out.push({germ:g.name,atb:a.name,pct:a.pctS,n:a.tested,rez:a.tested-a.susceptible})});
+  });
+  return out.sort(function(a,b){return b.rez-a.rez||a.pct-b.pct});
+}
+function _abgGoMx(){var m=document.getElementById('abg-matrix-wrap');if(m&&m.scrollIntoView)m.scrollIntoView({block:'start'})}
+// in locul cardurilor: cat e „cel putin MDR” (cifra paginii XDR), cate izolate si ce germeni, unde e sensibilitatea sub 50 % (pragul rosu al
+// matricei, cel putin 10 testate), la ce raspunde germenul cel mai frecvent (cel putin 80 %, pragul verde), ce se raporteaza.
+async function _abgStoryHTML(labData,useLab,isEN){
+  var E=isEN,y=A.year,cases=await ga('iaam'),c=_abgYear(labData,cases,y,useLab,12),P=[];
+  var mx=0;(useLab?labData:cases).forEach(function(r){if(r.year===y)mx=Math.max(mx,+String(r.date||'').slice(5,7)||(useLab?0:+r.month)||0)});mx=mx||12;
+  var p=_abgYear(labData,cases,y-1,useLab,mx),perP=(mx<12?periodLabel(1,mx)+' ':'')+(y-1);
+  var iso=function(k){return E?k+' '+enPl(k,'isolate','isolates'):roNum(k,'izolate','izolat')},pw=E?['pairs','pair']:['perechi','pereche'],aw=E?['antibiotics','antibiotic']:['antibiotice','antibiotic'];
+  var dx=useLab?await xdrRun(y,0):null,M=dx?await _xdrMdrCmp(dx,E):null,hasM=!!(M&&M.p!=null);
+  var ms=stTrend(c.mean,p.mean,'pp','up',E,0),mt=function(tr,v,dec){return tr?', '+tr.word+(tr.d?' ('+fnd(v,dec)+'%)':''):''};
+  var title=hasM?(E?'At least MDR in '+y+': ':'Cel putin MDR in '+y+': ')+stW(M.tr?M.tr.cls:'b',fnd(M.p,1)+'%')+(E?' of classifiable isolates':' din izolatele clasificabile')+mt(M.tr,M.pp,1)
+    :(E?'Mean susceptibility in '+y+': ':'Sensibilitatea medie in '+y+': ')+stW(ms?ms.cls:'b',c.mean==null?nd():fnd(c.mean,0)+'%')+mt(ms,p.mean,0);
+  // (1) izolatele si germenii cei mai frecventi
+  var gt=Object.keys(c.germs).map(function(k){return [germenName(k)||k,c.germs[k]]}).sort(function(a,b){return b[1]-a[1]});
+  P.push((E?'<b>'+iso(c.n)+'</b>':'<b>'+iso(c.n)+'</b>')+(p.n?' ('+p.n+' in '+perP+')':'')+(E?', most often ':', cel mai des ')+stList(gt,'b',E,E?['organisms','organism']:['germeni','germen'],'_abgGoMx()')+'.');
+  // (2) unde e sensibilitatea sub 50 %; loturile care au doar rezistentele nu pot da un procent de sensibilitate
+  var G=(useLab?buildAntibiogramMatrixFromLab(labData,{year:y}):buildAntibiogramMatrix(cases,y,'')).germeni,part=dx&&dx.nrLoturiComplete<dx.nrLoturi;
+  var shA=function(s){return String(s).replace(/ \([^()]*\)$/,'')};   // fara sinonimul din paranteza (intreg in antetul matricei)
+  var nm=function(x){return [x.germ+' – '+shA(x.atb),x.pct+'%']};
+  if(part)P.push(stW('wn',E?(dx.nrLoturi-dx.nrLoturiComplete)+' of '+dx.nrLoturi+' imports contain only resistant results':(dx.nrLoturi-dx.nrLoturiComplete)+' din '+roNum(dx.nrLoturi,'importuri','import')+' au doar rezultatele rezistente')+
+    (E?', so the susceptibility percentages below look lower than they are.':', deci procentele de sensibilitate de mai jos par mai mici decat sunt.'));
+  else{
+    var lo=abgPairs(G,function(v){return v<50},10);
+    P.push(lo.length?(E?'Susceptibility below 50%: ':'Sensibilitate sub 50%: ')+stList(lo.map(nm),'al',E,pw,'_abgGoMx()')+(E?'; natural resistance is not counted.':'; rezistentele naturale nu se numara.')
+      :(E?'No organism has a susceptibility below 50% to an antibiotic tested on at least 10 isolates.':'Niciun germen nu are sensibilitatea sub 50% la un antibiotic testat pe cel putin 10 izolate.'));
+    // (3) la ce raspunde germenul cel mai frecvent
+    var hi=G.length?abgPairs([G[0]],function(v){return v>=80},10).sort(function(a,b){return b.pct-a.pct||b.n-a.n}):[];
+    if(hi.length)P.push(esc(G[0].name)+(E?' stays susceptible (at least 80%) to ':' ramane sensibil (cel putin 80%) la ')+stList(hi.map(function(x){return [shA(x.atb),x.pct+'%']}),'ok',E,aw,'_abgGoMx()')+'.');
+  }
+  // (4) ce se raporteaza: pagina XDR
+  if(dx){var nr=dx.kpi.raportabile,au=E?esc(cpv('authorities.publicHealthDir')):esc(phDir('n'));
+    P.push((nr?stW('al',E?iso(nr)+' to report to '+au:iso(nr)+' de raportat la '+au):stW('ok',E?'No isolate to report to '+au:'Niciun izolat de raportat la '+au))+'. '+stA("nav('xdr')",E?'See the alerts':'Vezi alertele')+'.')}
+  // (5) cate vin din cazurile IAAM
+  if(useLab&&c.iaam)P.push(iso(c.iaam)+' ('+stPct(c.iaam,c.n)+(E?') '+enPl(c.iaam,'comes','come')+' from HAI cases.':c.iaam===1?') provine din cazuri IAAM.':') provin din cazuri IAAM.'));
+  var F=[{v:c.n,l:E?'isolates':'izolate',sub:p.n?p.n+' in '+perP:''},
+    {v:c.mean==null?nd():fnd(c.mean,0)+'%',l:E?'mean susceptibility':'sensibilitate medie',st:c.mean==null||part?'':c.mean>=70?'ok':'wn',sub:c.mean==null?(E?'no result tested':'niciun rezultat testat'):p.mean!=null?fnd(p.mean,0)+'% in '+perP:''}];
+  if(hasM)F.push({v:fnd(M.p,1)+'%',l:E?'at least MDR':'cel putin MDR',st:M.tr&&M.tr.cls!=='b'?M.tr.cls:'',sub:M.t.mdrPlus+(E?' of '+M.t.clasificate+' classifiable':' din '+M.t.clasificate+' clasificabile'),on:"nav('xdr')"});
+  F.push(useLab?{v:c.iaam,l:E?'isolates from HAI cases':'izolate din cazuri IAAM',sub:stPct(c.iaam,c.n)}:{v:gt.length,l:E?'organisms':'germeni'});
+  return stBox({title:title,paras:P,figs:F});
+}
 // 1.0+ J5a (sistemul J) - pagina Antibiograma pe clase (styles.css, „Antibiograma (J5)”); asezarea si marimea matricei raman cele de azi.
-// Cardul plin: „Total izolate” (aprobat de user, KPI_CARDS_0.32.md).
 async function rAntibiograma(el){
   var isEN=CFG.lang==='en';
   const labData=await ga('lab_isolates');
   const useLab=labData.length>0;
   _abgSource=useLab?'lab':'iaam';
 
-  let totalIsolates=0,totalIAAM=0,germCounts={},sumS=0,sumT=0,meanS=0,top3='—';
-
-  if(useLab){
-    const yData=labData.filter(r=>r.year===A.year);
-    totalIsolates=yData.length;
-    totalIAAM=yData.filter(r=>r.source==='iaam').length;
-    yData.forEach(r=>{
-      const k=r.organism_code||r.organism;germCounts[k]=(germCounts[k]||0)+1;
-      (r.susceptibility||[]).forEach(s=>{sumT++;if(s.result==='S')sumS++});
-    });
-  } else {
-    const cases=(await ga('iaam')).filter(r=>r.year===A.year);
-    cases.forEach(r=>{(r.germeni||[]).forEach(g=>{
-      if(g.susceptibility&&g.susceptibility.length>0){totalIsolates++;const k=g.code||g.name;germCounts[k]=(germCounts[k]||0)+1;
-      g.susceptibility.forEach(s=>{sumT++;if(s.result==='S')sumS++})}
-    })});
-  }
-  // Fara niciun rezultat testat, sensibilitatea medie NU e 0% — e necunoscuta. Un zero fals
-  // arata identic cu o sensibilitate reala de zero, adica exact cu dezastrul. Regula din CLAUDE.md:
-  // rata fara numitor intoarce null si se afiseaza „—".
-  meanS=sumT>0?Math.round(sumS/sumT*100):null;
-  const germeniDist=new Set(Object.keys(germCounts)).size;
-  top3=Object.entries(germCounts).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([k,v])=>{const n=germenName(k);return(n||k)+' ('+v+')'}).join(', ')||'—';
+  // izolatele anului: din laborator, altfel germenii cu antibiograma din fisele IAAM
+  const totalIsolates=_abgYear(labData,await ga('iaam'),A.year,useLab,12).n;
 
   // Collect unique sample types from lab data
   const sampleTypes=[...new Set(labData.filter(r=>r.year===A.year).map(r=>r.sample_type).filter(Boolean))].sort();
@@ -163,44 +200,12 @@ async function rAntibiograma(el){
   } else if(!useLab){
     h+=(isEN?'<div class="ib wrn"><span>No data imported from the laboratory. Showing the data from HAI cases.<br>':'<div class="ib wrn"><span>Nu exista date importate din laborator. Se afiseaza datele din cazurile IAAM.<br>')+
       (isEN?'<strong>Import the laboratory data</strong> for the full antibiogram.</span></div>':'<strong>Importa datele din laborator</strong> pentru antibiograma completa.</span></div>');
-  } else {
-    h+=(isEN?'<div class="ib inf">Antimicrobial resistance profile — data imported from the laboratory. '+totalIsolates+' isolates, '+germeniDist+' different organisms.</div>':'<div class="ib inf">Profil de rezistenta antimicrobiana — date importate din laborator. '+totalIsolates+' izolate, '+germeniDist+' germeni diferiti.</div>');
   }
-
-  // Multirezistenta, adusa din motorul Magiorakos (xdr.js). Se calculeaza aici, dar NU se
-  // recalculeaza altfel decat pe pagina de alerte — aceeasi functie, deci acelasi raspuns.
-  // Cardul e si legatura catre pagina de alerte: cine se uita la antibiograma locala vrea sa stie
-  // imediat cati multirezistenti are, nu doar procentele pe antibiotic.
-  let mdrCard='';
-  if(useLab&&typeof xdrRun==='function'&&typeof xdrMDRSummary==='function'){
-    try{
-      const dx=await xdrRun(A.year,0);
-      const tx=xdrMDRSummary(dx).total;
-      if(tx.clasificate>0){
-        // 1.2 (comparatia cu CPIAAM 14.27, grupul 4) - cardul se deschide (buton, ca pe pagina Autocontrol), cu randul „Vezi alertele →”: pana acum nu
-        // arata ca se poate apasa
-        mdrCard='<button type="button" class="kc'+kcState('n')+' abg-mdr" onclick="nav(\'xdr\')" title="'+(CFG.lang==='en'?'Open the XDR / PDR alerts page':'Deschide pagina de alerte XDR / PDR')+'">'+
-          ''+kcIco('microscope')+'<div class="kl">'+(CFG.lang==='en'?'AT LEAST MDR':'CEL PUTIN MDR')+'</div><div class="kv">'+tx.mdrPlus+'</div>'+
-          '<div class="ks">'+(tx.pct!==null?fnd(tx.pct,1)+' %':'—')+
-          (CFG.lang==='en'?' of '+tx.clasificate+' classifiable':' din '+tx.clasificate+' clasificabile')+
-          (dx.kpi.raportabile?(CFG.lang==='en'?' · '+dx.kpi.raportabile+' to report':' · '+dx.kpi.raportabile+' de raportat'):'')+'</div>'+
-          '<div class="kgo">'+(CFG.lang==='en'?'See the alerts':'Vezi alertele')+' →</div></button>';
-      }
-    }catch(e){console.log('MDR KPI:',e)}
-  }
-
-  // KPI-uri
-  h+='<div class="kg">'+
-    mdrCard+
-    (isEN?'<div class="kc'+kcState('n')+' k-main">'+kcIco('microscope')+'<div class="kl">TOTAL ISOLATES</div><div class="kv">':'<div class="kc'+kcState('n')+' k-main">'+kcIco('microscope')+'<div class="kl">TOTAL IZOLATE</div><div class="kv">')+totalIsolates+'</div><div class="ks">'+A.year+'</div></div>'+
-    (isEN?'<div class="kc'+kcState('n')+'">'+kcIco('microscope')+'<div class="kl">DIFFERENT ORGANISMS</div><div class="kv">':'<div class="kc'+kcState('n')+'">'+kcIco('microscope')+'<div class="kl">GERMENI DIFERITI</div><div class="kv">')+germeniDist+'</div></div>'+
-    '<div class="kc'+kcState(meanS>=70?'ok':'av',meanS,meanS===null?0:1)+'">'+kcIco('percent')+'<div class="kl">'+(isEN?'MEAN SUSCEPTIBILITY':'SENSIBILITATE MEDIE')+'</div><div class="kv">'+(meanS===null?'—':meanS+'%')+'</div>'+(meanS===null?(isEN?'<div class="ks">no result tested</div>':'<div class="ks">niciun rezultat testat</div>'):'')+'</div>'+
-    (useLab?(isEN?'<div class="kc'+kcState('n')+'">'+kcIco('microscope')+'<div class="kl">HAI ISOLATES</div><div class="kv">':'<div class="kc'+kcState('n')+'">'+kcIco('microscope')+'<div class="kl">IZOLATE IAAM</div><div class="kv">')+totalIAAM+'</div><div class="ks">'+(totalIsolates>0?(Math.round(totalIAAM/totalIsolates*100)+(isEN?'% of total':'% din total')):'—')+'</div></div>':'')+
-    (isEN?'<div class="kc'+kcState('n')+' abg-top3">'+kcIco('microscope')+'<div class="kl">TOP 3 ORGANISMS</div><div class="kv abg-top3-v">':'<div class="kc'+kcState('n')+' abg-top3">'+kcIco('microscope')+'<div class="kl">TOP 3 GERMENI</div><div class="kv abg-top3-v">')+esc(top3)+'</div></div>'+
-  '</div>';
+  // 1.2+ (povestea pe Antibiograma) - in locul cardurilor si al casetei care repeta numarul de izolate
+  if(totalIsolates)h+=await _abgStoryHTML(labData,useLab,isEN);
 
   // Filtre + butoane
-  var secOpts=(isEN?'<option value="">All wards</option>':'<option value="">Toate sectiile</option>')+(CFG.sections||[]).map(s=>'<option value="'+s.id+'">'+sn(s)+'</option>').join('');
+  var secOpts=(isEN?'<option value="">All wards</option>':'<option value="">Toate sectiile</option>')+(CFG.sections||[]).map(s=>'<option value="'+esc(s.id)+'">'+esc(sn(s))+'</option>').join('');
   var sampleOpts=(isEN?'<option value="">All sample types</option>':'<option value="">Toate tipurile</option>')+sampleTypes.map(t=>'<option value="'+esc(t)+'">'+esc(labSampleLabel(t,isEN))+'</option>').join('');
 
   h+=(isEN?'<div class="pn"><div class="ph abg-ph"><h3>Local Antibiogram</h3>':'<div class="pn"><div class="ph abg-ph"><h3>Antibiograma Locala</h3>')+
@@ -253,7 +258,7 @@ async function rAntibiograma(el){
       h+=(isEN?'<div class="pn abg-sec"><div class="ph"><h3>Laboratory Import History</h3></div><div class="pb abg-scroll">':'<div class="pn abg-sec"><div class="ph"><h3>Istoric Importuri Laborator</h3></div><div class="pb abg-scroll">')+
         (isEN?'<table class="dt"><thead><tr><th>Batch / Label</th><th>No. of isolates</th><th>Import date</th><th>Actions</th></tr></thead><tbody>':'<table class="dt"><thead><tr><th>Batch / Label</th><th>Nr. izolate</th><th>Data import</th><th>Actiuni</th></tr></thead><tbody>');
       batchList.forEach(([b,info])=>{
-        h+='<tr><td>'+esc(b)+'</td><td>'+info.count+'</td><td>'+(info.date?fmtDate(dateISO(new Date(info.date))):'—') /* v0.7 - _createdAt e marca UTC: ziua locala, formatul aplicatiei */+'</td>'+
+        h+='<tr><td>'+esc(b)+'</td><td>'+info.count+'</td><td>'+(info.date?esc(fmtDate(dateISO(new Date(info.date)))):'—') /* v0.7 - _createdAt e marca UTC: ziua locala, formatul aplicatiei */+'</td>'+
           '<td class="act"><button onclick="labDeleteBatch('+_jsArg(b)+')" title="'+
           (CFG.lang==='en'?'Delete this whole import':'Sterge tot acest import')+'">'+ico('trash-2','solo')+'</button></td></tr>';
       });
@@ -299,7 +304,7 @@ async function abgRefreshMatrix(){
   // Header row 2: individual ATBs
   atbCols.forEach(ac=>{
     const abbr=ac.name.length>8?ac.name.substring(0,8)+'.':ac.name;
-    h+='<th title="'+esc(ac.name)+' ('+ac.code+')">'+esc(abbr)+'</th>';
+    h+='<th title="'+esc(ac.name)+' ('+esc(ac.code)+')">'+esc(abbr)+'</th>';
   });
   h+='</tr></thead><tbody>';
   // Data rows
@@ -657,7 +662,7 @@ function previewLabHTML(txt){
   let h=isEN?('<div class="ib suc"><span>Format detected: <strong>Laboratory register (LIS)</strong><br>'+
     rows.length+' rows → '+parsed.length+' bulletins ('+posCount+' positive, '+negCount+' negative)<br>'+
     orgSet.size+' different organisms, '+totalAtb+' antibiotic tests</span></div>'+
-    '<div class="ib wrn labd-mt8"><span><strong>Data protection:</strong> Patient names, the '+cpv('termsEn.nationalId')+' and other personal data are <strong>NOT</strong> imported and are not stored in the application.</span></div>'):(
+    '<div class="ib wrn labd-mt8"><span><strong>Data protection:</strong> Patient names, the '+esc(cpv('termsEn.nationalId'))+' and other personal data are <strong>NOT</strong> imported and are not stored in the application.</span></div>'):(
     '<div class="ib suc"><span>Format detectat: <strong>Registru laborator (LIS)</strong><br>'+
     rows.length+' randuri → '+parsed.length+' buletine ('+posCount+' pozitive, '+negCount+' negative)<br>'+
     orgSet.size+' germeni diferiti, '+totalAtb+' teste antibiotic</span></div>'+
@@ -1105,12 +1110,12 @@ function labAutoIzolate(matrice,det){
 // 0.40 (M2b) - in romana, numele numarului vine din profil, ca in engleza (regula 0.20: afirmatia se scrie din functie): cu termenul
 // editiei RO („CNP (personal numeric code)”) ramane textul vechi, byte cu byte; altfel „numarul national de identificare”, cu valoarea
 // profilului in paranteza cand profilul o da (o valoare a profilului e in engleza si la nominativ).
-function _labIdRo(){var o=profileOverride('termsEn.nationalId');return 'numarul national de identificare'+(o!==undefined?' ('+o+')':'')}
+function _labIdRo(){var o=profileOverride('termsEn.nationalId');return 'numarul national de identificare'+(o!==undefined?' ('+esc(o)+')':'')}
 function labDataProtectionNote(isEN){
   var roCnp=_roTermOn('termsEn.nationalId','CNP (personal numeric code)');
-  if(labIdDobSexOn())return isEN?'<div class="ib wrn"><span><strong>Data protection:</strong> patient names and the '+cpv('termsEn.nationalId')+' are <strong>NOT</strong> imported and not stored. Only the initials are kept from the name, together with the request code; from the '+cpv('termsEn.nationalId')+' only the date of birth and sex (for the “first isolate per patient”), never the number itself.</span></div>':roCnp?('<div class="ib wrn"><span><strong>Protectia datelor:</strong> numele pacientilor si CNP-ul <strong>NU</strong> se importa si nu se stocheaza. Din nume se pastreaza doar initialele, alaturi de codul cererii; din CNP doar data nasterii si sexul (pentru „primul izolat pe pacient”), CNP-ul insusi nu.</span></div>'):
+  if(labIdDobSexOn())return isEN?'<div class="ib wrn"><span><strong>Data protection:</strong> patient names and the '+esc(cpv('termsEn.nationalId'))+' are <strong>NOT</strong> imported and not stored. Only the initials are kept from the name, together with the request code; from the '+esc(cpv('termsEn.nationalId'))+' only the date of birth and sex (for the “first isolate per patient”), never the number itself.</span></div>':roCnp?('<div class="ib wrn"><span><strong>Protectia datelor:</strong> numele pacientilor si CNP-ul <strong>NU</strong> se importa si nu se stocheaza. Din nume se pastreaza doar initialele, alaturi de codul cererii; din CNP doar data nasterii si sexul (pentru „primul izolat pe pacient”), CNP-ul insusi nu.</span></div>'):
       ('<div class="ib wrn"><span><strong>Protectia datelor:</strong> numele pacientilor si '+_labIdRo()+' <strong>NU</strong> se importa si nu se stocheaza. Din nume se pastreaza doar initialele, alaturi de codul cererii; din numar doar data nasterii si sexul (pentru „primul izolat pe pacient”), numarul insusi nu.</span></div>');
-  return isEN?'<div class="ib wrn"><span><strong>Data protection:</strong> patient names and the '+cpv('termsEn.nationalId')+' are <strong>NOT</strong> imported and not stored; the '+cpv('termsEn.nationalId')+' column is not read. Only the initials are kept from the name, together with the request code.</span></div>':roCnp?('<div class="ib wrn"><span><strong>Protectia datelor:</strong> numele pacientilor si CNP-ul <strong>NU</strong> se importa si nu se stocheaza; coloana CNP nu se citeste. Din nume se pastreaza doar initialele, alaturi de codul cererii.</span></div>'):
+  return isEN?'<div class="ib wrn"><span><strong>Data protection:</strong> patient names and the '+esc(cpv('termsEn.nationalId'))+' are <strong>NOT</strong> imported and not stored; the '+esc(cpv('termsEn.nationalId'))+' column is not read. Only the initials are kept from the name, together with the request code.</span></div>':roCnp?('<div class="ib wrn"><span><strong>Protectia datelor:</strong> numele pacientilor si CNP-ul <strong>NU</strong> se importa si nu se stocheaza; coloana CNP nu se citeste. Din nume se pastreaza doar initialele, alaturi de codul cererii.</span></div>'):
     ('<div class="ib wrn"><span><strong>Protectia datelor:</strong> numele pacientilor si '+_labIdRo()+' <strong>NU</strong> se importa si nu se stocheaza; coloana lui nu se citeste. Din nume se pastreaza doar initialele, alaturi de codul cererii.</span></div>');
 }
 function previewLabAuto(matrice,det){
@@ -1819,7 +1824,7 @@ async function _labImportDone(imported,matchedIAAM,skipped,ani,extraHtml){
     b+='<div class="ib inf"><span><strong>'+k.posibil+' '+
       (isEN?pl(k.posibil,'isolate with an XDR-compatible profile that cannot be confirmed','isolates with an XDR-compatible profile that cannot be confirmed')
            :pl(k.posibil,'izolat cu profil compatibil XDR, neconfirmabil','izolate cu profil compatibil XDR, neconfirmabile'))+
-      '</strong> — '+(isEN?'the antibiogram is incomplete. These go to the laboratory, not to '+cpv('authorities.publicHealthDir')+'.'
+      '</strong> — '+(isEN?'the antibiogram is incomplete. These go to the laboratory, not to '+esc(cpv('authorities.publicHealthDir'))+'.'
                           :'antibiograma e incompleta. Acestea se trimit la laborator, nu la '+esc(phDir('n'))+'.')+'</span></div>';
   }
   if(k&&!k.raportabile&&!k.posibil&&k.clasificate){

@@ -53,7 +53,7 @@ async function processPpsMdb(e){
   var isEN=CFG.lang==='en';
   const status = document.getElementById('hw-mdb-status');
   _ppsMdbPend=null;
-  status.innerHTML = (isEN?ico('hourglass')+'Parsing <b>'+file.name+'</b> ('+Math.round(file.size/1024)+' KB)...':ico('hourglass')+'Se parsează <b>'+file.name+'</b> ('+Math.round(file.size/1024)+' KB)...');
+  status.innerHTML = (isEN?ico('hourglass')+'Parsing <b>'+esc(file.name)+'</b> ('+Math.round(file.size/1024)+' KB)...':ico('hourglass')+'Se parsează <b>'+esc(file.name)+'</b> ('+Math.round(file.size/1024)+' KB)...');
   try{
     const tb = await window.readHelicWinTables(file);
     const st = window.helicwinStudies(tb.tables);
@@ -166,8 +166,7 @@ function _ppsAggregatesFromIR(ir){
 // din configurare)", eticheta falsa pentru ceva ce n-a fost niciodata in configurare.
 function _ppsSecLabel(v,raw){
   var known=(CFG.sections||[]).some(function(s){return s.id===v});
-  if(known)return rSec(v);
-  var t=String(v||'—');return raw?t:esc(t);
+  var t=known?rSec(v):String(v||'—');return raw?t:esc(t);
 }
 function _ppsMapSec(wardCode, ir){
   if(!wardCode) return wardCode;
@@ -261,7 +260,7 @@ async function previewHelicsWin(){
     (isEN?'<div class="fg"><label>On antibiotics column</label>':'<div class="fg"><label>Coloana Cu Antibiotice</label>')+opt('hw-au','anti','au')+'</div>'+
     (isEN?'<div class="fg"><label>HAI column</label>':'<div class="fg"><label>Coloana IAAM</label>')+opt('hw-ia','iaam','hai')+'</div>'+
     (isEN?'<div class="fg"><label>Prescriptions column</label>':'<div class="fg"><label>Coloana Prescriptii</label>')+opt('hw-rx','presc','rx')+'</div>';
-  }catch(err){console.error(err);fail(isEN?'Cannot read the file: '+(err&&err.message?err.message:err)+'<br>Export from HelicsWin as CSV or Excel.':'Nu pot citi fisierul: '+(err&&err.message?err.message:err)+'<br>Exporta din HelicsWin in format CSV sau Excel.')}
+  }catch(err){console.error(err);fail(isEN?'Cannot read the file: '+(err&&err.message?esc(err.message):err)+'<br>Export from HelicsWin as CSV or Excel.':'Nu pot citi fisierul: '+(err&&err.message?esc(err.message):err)+'<br>Exporta din HelicsWin in format CSV sau Excel.')}
 }
 async function processHelicsWin(){
   const rows=window._hwRows;if(!rows||rows.length<2){alert(_M('Niciun fisier incarcat.'));return}
@@ -286,7 +285,6 @@ async function processHelicsWin(){
 }
 
 // ═══════════════════════════════════════════════════════════════
-var _ppsChartOpen=false;
 // 0.34 (50) - totalurile PPS dintr-o lista de inregistrari ale anului (fara study_meta si pps_ir): pagina PPS, raportul Word
 // manual si indicatorul „Prevalenta IAAM (PPS)” de pe dashboard citesc aceeasi functie.
 function ppsTotals(rows){
@@ -294,8 +292,59 @@ function ppsTotals(rows){
   var sum=function(k){return data.reduce(function(s,r){return s+(+r[k]||0)},0)};
   return {pat:sum('patients'),au:sum('patients_au'),hai:sum('iaam_found'),rx:sum('prescriptions'),doc:sum('documented')};
 }
-// 1.0+ J5d (sistemul J) - pagina PPS pe clase (styles.css, „PPS (J5)”), cu aceleasi valori; asezarea ramane. Cardul plin: „Prevalenta IAAM”
-// (aprobat de user la 03.12.2026). Dialogul „Detalii ECDC” (ppsShowIRDetails) fara card plin; dialogurile raman pentru trecerea prin dialoguri.
+// 1.2+ (povestea pe PPS, 23.12.2026) - in locul cardurilor: prevalenta IAAM fata de studiul anterior, unde sunt IAAM, pacientii cu antibiotice,
+// indicatia documentata (pragul de 80 % al paginii) si markerii de rezistenta ai protocolului (doar cu importul HelicsWin). Cifrele: ppsTotals /
+// ppsMarkerCounts. Referintele raman estompate, fara prag si fara culoare (regula bmRef*).
+function _ppsStoryHTML(data,t,allPps,meta,ir,isEN){
+  var E=isEN,y=A.year,pc=function(a,b){return b>0?a/b*100:null},p1=function(v){return v==null?nd():fnd(v,1)+'%'};
+  var w=E?['wards','ward']:['sectii','sectie'],sl=function(r){return _ppsSecLabel(r.section,true)};
+  var by=function(v){return data.filter(function(r){return v(r)!=null&&v(r)>0}).sort(function(a,b){return v(b)-v(a)})};
+  // studiul anterior: cel mai recent an cu pacienti; „fata de anul trecut” doar cand e chiar anul trecut
+  var py=allPps.map(function(r){return r.year}).filter(function(v){return v<y&&ppsTotals(allPps.filter(function(r){return r.year===v})).pat>0}).sort(function(a,b){return b-a})[0];
+  var q=py?ppsTotals(allPps.filter(function(r){return r.year===py})):null;
+  var hai=pc(t.hai,t.pat),au=pc(t.au,t.pat),doc=pc(t.doc,t.rx),haiP=q?pc(q.hai,q.pat):null,auP=q?pc(q.au,q.pat):null,docP=q?pc(q.doc,q.rx):null;
+  var cmp=function(c,pv,good){
+    if(c==null||pv==null)return {cls:'b',t:''};
+    if(py!==y-1)return {cls:'b',t:' ('+fnd(pv,1)+'% in '+py+')'};
+    var tr=stTrend(c,pv,'pp',good,E,1);return {cls:tr.cls,t:', '+tr.word+(tr.d?' ('+fnd(pv,1)+'%)':'')};
+  };
+  // referinta, scurta: valoarea si sursa pana la prima paranteza; textul intreg (bmRefText) cu mouse-ul pe ea
+  var ref=function(b,full){if(!b)return '';var u=b.unit==='%'?'%':'',src=String((E?b.sourceEn:'')||b.source||'').split(' (')[0];
+    return ' <span class="ac-st-m" title="'+esc(full)+'">'+(E?'Reference: ':'Referinta: ')+fnd(b.value,b.value%1?1:0)+u+(src?' ('+esc(src)+')':'')+'.</span>'};
+  var cH=cmp(hai,haiP,'down'),cA=cmp(au,auP,'down'),okD=doc!=null&&doc>=80,P=[];
+  var title=(E?'HAI prevalence in the '+y+' survey: ':'Prevalenta IAAM in studiul din '+y+': ')+stW(cH.cls,p1(hai))+cH.t;
+  // (1) studiul
+  P.push((E?'<b>'+t.pat+' '+enPl(t.pat,'patient','patients')+'</b> surveyed on '+data.length+' '+enPl(data.length,'ward','wards')
+      :(t.pat===1?'S-a evaluat ':'S-au evaluat ')+'<b>'+roNum(t.pat,'pacienti','pacient')+'</b> in '+roNum(data.length,'sectii','sectie'))+
+    (meta.study_date?(E?' on ':', pe ')+esc(fmtDate(meta.study_date)):'')+'; '+
+    (t.hai?(E?t.hai+' HAI found':(t.hai===1?'s-a gasit 1 IAAM':'s-au gasit '+roNum(t.hai,'IAAM','IAAM'))):(E?'no HAI found':'nu s-a gasit nicio IAAM'))+'.');
+  // (2) unde sunt IAAM, cu referinta
+  var hs=by(function(r){return +r.iaam_found||0});
+  if(hs.length)P.push((E?'HAI by ward: ':'IAAM pe sectii: ')+stList(hs.map(function(r){return [sl(r),r.iaam_found+(E?' of ':' din ')+(+r.patients||0)]}),'b',E,w)+'.'+ref(bmVal('pps','hai_prevalence'),bmRefText('pps','hai_prevalence',E)));
+  // (3) pacientii cu antibiotice, sectiile cu procentul cel mai mare
+  var as=by(function(r){return pc(+r.patients_au||0,+r.patients||0)});
+  P.push((E?'On antibiotics: ':'Cu antibiotice: ')+stW(cA.cls,p1(au))+(E?' of patients':' din pacienti')+cA.t+
+    (as.length>1?(E?'; highest in ':'; cel mai mult in ')+as.slice(0,2).map(function(r){return '<b>'+esc(sl(r))+'</b> ('+fnd(pc(+r.patients_au||0,+r.patients||0),1)+'%)'}).join(E?' and ':' si '):'')+'.'+ref(bmVal('pps','amu_prevalence'),bmRefText('pps','amu_prevalence',E)));
+  // (4) indicatia documentata: pragul de 80 % al paginii
+  if(t.rx){
+    var low=data.filter(function(r){return +r.prescriptions>0&&(+r.documented||0)/r.prescriptions<0.8}).sort(function(a,b){return a.documented/a.prescriptions-b.documented/b.prescriptions});
+    P.push((E?'The indication is documented in ':'Indicatia este documentata la ')+stW(okD?'ok':'wn',p1(doc))+(E?' of '+t.rx+' '+enPl(t.rx,'prescription','prescriptions'):' din '+roNum(t.rx,'prescriptii','prescriptie'))+
+      (okD?(E?', above the 80% threshold':', peste pragul de 80%'):(E?', below the 80% threshold':', sub pragul de 80%'))+
+      (low.length?(E?'; below 80%: ':'; sub 80%: ')+stList(low.map(function(r){return [sl(r),fnd((+r.documented||0)/r.prescriptions*100,0)+'%']}),'b',E,w):'')+'.');
+  }
+  // (5) markerii de rezistenta, din importul HelicsWin
+  if(ir){
+    var mk=ppsMarkerCounts(ir),ml=PPS_MARKERS.filter(function(m){return mk[m.k].pos}),tot=PPS_MARKERS.some(function(m){return mk[m.k].n});
+    if(tot)P.push((ml.length?(E?'Resistance markers: ':'Markeri de rezistenta: ')+stList(ml.map(function(m){return [m.sh,mk[m.k].pos+(E?' of ':' din ')+mk[m.k].n]}),'al',E,E?['markers','marker']:['markeri','marker'],'ppsShowIRDetails()')
+      :stW('ok',E?'No resistance marker of the ECDC protocol':'Niciun marker de rezistenta din protocolul ECDC'))+'. '+stA('ppsShowIRDetails()',E?'ECDC details':'Detalii ECDC')+'.');
+  }
+  return stBox({title:title,paras:P,figs:[
+    {v:p1(hai),l:E?'HAI prevalence':'prevalenta IAAM',st:cH.cls==='b'?'':cH.cls,sub:haiP!=null?fnd(haiP,1)+'% in '+py:''},
+    {v:p1(au),l:E?'on antibiotics':'cu antibiotice',st:cA.cls==='b'?'':cA.cls,sub:auP!=null?fnd(auP,1)+'% in '+py:''},
+    {v:p1(doc),l:E?'documented indication':'indicatie documentata',st:doc==null?'':okD?'ok':'wn',sub:docP!=null?fnd(docP,1)+'% in '+py:''},
+    {v:t.pat,l:E?'patients surveyed':'pacienti evaluati',sub:q?q.pat+' in '+py:''}]});
+}
+// 1.0+ J5d (sistemul J) - pagina PPS pe clase (styles.css, „PPS (J5)”), cu aceleasi valori; asezarea ramane. Dialogul „Detalii ECDC” (ppsShowIRDetails) fara card plin; dialogurile raman pentru trecerea prin dialoguri.
 async function rPPS(el){
   const allPps=await ga('pps');
   const irRec=allPps.find(r=>r.year===A.year&&r.type==='pps_ir');
@@ -303,10 +352,6 @@ async function rPPS(el){
   const data=allPps.filter(r=>r.year===A.year&&r.type!=='study_meta'&&r.type!=='pps_ir').sort((a,b)=>(a.section||'').localeCompare(b.section||''));
   const meta=allPps.find(r=>r.year===A.year&&r.type==='study_meta')||{};
   const _pt=ppsTotals(data),totPat=_pt.pat,totAU=_pt.au,totIAAM=_pt.hai,totRx=_pt.rx,totDoc=_pt.doc;   // 0.34 (50): aceeasi formula si pe dashboard
-  const auPct=totPat>0?(totAU/totPat*100).toFixed(1):'0.0';
-  const iaamPct=totPat>0?(totIAAM/totPat*100).toFixed(1):'0.0';
-  const docPct=totRx>0?(totDoc/totRx*100).toFixed(1):'0.0';
-  const docOk=totRx===0||+docPct>=80;
   var isEN=CFG.lang==='en';
 
   // ── Info box ──
@@ -327,17 +372,13 @@ async function rPPS(el){
       (isEN?'<button class="btn btn-danger bsm" onclick="ppsDeleteIR()" title="Delete IR import">'+ico('trash-2','solo')+'</button></div></div>':'<button class="btn btn-danger bsm" onclick="ppsDeleteIR()" title="Sterge import IR">'+ico('trash-2','solo')+'</button></div></div>');
   }
 
-  // ── KPI-uri ──
-  h+='<div class="kg">'+
-    (isEN?'<div class="kc'+kcState('n')+'">'+kcIco('users')+'<div class="kl">PATIENTS SURVEYED</div><div class="kv">':'<div class="kc'+kcState('n')+'">'+kcIco('users')+'<div class="kl">PACIENTI EVALUATI</div><div class="kv">')+totPat+'</div></div>'+
-    (isEN?'<div class="kc'+kcState('n')+'">'+kcIco('percent')+'<div class="kl">AB PREVALENCE (AU%)</div><div class="kv">':'<div class="kc'+kcState('n')+'">'+kcIco('percent')+'<div class="kl">PREVALENTA AB (AU%)</div><div class="kv">')+pctOrDash(totAU,totPat,auPct+'%')+'</div>'+bmRefLine('pps','amu_prevalence',isEN)+'<div class="ks">'+totAU+(isEN?' patients on AB</div></div>':' pacienti cu AB</div></div>')+
-    (isEN?'<div class="kc'+kcState('n')+' k-main">'+kcIco('percent')+'<div class="kl">HAI PREVALENCE</div><div class="kv">':'<div class="kc'+kcState('n')+' k-main">'+kcIco('percent')+'<div class="kl">PREVALENTA IAAM</div><div class="kv">')+pctOrDash(totIAAM,totPat,iaamPct+'%')+'</div>'+bmRefLine('pps','hai_prevalence',isEN)+'<div class="ks">'+totIAAM+(isEN?' HAI identified</div></div>':' IAAM identificate</div></div>')+
-    '<div class="kc'+kcState(+docPct>=80?'ok':'av',+docPct,totRx)+'">'+kcIco('percent')+'<div class="kl">'+(isEN?'DOCUMENTED INDICATION':'INDICATIE DOCUMENTATA')+'</div><div class="kv">'+pctOrDash(totDoc,totRx,docPct+'%')+'</div><div class="ks">'+(!(totRx>0)?'':docOk?(isEN?'&#10003; Compliant':'&#10003; Conform'):(isEN?ico('triangle-alert')+'Below 80%':ico('triangle-alert')+'Sub 80%'))+'</div></div></div>';
+  // ── Povestea (1.2+, in locul celor patru carduri) ──
+  if(totPat>0)h+=_ppsStoryHTML(data,_pt,allPps,meta,ir,isEN);
 
   // ── Metadata studiu ──
   h+='<div class="pn pps-mb16"><div class="pb">'+
     '<div class="pps-meta">'+
-    (isEN?'<div class="fg pps-mw160"><label>PPS survey date</label><input type="date" id="pps-meta-date" value="':'<div class="fg pps-mw160"><label>Data studiului PPS</label><input type="date" id="pps-meta-date" value="')+(meta.study_date||'')+'" onchange="savePPSMeta()" onblur="_autoFixYear(this);savePPSMeta()"></div>'+
+    (isEN?'<div class="fg pps-mw160"><label>PPS survey date</label><input type="date" id="pps-meta-date" value="':'<div class="fg pps-mw160"><label>Data studiului PPS</label><input type="date" id="pps-meta-date" value="')+esc(meta.study_date||'')+'" onchange="savePPSMeta()" onblur="_autoFixYear(this);savePPSMeta()"></div>'+
     (isEN?'<div class="fg pps-mw200"><label>Survey coordinator</label><select id="pps-meta-coord" onchange="savePPSMeta()"><option value="">— select —</option>':'<div class="fg pps-mw200"><label>Coordonator studiu</label><select id="pps-meta-coord" onchange="savePPSMeta()"><option value="">— selecteaza —</option>')+
     // v0.4 - lista de personal e CFG.personnel (CFG.people nu exista, deci selectul era gol si orice salvare
     // a antetului sterge coordonatorul). Un nume salvat care nu mai e in lista ramane ales, ca sa nu se piarda.
@@ -345,7 +386,7 @@ async function rPPS(el){
       var h=ppl.map(function(p){return '<option value="'+esc(p.name)+'"'+(meta.coordinator===p.name?' selected':'')+'>'+esc(p.name)+'</option>'}).join('');
       if(meta.coordinator&&!ppl.some(function(p){return p.name===meta.coordinator}))h+='<option value="'+esc(meta.coordinator)+'" selected>'+esc(meta.coordinator)+'</option>';
       return h})()+'</select></div>'+
-    (isEN?'<div class="fg pps-f1 pps-mw200"><label>Survey notes</label><textarea class="pps-sm" id="pps-meta-notes" rows="2" onchange="savePPSMeta()">':'<div class="fg pps-f1 pps-mw200"><label>Observatii studiu</label><textarea class="pps-sm" id="pps-meta-notes" rows="2" onchange="savePPSMeta()">')+(meta.study_notes||'')+'</textarea></div>'+
+    (isEN?'<div class="fg pps-f1 pps-mw200"><label>Survey notes</label><textarea class="pps-sm" id="pps-meta-notes" rows="2" onchange="savePPSMeta()">':'<div class="fg pps-f1 pps-mw200"><label>Observatii studiu</label><textarea class="pps-sm" id="pps-meta-notes" rows="2" onchange="savePPSMeta()">')+esc(meta.study_notes||'')+'</textarea></div>'+
     '</div></div></div>';
 
   // ── Butoane actiuni ──
@@ -357,6 +398,9 @@ async function rPPS(el){
     '<button class="btn bw bsm" onclick="exportPPSWord()">'+ico('file-text')+'Export Word</button>'+
     (isEN?'<button class="btn bp" onclick="editPPS()">+ Add ward manually</button></div>':'<button class="btn bp" onclick="editPPS()">+ Adauga Sectie manual</button></div>');
 
+  // ── Pacientii cu antibiotice, pe sectii ──
+  if(totPat>0)h+=_ppsAuChart(data,_pt,isEN);
+
   // ── Tabel date per sectie ──
   h+='<div class="pn"><div class="pb pps-scroll">';
   if(data.length===0){
@@ -365,26 +409,18 @@ async function rPPS(el){
   } else {
     h+=(isEN?'<table class="dt" id="pps-sec-tbl"><thead><tr><th>Ward</th><th>PPS date</th><th>N patients</th><th>On AB</th><th>AU%</th><th>HAI</th><th>Prescriptions</th><th>Doc. ind.</th><th>Actions</th></tr></thead><tbody>':'<table class="dt" id="pps-sec-tbl"><thead><tr><th>Sectie</th><th>Data PPS</th><th>N pacienti</th><th>Cu AB</th><th>AU%</th><th>IAAM</th><th>Prescriptii</th><th>Ind. doc.</th><th>Actiuni</th></tr></thead><tbody>');
     data.forEach(r=>{
-      const rAU=r.patients>0?((r.patients_au/r.patients)*100).toFixed(1)+'%':'—';
-      const rDoc=r.prescriptions>0?((r.documented/r.prescriptions)*100).toFixed(0)+'%':'—';
-      h+='<tr><td>'+_ppsSecLabel(r.section)+'</td><td>'+(r.date_pps?fmtDate(r.date_pps):'')+'</td><td>'+(r.patients||0)+'</td>'+
-        '<td>'+(r.patients_au||0)+'</td><td>'+rAU+'</td><td>'+(r.iaam_found||0)+'</td>'+
-        '<td>'+(r.prescriptions||0)+'</td><td>'+rDoc+'</td>'+
+      const rAU=r.patients>0?stPct(r.patients_au,r.patients):'—';
+      const rDoc=r.prescriptions>0?stPct(r.documented,r.prescriptions):'—';
+      h+='<tr><td>'+_ppsSecLabel(r.section)+'</td><td>'+(r.date_pps?esc(fmtDate(r.date_pps)):'')+'</td><td>'+esc(r.patients||0)+'</td>'+
+        '<td>'+esc(r.patients_au||0)+'</td><td>'+rAU+'</td><td>'+esc(r.iaam_found||0)+'</td>'+
+        '<td>'+esc(r.prescriptions||0)+'</td><td>'+rDoc+'</td>'+
         '<td class="act"><button onclick="editPPS('+_jsArg(r.id)+')">&#9998;</button><button onclick="delRec(\'pps\','+_jsArg(r.id)+')">'+ico('trash-2','solo')+'</button></td></tr>';
     });
-    h+='<tr class="pps-total"><td>TOTAL</td><td></td><td>'+totPat+'</td><td>'+totAU+'</td><td>'+auPct+'%</td>'+
-      '<td>'+totIAAM+'</td><td>'+totRx+'</td><td>'+docPct+'%</td><td></td></tr>';
+    h+='<tr class="pps-total"><td>TOTAL</td><td></td><td>'+totPat+'</td><td>'+totAU+'</td><td>'+stPct(totAU,totPat)+'</td>'+
+      '<td>'+totIAAM+'</td><td>'+totRx+'</td><td>'+stPct(totDoc,totRx)+'</td><td></td></tr>';
     h+='</tbody></table>';
   }
   h+='</div></div>';
-
-  // ── Grafic AU% per sectie (colapsabil) ──
-  if(data.length>0){
-    h+='<div class="ac-collapse-hdr ac-chart-hdr pps-mt16" onclick="_ppsChartOpen=!_ppsChartOpen;this.nextElementSibling.classList.toggle(\'open\');this.querySelector(\'.ac-arrow\').classList.toggle(\'open\');if(_ppsChartOpen)renderPPSChart()">'+
-      (isEN?'<span>'+ico('chart-column')+'AU% chart by ward</span><span class="ac-arrow':'<span>'+ico('chart-column')+'Grafic AU% per sectie</span><span class="ac-arrow')+(_ppsChartOpen?' open':'')+'">'+ico('chevron-right','solo')+'</span></div>'+
-      '<div class="ac-collapse-body'+(_ppsChartOpen?' open':'')+'"><div class="pn"><div class="pb">'+
-      '<canvas id="pps-chart-au" height="260"></canvas></div></div></div>';
-  }
 
   // ── Comparatie multi-an ──
   var years=[];
@@ -408,7 +444,7 @@ async function rPPS(el){
       // in sus = verde (inainte orice crestere era rosie, deci si imbunatatirea documentarii parea o problema)
       var arrow=function(cur,prv,upGood){if(cur==null||prv==null)return '';var c=+cur.toFixed(1),p=+prv.toFixed(1);if(c===p)return ' <span class="pps-mut">'+ico('arrow-right','solo')+'</span>';var up=c>p,good=upGood?up:!up;return ' <span class="'+(good?'sig-ok':'sig-bad')+'" title="'+(CFG.lang==='en'?(good?'Favourable trend':'Unfavourable trend'):(good?'Evolutie favorabila':'Evolutie nefavorabila'))+'">'+(up?'&#9650;':'&#9660;')+'</span>'};
       var pv=function(v){return v==null?'—':fnd(v,1)+'%'};
-      h+='<tr'+(y.year===A.year?' class="pps-cur"':'')+'><td>'+y.year+'</td><td>'+y.pat+'</td>'+
+      h+='<tr'+(y.year===A.year?' class="pps-cur"':'')+'><td>'+esc(y.year)+'</td><td>'+esc(y.pat)+'</td>'+
         '<td>'+pv(y.auPct)+arrow(y.auPct,prev?.auPct,false)+'</td>'+
         '<td>'+pv(y.iaamPct)+arrow(y.iaamPct,prev?.iaamPct,false)+'</td>'+
         '<td>'+pv(y.docPct)+arrow(y.docPct,prev?.docPct,true)+'</td></tr>';
@@ -417,37 +453,18 @@ async function rPPS(el){
   }
 
   el.innerHTML=h;
-  if(_ppsChartOpen&&data.length>0)setTimeout(()=>renderPPSChart(),100);
 }
 
-// ── Grafic AU% per sectie ──
-function renderPPSChart(){
-  var canvas=document.getElementById('pps-chart-au');if(!canvas)return;
-  if(A.charts.ppsAU){try{A.charts.ppsAU.destroy()}catch(e){}}
-  var el=document.getElementById('pc');
-  var rows=document.querySelectorAll('#pps-sec-tbl tbody tr');   // v13.96 (G-60) nu si randurile tabelului multi-an
-  var labels=[],values=[];
-  rows.forEach(tr=>{
-    var tds=tr.querySelectorAll('td');
-    if(tds.length>=5&&tds[0].textContent!=='TOTAL'){
-      labels.push(tds[0].textContent);
-      var v=parseFloat(tds[4].textContent);
-      values.push(isNaN(v)?0:v);
-    }
-  });
-  if(labels.length===0)return;
-  var avg=values.reduce((a,b)=>a+b,0)/values.length;
-  A.charts.ppsAU=new Chart(canvas,{type:'bar',data:{
-    labels:labels,
-    datasets:[{label:'AU%',data:values,backgroundColor:palA(pal('neutral'),.7),borderRadius:4}]
-  },options:{responsive:true,maintainAspectRatio:false,scales:{
-    y:{beginAtZero:true,max:100,title:palAxis(CFG.lang==='en'?'Patients on antimicrobials (AU%)':'Pacienti cu antimicrobiene (AU%)'),ticks:{color:pal('chart-text')},grid:{color:pal('chart-grid')}},
-    x:{ticks:{color:pal('chart-text'),maxRotation:45},grid:{display:false}}
-  },plugins:{
-    legend:{display:false},
-    annotation:{annotations:{avgLine:{type:'line',yMin:avg,yMax:avg,borderColor:pal('info'),borderWidth:2,borderDash:[6,4],
-      label:{display:true,content:(CFG.lang==='en'?'Mean: ':'Media: ')+avg.toFixed(1)+'%',position:'end',backgroundColor:pal('info-bg'),color:pal('info'),font:{size:PAL_FONT.small}}}}}
-  }}});
+// 1.2+ (graficele, 23.12.2026) - pacientii cu antibiotice pe sectii, sortate, cu „6 din 9” pe rand; marcajul = spitalul (total pacienti cu antibiotice /
+// total pacienti). Pana la 1.2 linia graficului era media procentelor sectiilor (35,9 %), nu procentul spitalului (33,5 %), iar barele se citeau din tabel.
+function _ppsAuChart(data,t,E){
+  var rows=data.filter(function(r){return +r.patients>0}).map(function(r){return {l:_ppsSecLabel(r.section,true),n:+r.patients_au||0,d:+r.patients}}).sort(function(a,b){return b.n/b.d-a.n/a.d||b.d-a.d});
+  if(!rows.length)return '';
+  var hp=t.au/t.pat*100,over=rows.filter(function(r){return r.n/r.d*100>hp}),top=rows[0],b=bmVal('pps','amu_prevalence');
+  var title=esc(top.l)+': '+chOf(top.n,top.d,E)+(E?' on antibiotics':' cu antibiotice')+(over.length>1?(E?'; '+over.length+' wards above the hospital':'; '+roNum(over.length,'sectii','sectie')+' peste spital'):'');
+  return '<div class="ch-card">'+chHead(title,E?'Patients on antibiotics on the survey day, by ward':'Pacienti cu antibiotice in ziua studiului, pe sectii',[{c:'ref',l:(E?'hospital ':'spitalul ')+stPct(t.au,t.pat)}])+
+    barList(rows.map(function(r){return {l:r.l,segs:[{n:r.n/r.d*100,c:r.n/r.d*100>hp?'neutral':'soft'}],v:esc(r.n)+(E?' of ':' din ')+esc(r.d)+' <small>('+stPct(r.n,r.d)+')</small>'}}),{max:100,ref:{v:hp,l:(E?'Hospital ':'Spitalul ')+stPct(t.au,t.pat)}})+
+    (b?'<p class="ch-note">'+esc(bmRefText('pps','amu_prevalence',E))+'</p>':'')+'</div>';
 }
 
 // ── Salvare metadata studiu PPS ──
@@ -869,9 +886,16 @@ async function _exportPPSWordLegacy(data,meta){
   children.push(wSp(40));
   children.push(wInfoBox(isEN?'This report is generated from manual data aggregated by ward. For a complete report (HAI by site, antibiograms, AWaRe), import the .mdb file from HelicsWin.Net.':'Acest raport este generat din date manuale agregate pe sectii. Pentru raport complet (HAI pe situri, antibiograme, AWaRe), importati fisierul .mdb din HelicsWin.Net.'));
   children.push(wSp(60));
+  // indicatorii studiului, ca in povestea paginii; fara numitor „—”
+  const _pp=(a,b)=>b>0?fnd(a/b*100,1)+' % ('+a+(isEN?' of ':' din ')+b+')':'—',WI=[5000,4026];
+  children.push(_rpT(WI,isEN?['Indicator','Value']:['Indicator','Valoare'],[
+    wTblRow([isEN?'HAI prevalence (HAI identified / patients surveyed)':'Prevalenta IAAM (IAAM identificate / pacienti evaluati)',_pp(totIA,totPat)],WI),
+    wTblRow([isEN?'Patients on antibiotics':'Pacienti cu antibiotice',_pp(totAU,totPat)],WI,true),
+    wTblRow([isEN?'Prescriptions with documented indication':'Prescriptii cu indicatie documentata',_pp(totDoc,totRx)],WI)]));
+  children.push(wSp(60));
   const WS=[3000,1500,1500,1500,1526];
   children.push(new Table({width:{size:9026,type:WidthType.DXA},columnWidths:WS,rows:[
-    wTblHead((isEN?['Ward','Patients','AU','HAI','Prescriptions']:['Sectie','Pacienti','AU','IAAM','Prescriptii']),WS),
+    wTblHead((isEN?['Ward','Patients','On antibiotics','HAI','Prescriptions']:['Sectie','Pacienti','Cu antibiotice','IAAM','Prescriptii']),WS),
     ...data.map((r,i)=>wTblRow([_ppsSecLabel(r.section,true),String(r.patients||0),String(r.patients_au||0),String(r.iaam_found||0),String(r.prescriptions||0)],WS,i%2===1,+r.iaam_found>0)),
     wTblRow([{text:'TOTAL',bold:true},{text:String(totPat),bold:true},{text:String(totAU),bold:true},{text:String(totIA),bold:true},{text:String(totRx),bold:true}],WS)
   ]}));
@@ -886,11 +910,11 @@ async function editPPS(id){
   openM(id?(isEN?'Edit PPS':'Editare PPS'):(isEN?'New PPS ward':'Sectie PPS Noua'),
     (isEN?'<div class="fr"><div class="fg"><label>Ward</label><select id="f-sec"><option value="">—</option>':'<div class="fr"><div class="fg"><label>Sectie</label><select id="f-sec"><option value="">—</option>')+secOptsGrouped(r.section)+'</select></div>'+
     (isEN?'<div class="fg"><label>PPS date</label><input type="date" id="f-dt" value="':'<div class="fg"><label>Data PPS</label><input type="date" id="f-dt" value="')+esc(r.date_pps||'')+'"></div></div>'+
-    (isEN?'<div class="fr3"><div class="fg"><label>No. of patients surveyed</label><input type="number" id="f-pat" value="':'<div class="fr3"><div class="fg"><label>Nr. pacienti evaluati</label><input type="number" id="f-pat" value="')+(r.patients||'')+'" min="0"></div>'+
-    (isEN?'<div class="fg"><label>Patients on antibiotics</label><input type="number" id="f-au" value="':'<div class="fg"><label>Pacienti cu antibiotice</label><input type="number" id="f-au" value="')+(r.patients_au||'')+'" min="0"></div>'+
-    (isEN?'<div class="fg"><label>HAI identified</label><input type="number" id="f-iaam" value="':'<div class="fg"><label>IAAM identificate</label><input type="number" id="f-iaam" value="')+(r.iaam_found||'')+'" min="0"></div></div>'+
-    (isEN?'<div class="fr"><div class="fg"><label>Total no. of AB prescriptions</label><input type="number" id="f-rx" value="':'<div class="fr"><div class="fg"><label>Nr. total prescriptii AB</label><input type="number" id="f-rx" value="')+(r.prescriptions||'')+'" min="0"></div>'+
-    (isEN?'<div class="fg"><label>Documented indication (no.)</label><input type="number" id="f-ddoc" value="':'<div class="fg"><label>Indicatie documentata (nr.)</label><input type="number" id="f-ddoc" value="')+(r.documented||'')+'" min="0"></div></div>'+
+    (isEN?'<div class="fr3"><div class="fg"><label>No. of patients surveyed</label><input type="number" id="f-pat" value="':'<div class="fr3"><div class="fg"><label>Nr. pacienti evaluati</label><input type="number" id="f-pat" value="')+esc(r.patients||'')+'" min="0"></div>'+
+    (isEN?'<div class="fg"><label>Patients on antibiotics</label><input type="number" id="f-au" value="':'<div class="fg"><label>Pacienti cu antibiotice</label><input type="number" id="f-au" value="')+esc(r.patients_au||'')+'" min="0"></div>'+
+    (isEN?'<div class="fg"><label>HAI identified</label><input type="number" id="f-iaam" value="':'<div class="fg"><label>IAAM identificate</label><input type="number" id="f-iaam" value="')+esc(r.iaam_found||'')+'" min="0"></div></div>'+
+    (isEN?'<div class="fr"><div class="fg"><label>Total no. of AB prescriptions</label><input type="number" id="f-rx" value="':'<div class="fr"><div class="fg"><label>Nr. total prescriptii AB</label><input type="number" id="f-rx" value="')+esc(r.prescriptions||'')+'" min="0"></div>'+
+    (isEN?'<div class="fg"><label>Documented indication (no.)</label><input type="number" id="f-ddoc" value="':'<div class="fg"><label>Indicatie documentata (nr.)</label><input type="number" id="f-ddoc" value="')+esc(r.documented||'')+'" min="0"></div></div>'+
     (isEN?'<div class="fg"><label>Notes / frequent antibiotics</label><textarea id="f-n" rows="3">':'<div class="fg"><label>Observatii / antibiotice frecvente</label><textarea id="f-n" rows="3">')+esc(r.notes||'')+'</textarea></div>',
   (isEN?'<button class="btn bo" onclick="safeCloseM()">Cancel</button><button class="btn bp" onclick="savePPS(':'<button class="btn bo" onclick="safeCloseM()">Anuleaza</button><button class="btn bp" onclick="savePPS(')+_jsArg(id||null)+(isEN?')">Save</button>':')">Salveaza</button>'));
   setTimeout(()=>{addDatePreview('f-dt');attachDirtyTracking()},50);
@@ -940,7 +964,7 @@ async function ppsShowIRDetails(){
 
   let html='<div class="ppsd-fs12-lh16">';
   html+='<div class="kg ppsd-mb12">'+
-    (isEN?'<div class="kc'+kcState('n')+'">'+kcIco('building')+'<div class="kl">HOSPITAL</div><div class="kv ppsd-fs16">':'<div class="kc'+kcState('n')+'">'+kcIco('building')+'<div class="kl">SPITAL</div><div class="kv ppsd-fs16">')+ir.hospital.code+'</div><div class="ks">'+ir.hospital.studyStart+' → '+ir.hospital.studyEnd+'</div></div>'+
+    (isEN?'<div class="kc'+kcState('n')+'">'+kcIco('building')+'<div class="kl">HOSPITAL</div><div class="kv ppsd-fs16">':'<div class="kc'+kcState('n')+'">'+kcIco('building')+'<div class="kl">SPITAL</div><div class="kv ppsd-fs16">')+esc(ir.hospital.code)+'</div><div class="ks">'+esc(ir.hospital.studyStart)+' → '+esc(ir.hospital.studyEnd)+'</div></div>'+
     (isEN?'<div class="kc'+kcState('n')+'">'+kcIco('users')+'<div class="kl">PATIENTS</div><div class="kv">':'<div class="kc'+kcState('n')+'">'+kcIco('users')+'<div class="kl">PACIENTI</div><div class="kv">')+ir.patients.length+'</div></div>'+
     '<div class="kc'+kcState('n')+'">'+kcIco('hash')+'<div class="kl">HAI</div><div class="kv">'+ir.hais.length+'</div></div>'+
     '<div class="kc'+kcState('n')+'">'+kcIco('users')+'<div class="kl">AMU</div><div class="kv">'+ir.amu.length+'</div></div></div>';
@@ -951,7 +975,7 @@ async function ppsShowIRDetails(){
   html+='</tbody></table>';
 
   html+=(isEN?'<h4 class="ppsd-m12_0_6">Resistance markers (ECDC Table II.6)</h4><div class="flex ppsd-dflex-g8-fwwrap">':'<h4 class="ppsd-m12_0_6">Markere rezistenta (ECDC Table II.6)</h4><div class="flex ppsd-dflex-g8-fwwrap">')+
-    PPS_MARKERS.map(function(m){var x=_mk[m.k];return '<div class="kpi" style="background:var(--bg);border:1px solid '+(x.pos>0?'var(--c-warn)':'var(--brd)')+';padding:6px 12px;border-radius:6px">'+m.sh+': <b>'+x.pos+'</b> / '+x.n+'</div>'}).join('')+'</div>'+
+    PPS_MARKERS.map(function(m){var x=_mk[m.k];return '<div class="kpi" style="background:var(--bg);border:1px solid '+(x.pos>0?'var(--c-warn)':'var(--brd)')+';padding:6px 12px;border-radius:6px">'+m.sh+': <b>'+esc(x.pos)+'</b> / '+esc(x.n)+'</div>'}).join('')+'</div>'+
     ppsMarkerIrNotes(_mk,isEN).map(function(t){return '<p class="pps-ir-note ppsd-m6_0_0-fs12-ctxtL">'+esc(t)+'</p>'}).join('');   // 0.42 H3
 
   html+=(isEN?'<h4 class="ppsd-m12_0_6">Top 10 prescribed antibiotics</h4><table class="dt"><thead><tr><th>Antibiotic</th><th>N</th></tr></thead><tbody>':'<h4 class="ppsd-m12_0_6">Top 10 antibiotice prescrise</h4><table class="dt"><thead><tr><th>Antibiotic</th><th>N</th></tr></thead><tbody>');
@@ -962,7 +986,7 @@ async function ppsShowIRDetails(){
   Object.entries(indDist).sort((a,b)=>b[1]-a[1]).forEach(([i,n])=>{html+='<div class="ppsd-p4_10-bgbg2-r4">'+i+': <b>'+n+'</b></div>'});
   html+='</div>';
 
-  html+=(isEN?'<p class="ppsd-mt12-fs11-ctxtL">IR schema: <code>':'<p class="ppsd-mt12-fs11-ctxtL">Schema IR: <code>')+ir._schema+'</code> · '+(isEN?'Source':'Sursa')+': <code>'+esc(_ppsSrcText(ir._source))+(isEN?'</code> · File: ':'</code> · Fisier: ')+esc(irRec._sourceFile||'')+'</p>';
+  html+=(isEN?'<p class="ppsd-mt12-fs11-ctxtL">IR schema: <code>':'<p class="ppsd-mt12-fs11-ctxtL">Schema IR: <code>')+esc(ir._schema)+'</code> · '+(isEN?'Source':'Sursa')+': <code>'+esc(_ppsSrcText(ir._source))+(isEN?'</code> · File: ':'</code> · Fisier: ')+esc(irRec._sourceFile||'')+'</p>';
   html+='</div>';
 
   openM((isEN?'PPS survey details — ':'Detalii studiu PPS — ')+A.year, html, (isEN?'<button class="btn bp" onclick="closeM()">Close</button>':'<button class="btn bp" onclick="closeM()">Inchide</button>'));

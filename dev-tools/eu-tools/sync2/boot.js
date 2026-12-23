@@ -29,5 +29,8 @@ module.exports=async function boot(distDir,port,demo,opts){
   await p.waitForLoadState('load');await p.waitForTimeout(1500);
   await p.waitForFunction(()=>typeof nav==='function'&&document.getElementById('app-mn')&&document.getElementById('app-mn').style.display!=='none',null,{timeout:20000});
   await p.waitForTimeout(1200);
+  // 1.3: mesajele cu drum (showGoNotice, ui.js) sunt o fereastra a aplicatiei, nu un alert(): intra in aceeasi lista, ca „notice: ...”
+  await p.exposeFunction('__noticeLog',t=>{dialogs.push('notice: '+t)});
+  await p.evaluate(()=>{if(typeof showGoNotice!=='function')return;const f=showGoNotice;window.showGoNotice=function(o){window.__noticeLog(o.text||'');return f.apply(this,arguments)}});
   return {b,ctx,p,srv,errors,dialogs,close:async()=>{await b.close();srv.close()}};
 };

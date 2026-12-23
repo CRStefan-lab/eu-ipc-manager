@@ -71,7 +71,7 @@ function _extractCfg0(c){
   return null;
 }
 
-const APP_VERSION='1.2';
+const APP_VERSION='1.3';
 // 0.40 M4 (D6) - limba unei seminte (lista de configurare creata o data, text pus intr-o inregistrare la aplicarea unui sablon) =
 // limba interfetei in momentul crearii, nu limba editiei. Editia RO (fara profil) ramane pe limba editiei, deci identica cu CPIAAM,
 // pana iese la M7. La incarcarea fisierului (CFG inca nedefinit, profile.js neincarcat) e limba editiei: asa porneste o instalare noua.
@@ -677,7 +677,8 @@ function ensureStandardIpcCategories(){
 }
 
 function getP(role){return CFG.personnel.find(p=>p.role===role)||{name:'—',title:''}}
-function getMgr(){var d=getP('director_medical');return d.name!=='—'?d:getP('manager')}
+// managerul e rolul „manager”; pana la 1.2 inclusiv iesea directorul medical, cand era completat, deci coperta si semnatura „MANAGER” purtau numele lui
+function getMgr(){return getP('manager')}
 function getCoord(){return getP('coordinator')}
 
 

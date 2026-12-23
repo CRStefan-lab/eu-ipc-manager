@@ -78,7 +78,7 @@ const fs = require('fs');
       for (const [k, sel, want] of [['hospital', '.tl-bar-h', 1], ['infection', '.tl-bar-i[onclick$=",2)"]', 2], ['antibiotics', '.tl-bar-i[onclick$=",5)"]', 5]]) {
         const loc = p.locator('.tl-row .tl-lane .tl-bar' + sel.replace(/^\.tl-bar/, '') + '[onclick*="' + ID + '"]').first();
         if (!(await loc.count())) { clicks[k] = null; check(false, 'click ' + k + ': bara lipseste'); continue }
-        const bb = await loc.boundingBox(); await p.mouse.click(bb.x + 1, bb.y + bb.height / 2); await p.waitForTimeout(600);
+        await loc.scrollIntoViewIfNeeded(); const bb = await loc.boundingBox(); await p.mouse.click(bb.x + 1, bb.y + bb.height / 2); await p.waitForTimeout(600);
         const st = await p.evaluate(() => ({ step: _iaamStep, open: document.getElementById('mov').classList.contains('sh'), active: (document.querySelector('.iw-nav .active, .iw-nav .iw-active, .iw-nav [class*=act]') || {}).textContent || '' }));
         clicks[k] = st; check(st.open && st.step === want, 'click ' + k + ': pasul ' + st.step + ' (asteptat ' + want + ')');
         await p.evaluate(() => closeM()); await p.waitForTimeout(200);

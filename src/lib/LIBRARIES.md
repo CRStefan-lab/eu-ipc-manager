@@ -34,7 +34,7 @@ apoi `node dev-tools/eu-tools/icons_js.js` (descarca pachetul, verifica integrit
 | `xlsx-0.20.3.full.min.js` | @e965/xlsx@0.20.3 | `dist/xlsx.full.min.js` | `cc015130aa8521e7f088f88898eba949ccdcbfb38df0bd129b44b7273c3a6f41` | Apache-2.0 |
 | lucide-static@1.48.0 | `sha512-ZUGgZ4rzlLfVbhN2Zi37TMrTaSpXAbWx6Y/xZxKSDLPiqxtTK7Mw2M+oBJa0gjV8p3+CWBHh48u+IC9+jKlUjA==` |
 | `mdb-reader.bundle.js` | mdb-reader@3.2.0 (bundle esbuild, v12.41) | — | `cb2da5db16b84cb0dc7ed8701ebb83e2ac134243af4c30c2e36d938335828607` | MIT |
-| `lucide-1.48.0-icons.js` | lucide-static@1.48.0 | `icons/*.svg (subset: icons_js.js)` | `8af050cdd7b5b780abd2f18ce4d7b285a3c6d3270091ce7c06a408ce37d86c9c` | ISC |
+| `lucide-1.48.0-icons.js` | lucide-static@1.48.0 | `icons/*.svg (subset: icons_js.js)` | `19108dd31e54f325bed0fcc2b564c649b68ddc33b5de45209419682a3c871308` | ISC |
 | `licenses/chart.js-4.4.1-LICENSE.md` | chart.js@4.4.1 | `LICENSE.md` | `5a0877ad6d818529be4f33009d0942cdf7e2ed7656156f4aba7308459a546030` | MIT |
 | `licenses/chartjs-plugin-annotation-3.0.1-LICENSE.md` | chartjs-plugin-annotation@3.0.1 | `LICENSE.md` | `868e144ac8fc605036f5a4403fd1007dcb70d69150619b95bc87c200bcbdb8c5` | MIT |
 | `licenses/file-saver-2.0.5-LICENSE.md` | file-saver@2.0.5 | `LICENSE.md` | `2d1d7a93b46e4274355ac2904428707c4ee47ee8c6029fa394ebf405648d3f63` | MIT |

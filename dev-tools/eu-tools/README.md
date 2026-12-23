@@ -496,6 +496,16 @@ node dev-tools/eu-tools/tl_click.js dist 3611 dev-tools/demo_data_en.json [--jso
 
 Geometria pe zile (`_tlPos`, `_tlRanges`, `_tlLane`, `_tlGrid`) are testele ei in `test_pure.js` („0.43 L”).
 
+## Randul salvat, prin click (1.3)
+
+`save_click.js` deschide, pe 17 liste (IAAM, Probe, ATP, UV, Focare, ICD, Expuneri, Instruire, Documente, PPS, Consum, Avizari, Biocide, Alerte XDR, Harta
+de risc, Audituri, Termene), prima inregistrare cu butonul ei, o salveaza si cere: un singur rand luminat (`sv-row`), pe ecran, mesajul cu bifa si fara
+explicatie. Apoi situatiile: proba noua, „Salveaza + Noua” de doua ori, alt an, filtru, grupa pliata, pagina fara lista, setari, „miscare redusa”, engleza.
+
+```bash
+node dev-tools/eu-tools/save_click.js dist 3601 1    # si 2, 3, in paralel; fara ultimul parametru, toate
+```
+
 ## Cifrele care se leaga intre pagini si documente (1.0, G0-a)
 
 `crossnum.js` citeste o captura a demo-ului englezesc (`capture.js` + `normcap.py`) si fisierul demo, si verifica pe 20 de indicatori (cazurile IAAM si
@@ -573,11 +583,39 @@ node dev-tools/eu-tools/bio_click.js dist 3881      # iese cu 1 daca pica ceva
 
 `dash_click.js` (refacerea vizuala, J3): dashboard-ul pe demo-ul englezesc, cu ceasul la 20.02.2027. W3: „Necesita atentie” are grupurile in
 ordinea fixa (termene depasite, documente expirate, avize de biocid expirate, avize care expira), al patrulea pe avertisment; numarul fiecarui
-grup = elementele lui (un rand de sablon numara aparitiile); titlul spune separat alarmele si avertismentele; fiecare „View” duce unde ducea;
-cu doar avertismente, caseta e pe avertisment.
+grup = elementele lui (un rand de sablon numara aparitiile); grupurile pliate la deschidere (1.3, dash_azi.js), un clic pe un nume duce unde ducea;
+cu doar avertismente, un singur grup. 1.3: ce s-a terminat apare bifat la intoarcere si pleaca la vizita urmatoare; „Personalizeaza” ascunde salutul. „Ward sheet” pe „By ward” deschide fisa sectiei in fereastra
+ei, pe o singura pagina A4 (PDF), fara nicio initiala de pacient.
 
 ```bash
 node dev-tools/eu-tools/dash_click.js dist 3901      # iese cu 1 daca pica ceva
+```
+
+`esc_probe.js` si `esc_static.js` (1.3): textul din date se afiseaza ca text, niciodata ca marcaj HTML:
+fiecare text salvat trece prin `esc()` acolo unde intra intr-un sir HTML, iar argumentele
+handlerelor prin `_jsArg()`. Functiile care intorc un nume (`rSec`, `rProbe`, `atbLabel`, `fmtDate`, `cpv`, `phDir`, `_team` ...) raman text simplu,
+pentru ca le folosesc si documentele Word: scaparea se face la locul de afisare.
+- `esc_static.js` (in suita, sub o secunda) citeste codul: orice functie de nume, `CFG.<cheie>` sau camp de text al inregistrarilor (dupa demo) pus
+  intr-un sir HTML fara `esc()`, si cand trece intai printr-o variabila locala. Semnaleaza si `esc()` pus unde nu e marcaj: in codul unui handler
+  (acolo `_jsArg`) sau intr-un mesaj (`confirm`, `showToast`, `logActivity`), unde s-ar vedea `&amp;`. Un loc fara text din date se trece in `OK`, cu motivul; o intrare ramasa fara loc in cod e si ea semnalata.
+- `esc_probe.js` (in afara suitei) e dovada in pagina: fiecare camp al fiecarui store si al configurarii poarta pe rand un semn inofensiv, apoi se
+  deschid paginile, filele, dialogurile, starile din `dlg_registry.js`, previzualizarile de import, paginile tiparibile,
+  cautarea, notificarile, jurnalul de activitate si mesajul „IAAM anterioara” din fisa.
+  Semnaleaza semnul ajuns element sau atribut, un handler inline care nu mai e JavaScript valid si `esc()` pus de doua ori.
+```bash
+node dev-tools/eu-tools/esc_static.js
+for i in 0 1; do node dev-tools/eu-tools/esc_probe.js dist 403$i --batch $i/2 --only pagini & done; wait     # la fel --only dialoguri
+node dev-tools/eu-tools/esc_probe.js dist 4032 --batch 0/1000 --only registru --demo demo_data_en.json --lang en
+node dev-tools/eu-tools/esc_probe.js dist 4032 --batch 0/1000 --only alte          # importuri, tiparibile, cautare, notificari
+node dev-tools/eu-tools/esc_probe.js dist 4032 --batch 0/1000 --profil --only pagini   # si textele profilului de tara
+```
+
+`cauta_click.js` (1.3): cautarea rapida din bara de sus (`cauta.js`), din tastatura si prin click, pe demo-ul englezesc. Numarul de pe fiecare rand
+(sectii, germeni, probe) = randurile listei deschise; formularele noi, setarile, sectiunile paginii Securitate; cardul nesalvat din Configurare se
+intreaba o data; baza neschimbata; bara nu capata un rand in plus intre 1920 si 390 px. Logica (`cqFind`, pura) e in `test_pure.js`.
+
+```bash
+node dev-tools/eu-tools/cauta_click.js dist 3991      # iese cu 1 daca pica ceva
 ```
 
 `iaam_click.js` (refacerea vizuala, J4a; W2): lista cazurilor IAAM pe demo-ul englezesc. Doua grupuri de pastile, Completare si MDR, cu toate valorile de
@@ -590,6 +628,8 @@ node dev-tools/eu-tools/iaam_click.js dist 3911      # iese cu 1 daca pica ceva
 
 `foc_click.js` (J4g): pagina Focare prin tastare reala in campul de cautare — focusul si cursorul raman in camp dupa fiecare litera, lista se filtreaza.
 Pe 1ab638f pica (campul pierde focusul dupa prima litera).
+De la 1.3 si focarul derulat zi cu zi (`foc_derulat.js`, `play.js`): oprit pe ultima zi, Play de la inceput cu masurile ascunse, Pauza, bara de timp din tastatura,
+textul unei zile, oprirea la schimbarea paginii.
 
 ```bash
 node dev-tools/eu-tools/foc_click.js dist 3931      # iese cu 1 daca pica ceva
@@ -686,6 +726,20 @@ de reconectare si X il scoate. Raportul de sincronizare e sintetic. Pe o copie f
 
 ```bash
 node dev-tools/eu-tools/sync_dlg_click.js dist 3706 dev-tools/demo_data_en.json en   # si „ro”; iese cu 1 daca pica ceva
+```
+
+`mig_used_click.js` (1.3): **backup CPIAAM pe un calculator unde aplicatia a fost deja folosita**, cu un fisier real (OPFS) legat: a doua fereastra
+deschisa (importul cere inchiderea ei) sau deschisa in timpul importului, o reconectare lenta terminata dupa import, un fisier care nu se poate scrie, un backup fara o categorie. Cinci browsere in paralel, ~30 s:
+`node dev-tools/eu-tools/mig_used_click.js dist <port> [windows|slow|locked|parts|own]`. Se ruleaza la orice schimbare in `impAll` / `syncUnlink`.
+
+`mig_guide_click.js` (1.3, 23.12.2026): **trecerea de la CPIAAM Management, prin click real.** Un backup CPIAAM incarcat din wizard si din Configurare
+deschide pasii (`showMigGuide`); „Creeaza fisierul” scrie un fisier nou, al aplicatiei, cu toate datele; un fisier de sincronizare CPIAAM ales din
+greseala e refuzat in fereastra aplicatiei (`showGoNotice`, nu `alert`), cu legatura spre Securitate si date, sectiunea 10, si nu e scris niciodata;
+numele fisierului CPIAAM venit din backup nu mai e retinut ca fisier de reconectat. In `sync2/boot.js` ferestrele astea apar in lista de dialoguri ca
+`notice: …`.
+
+```bash
+node dev-tools/eu-tools/mig_guide_click.js dist 3711 ro [dir-imagini]   # si „en”; iese cu 1 daca pica ceva
 ```
 
 `dlg_static.js`, `dlg_registry.js`, `dlg_geo.js`, `dlg_style_limits.json` (trecerea prin dialoguri, D0, 07.12.2026; conditiile 1–10 ale lui Fable, nota

@@ -43,6 +43,8 @@ function atpProteinLabel(code,isEN){
   var L={clean:['curat','No detectable protein'],caution:['atentie','Trace (borderline)'],fail:['proteine prezente','Protein detected']}[code];
   return L?L[isEN?1:0]:'—';
 }
+// rezultatul masurat, ca text: RLU sau starea proteinei (fisa sectiei, 1.3)
+function atpResultText(r,isEN){return atpTestType(r)==='protein'?atpProteinLabel(r.protein_result,isEN):r.rlu_value==null||r.rlu_value===''?'—':fn(+r.rlu_value)+' RLU'}
 // Verdictul unic: 'conform' | 'neconform'. repeat=true → verdictul retestului (null daca nu exista retest).
 // ATP: exact atpResult de azi. Proteine: clean = conform; caution si fail = neconform; cod necunoscut = null.
 function atpVerdict(r,repeat){
@@ -273,13 +275,9 @@ async function renderAtpSkel(isEN,type){
   const mx={};cols.forEach(c=>{mx[c.id]={};sections.forEach(x=>{mx[c.id][x.id]={total:0,nc:0}})});
   data.forEach(r=>{const c=mx[_atpKey(r)]&&mx[_atpKey(r)][r.section];if(c){c.total++;if(atpVerdict(r)==='neconform')c.nc++}});
   if(cols.length&&!lst){
-    h+='<div class="acs-mb14"><div class="ac-collapse-hdr ac-chart-hdr acs-cdef"><span class="acs-b7">'+(prot?(isEN?'Protein residue tests by sample type (initial reading)':'Teste de proteine pe tip de proba (citirea inițială)'):(isEN?'ATP tests by surface (initial reading)':'Teste ATP pe suprafete (citirea inițială)'))+'</span></div>'+
-      '<div class="ac-collapse-body open"><div class="acs-chartpb">'+
-      '<div class="ac-type-chart-box acs-chart220"><canvas id="ac-atp-chart"></canvas></div></div></div></div>';
-    const labels=cols.map(c=>sn(c)),of=function(c,fn){return data.filter(r=>_atpKey(r)===c.id&&fn(r)).length};
-    const sets=prot?[[isEN?'No detectable protein':'Curat',cols.map(c=>of(c,r=>r.protein_result==='clean')),'ok'],[isEN?'Trace (borderline)':'Atenție',cols.map(c=>of(c,r=>r.protein_result==='caution')),'warn'],[isEN?'Protein detected':'Proteine prezente',cols.map(c=>of(c,r=>r.protein_result==='fail')),'alarm']]:
-      [[isEN?'Compliant':'Conforme',cols.map(c=>of(c,r=>atpVerdict(r)==='conform')),'ok'],[isEN?'Non-compliant':'Neconforme',cols.map(c=>of(c,r=>atpVerdict(r)==='neconform')),'alarm']];
-    setTimeout(function(){_atpRenderChart(labels,sets,isEN)},50);
+    var ca={};if(prot)data.forEach(function(r){if(atpIsCaution(r)){var k=_atpKey(r);ca[k]=(ca[k]||0)+1}});
+    h+=_acTypeChart(acTypeRows(cols,sections,mx,ca),{sub:prot?(isEN?'Protein residue tests by sample type (initial reading)':'Teste de proteine pe tip de proba (citirea inițială)'):(isEN?'ATP tests by surface (initial reading)':'Teste ATP pe suprafete (citirea inițială)'),
+      w:prot?['tipurile de proba','sample types']:['suprafete','surfaces'],go:'_atpTypeGo'},isEN);
   }
   // ── 4. matricea sectie × coloana ──
   if(sections.length&&cols.length&&!lst)h+=_acMatrixBlock({isEN:isEN,title:K.mxTitle(isEN),cols:cols,sections:sections,matrix:mx,
@@ -303,13 +301,13 @@ async function renderAtpSkel(isEN,type){
       const n=_autoPage*AC_PAGE_SIZE+i+1;
       // proteine: coloana „Kit” = lotul si citirea kitului (campul editiei EU, 0.37 D), cate un rand fiecare; in fila proteinelor cuvantul
       // „Protein residue” de pe fiecare rand (coloana „Test” din vederea comuna) nu spune nimic, deci lipseste
-      if(prot)h+='<tr><td>'+n+'</td><td>'+fmtDate(r.date)+'</td><td class="acs-xs">'+esc(r.reg_number||'—')+'</td>'+
+      if(prot)h+='<tr><td>'+n+'</td><td>'+esc(fmtDate(r.date))+'</td><td class="acs-xs">'+esc(r.reg_number||'—')+'</td>'+
         '<td class="acs-xsnw">'+(r.kit_lot?(isEN?'lot ':'lot ')+esc(r.kit_lot):'—')+(r.kit_reading?'<div class="acs-mut">'+(isEN?'reading ':'citire ')+esc(r.kit_reading)+'</div>':'')+'</td>'+
-        '<td>'+rSec(r.section)+'</td><td>'+esc(atpSampleName(r))+'</td>'+det(r)+
+        '<td>'+esc(rSec(r.section))+'</td><td>'+esc(atpSampleName(r))+'</td>'+det(r)+
         '<td>'+_atpProtChip(r.protein_result)+'</td><td>'+_atpBadge(r)+'</td>'+
         // retestul: starea kitului si verdictul ei in aceeasi celula (doua coloane ar lati tabelul peste pagina la 1366 px)
         '<td>'+(r.protein_repeat?_atpProtChip(r.protein_repeat)+' '+_atpBadge(r,true):'—')+'</td>'+act(r)+'</tr>';
-      else h+='<tr><td>'+n+'</td><td>'+fmtDate(r.date)+'</td><td class="acs-xs">'+esc(r.reg_number||'—')+'</td><td>'+rSec(r.section)+'</td>'+
+      else h+='<tr><td>'+n+'</td><td>'+esc(fmtDate(r.date))+'</td><td class="acs-xs">'+esc(r.reg_number||'—')+'</td><td>'+esc(rSec(r.section))+'</td>'+
         '<td>'+esc(atpSampleName(r))+' <span class="acs-sub">(≤'+atpThreshold(r.surface_type)+')</span></td>'+det(r)+
         '<td><strong>'+esc(r.rlu_value)+'</strong></td><td>'+_atpBadge(r)+'</td><td>'+(r.rlu_repeat!=null&&r.rlu_repeat!==''?'<strong>'+esc(r.rlu_repeat)+'</strong>':'—')+'</td><td>'+(atpHasRepeat(r)?_atpBadge(r,true):'—')+'</td>'+act(r)+'</tr>';
     });
@@ -328,15 +326,7 @@ function _atpProtLegend(isEN,prot){
   '</div>';
   return h;
 }
-function _atpRenderChart(labels,sets,isEN){
-  const canvas=document.getElementById('ac-atp-chart');if(!canvas)return;
-  if(window._acAtpChart){try{window._acAtpChart.destroy()}catch(e){}window._acAtpChart=null}
-  const box=canvas.parentNode;
-  if(!chartOrEmpty(canvas,chartHasData([].concat.apply([],sets.map(s=>s[1]))))){box.style.height='auto';return}
-  box.style.height=Math.max(220,labels.length*24+80)+'px';
-  window._acAtpChart=new Chart(canvas,{type:'bar',data:{labels,datasets:sets.map(s=>({label:s[0],data:s[1],backgroundColor:palA(pal(s[2]),.45)}))},
-    options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,scales:{x:{stacked:true,title:palAxis(isEN?'Tests':'Teste'),ticks:{precision:0},grid:{display:false}},y:{stacked:true,grid:{display:false},ticks:{autoSkip:false}}}}});
-}
+function _atpTypeGo(id){_atpFiltClear();_atpFilters.surface=id;_autoPage=0;_acView='lst';return render()}
 
 async function editAtp(id,typ){
   const isEN=CFG.lang==='en';
@@ -350,7 +340,7 @@ async function editAtp(id,typ){
   // v13.62 - optiune goala + validare la salvare (vezi istoricul: o suprafata aleasa tacit dadea alt prag).
   // v14.18 - suprafetele (cu prag RLU) sunt doar ale ATP-ului; proteinele aleg tipul probei (lista microbiologica, fara
   // apa / aer / teste biologice). Un tip deja salvat pe test ramane in lista la editare, chiar daca intre timp a iesit din ea.
-  const surfOpts='<option value="">—</option>'+surfaces.map(s=>'<option value="'+esc(s.id)+'"'+(r.surface_type===s.id?' selected':'')+'>'+esc(s.name)+(isEN?' (threshold ≤':' (prag ≤')+s.threshold+' RLU)</option>').join('');
+  const surfOpts='<option value="">—</option>'+surfaces.map(s=>'<option value="'+esc(s.id)+'"'+(r.surface_type===s.id?' selected':'')+'>'+esc(s.name)+(isEN?' (threshold ≤':' (prag ≤')+esc(s.threshold)+' RLU)</option>').join('');
   const ptList=atpProtProbeTypes().slice();
   if(r.probe_type&&!ptList.some(p=>p.id===r.probe_type))ptList.push({id:r.probe_type,name:rProbe(r.probe_type)});
   const ptOpts='<option value="">—</option>'+ptList.map(p=>'<option value="'+esc(p.id)+'"'+(r.probe_type===p.id?' selected':'')+'>'+esc(p.name)+'</option>').join('');
@@ -360,7 +350,7 @@ async function editAtp(id,typ){
     '<div class="fr"><div class="fg"><label>'+(isEN?'Test type':'Tipul testului')+'</label><select id="f-atp-type" onchange="_atpTypeToggle()">'+
       '<option value="atp"'+(type==='atp'?' selected':'')+'>ATP ('+(isEN?'bioluminescence, RLU':'bioluminescență, RLU')+')</option>'+
       '<option value="protein"'+(type==='protein'?' selected':'')+'>'+(isEN?'Protein residue test (colorimetric)':'Test rapid de proteine (culoare)')+'</option></select></div>'+
-    '<div class="fg"><label>'+(isEN?'Date':'Data')+'</label><input type="date" id="f-atp-date" value="'+(r.date||'')+'"></div></div>'+
+    '<div class="fg"><label>'+(isEN?'Date':'Data')+'</label><input type="date" id="f-atp-date" value="'+esc(r.date||'')+'"></div></div>'+
     '<div class="fr"><div class="fg"><label>'+(isEN?'Ward':'Secția')+'</label><select id="f-atp-sec"><option value="">—</option>'+secOptsGrouped(r.section)+'</select></div>'+
     '<div class="fg" id="f-atp-surf-box"'+(type==='atp'?'':' style="display:none"')+'><label>'+(isEN?'Surface type':'Tip suprafață')+'</label><select id="f-atp-surf" onchange="updateAtpResult()">'+surfOpts+'</select></div>'+
     '<div class="fg" id="f-atp-ptype-box"'+(type==='protein'?'':' style="display:none"')+'><label>'+(isEN?'Sample type':'Tip probă')+'</label><select id="f-atp-ptype">'+ptOpts+'</select></div></div>'+
@@ -443,7 +433,7 @@ async function saveAtp(id){
 // (tipul testului, data, sectia, suprafata, nr. de inregistrare, lotul kitului); se golesc citirea / culoarea si retestul.
 async function saveAtpAndNew(){
   const rec=await _collectAtpRec(null);if(!rec)return;
-  await pt('atp',rec);_atpLog(null,rec);toastSaved();
+  await pt('atp',rec);_atpLog(null,rec);toastSaved(true);
   const keep={type:rec.test_type,date:rec.date,sec:rec.section,surf:rec.surface_type||'',ptype:rec.probe_type||'',reg:rec.reg_number||'',lot:rec.kit_lot||''};
   closeM();render();
   setTimeout(()=>{editAtp(null);setTimeout(()=>{const s=(i,val)=>{const el=document.getElementById(i);if(el)el.value=val};
@@ -496,7 +486,7 @@ function editAtpSurfaces(){
   // devenea retroactiv conforma, in tabel, in KPI si in raport.
   let rows=surfaces.map((s,i)=>
     '<tr data-sid="'+esc(s.id)+'"><td><input value="'+esc(s.name)+'" id="ats-n-'+i+'" class="atpd-w100p"></td>'+
-    '<td><input type="number" value="'+s.threshold+'" id="ats-t-'+i+'" class="atpd-w80" min="0"></td>'+
+    '<td><input type="number" value="'+esc(s.threshold)+'" id="ats-t-'+i+'" class="atpd-w80" min="0"></td>'+
     '<td><button onclick="this.closest(\'tr\').remove();markFormDirty()" title="'+T('btn_delete')+'" class="atpd-calarm-bgnone-bdnone-curpointer-fs1">'+ico('trash-2','solo')+'</button></td></tr>'
   ).join('');
   openM(isEN?'Configure ATP Surfaces':'Configurare Suprafete ATP',

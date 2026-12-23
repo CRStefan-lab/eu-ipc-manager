@@ -199,11 +199,19 @@ const rowText = (p, needle) => p.evaluate(n => { const tr = [...document.querySe
       await p.evaluate(() => { A.year = 2026; }); await goAuto(p, 'micro', 'prezentare');
     }
 
-    // ── A4: graficul pe tip de proba arata toate etichetele ──
-    if (!(await p.evaluate(() => { const c = document.querySelector('#app-mn canvas'); return !!(c && Chart.getChart(c)); }))) { await p.click('#app-mn [onclick="toggleAutoChart()"]'); await p.waitForTimeout(800); }
-    const ax = await p.evaluate(() => { const c = document.querySelector('#app-mn canvas'); const ch = c && Chart.getChart(c); if (!ch) return null;
-      const s = Object.values(ch.scales).find(x => x.type === 'category'); return s ? { cat: s.getLabels().length, shown: s.ticks.length } : null; });
-    ok('A4 graficul pe tip de proba: fiecare tip are eticheta (0.38 P1)', ax ? ax.shown + '/' + ax.cat : 'graficul lipseste', ax ? ax.cat + '/' + ax.cat : '-');
+    // ── A4 / 1.2+ (graficele): barele pe tip de proba — neconformele si totalul de pe rand sunt cele din registru; click pe rand = Lista filtrata ──
+    const bars = await p.evaluate(async () => { const by = {}; (await ga('autocontrol')).filter(r => r.year === 2026).forEach(r => { const q = by[rProbe(r.probe_type)] = by[rProbe(r.probe_type)] || [0, 0]; q[1]++; if (r.result !== 'conform') q[0]++; });
+      const rows = [...document.querySelectorAll('#app-mn .ch-card:not(.plc) button.chl-r')].map(b => { const m = b.querySelector('.chl-v').innerText.match(/(\d+)\s*(?:of|din)\s*(\d+)/); return [b.querySelector('.chl-l').innerText.trim(), +m[1], +m[2]]; });
+      return { n: rows.length, bad: rows.filter(r => { const q = by[r[0]]; return !q || q[0] !== r[1] || q[1] !== r[2]; }).map(r => r.join(' ')).join('; ') }; });
+    ok('A4 barele pe tip de proba: neconforme si total ca in registru, pe fiecare rand (' + bars.n + ')', [bars.n > 5, bars.bad], [true, '']);
+    // Play: porneste oprit pe ultima zi; Deruleaza misca bara de timp si desenul; Pauza le opreste
+    const play = await p.evaluate(async () => { const q = s => document.querySelector('#ac-play ' + s), dots = () => document.querySelectorAll('#ac-play-g circle').length, w = ms => new Promise(r => setTimeout(r, ms));
+      if (!q('.ply-b')) return null; const all = dots(), end = q('.ply-r').value === q('.ply-r').max; q('.ply-b').click(); await w(700); const v1 = +q('.ply-r').value, d1 = dots(); q('.ply-b').click(); await w(150); const v2 = +q('.ply-r').value; await w(300);
+      const same = +q('.ply-r').value === v2; q('.ply-r').value = q('.ply-r').max; q('.ply-r').dispatchEvent(new Event('input')); return [end, v1 > 0 && v1 < +q('.ply-r').max, d1 < all, same, dots() === all]; });
+    ok('Play pe Autocontrol: oprit pe ultima zi, porneste, Pauza opreste, bara de timp duce la capat', play, [true, true, true, true, true]);
+    await p.click('#app-mn .ch-card:not(.plc) button.chl-r'); await p.waitForTimeout(600);
+    ok('1.2+: click pe un rand al graficului deschide Lista cu tipul ales', await p.evaluate(() => [_acView, !!_autoProbeFilters.type]), ['lst', true]);
+    await p.evaluate(() => _acFiltClear()); await goAuto(p, 'micro', 'prezentare'); await p.waitForTimeout(400);
 
     // ── P1b: celulele de stare se deosebesc intre ele (ΔE CIE76 >= 15 intre oricare doua: ok, warn, alarm, gol), in ambele teme ──
     for (const th of ['light', 'dark']) {
@@ -265,7 +273,7 @@ const rowText = (p, needle) => p.evaluate(n => { const tr = [...document.querySe
       await figClick(p, 1);
       await covCheck(p, 'P5 UV acoperirea');
       ok('P5 UV: graficul pe suprafete si matricea sectie × suprafata sunt pe pagina; matricea incape (A5)', await p.evaluate(() => { const m = document.querySelector('#app-mn .ac-matrix');
-        return [!!window._acUvChart, !!m && m.scrollWidth <= m.clientWidth + 2]; }), [true, true]);
+        return [!!document.querySelector('#app-mn .ch-card:not(.plc) .chl-r'), !!m && m.scrollWidth <= m.clientWidth + 2]; }), [true, true]);
       await p.evaluate(() => { const c = document.querySelector('#app-mn .ac-matrix td.ac-cell-c'); if (c) c.scrollIntoView({ block: 'center' }); });
       const uw = await p.evaluate(() => { const c = document.querySelector('#app-mn .ac-matrix td.ac-cell-c'); const m = c.getAttribute('onclick').match(/_uvCellFilter\("([^"]*)","([^"]*)"\)/);
         return { surf: _cfgItemName(CFG.uv_surface_types, m[1]), sec: rSec(m[2]), n: +c.innerText.replace(/\D/g, '') }; });
@@ -444,15 +452,15 @@ const rowText = (p, needle) => p.evaluate(n => { const tr = [...document.querySe
       ok('P6 cifra goala -> fila familiei si dialogul primei inregistrari', await p.evaluate(() => [_autoType, document.getElementById('mov').classList.contains('sh')]), ['micro', true]);
       await p.evaluate(() => { closeM(); A.year = 2026; }); await p.waitForTimeout(300);
       // P8: randurile ATP / proteine / UV de pe dashboard deschid fila familiei (dashboard 14.12.2026: randurile din „Perioada aceasta” au iesit;
-      // raman cele din „Autocontrol pe metode”, vederea „Situatia”, click pe rand)
+      // 1.3: numele din tabelul „Situatiei”)
       const go = [];
       for (const k of ['atp', 'prot', 'uv']) {
         await p.evaluate(() => { CFG.dash_view = 'situatia'; nav('dashboard') }); await p.waitForTimeout(1200);
-        const ok1 = await p.evaluate(k => { const a = document.querySelector('#app-mn .acm-row[onclick=\'_acGoFam("' + k + '")\']'); if (!a) return false; a.click(); return true; }, k);
+        const ok1 = await p.evaluate(k => { const a = document.querySelector('#app-mn .sit-tb tr[data-k="' + k + '"] a'); if (!a) return false; a.click(); return true; }, k);
         await p.waitForTimeout(1000);
         go.push(ok1 ? await p.evaluate(() => A.page + '/' + _autoType + '/' + !!document.querySelector('#app-mn .ac-st')) : 'lipsa');
       }
-      ok('P8 dashboard („Situatia”): randul ATP / proteine / UV din „Autocontrol pe metode” -> fila familiei (nu pagina principala)', go, ['autocontrol/atp/true', 'autocontrol/prot/true', 'autocontrol/uv/true']);
+      ok('P8 dashboard („Situatia”): numele ATP / proteine / UV din tabel -> fila familiei (nu pagina principala)', go, ['autocontrol/atp/true', 'autocontrol/prot/true', 'autocontrol/uv/true']);
     }
 
     // ── A11: o suprafata UV stearsa din configurare, in modul englez; la P5 regula CPIAAM 14.21 (_cfgItemName): un id disparut (forma

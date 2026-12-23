@@ -25,7 +25,9 @@
    #0F172A dupa luminanta, regula palOnData: alb pe --m3 deschis ar avea 3,79:1), --mN-ink (eticheta „MN” pe nuanta casetei: --mN, in afara de
    --m3 deschis, 80 % --m3 + 20 % --txt, 4,73:1 in loc de 3,46:1); --brd-on-tint: chenarul butoanelor stinse pe nuanta unui moment (70 %
    --brd-strong, 30 % --txt; minimul pe cele cinci nuante 4,50:1 deschis, 4,70:1 intunecat, cu --brd-strong 2,93 / 2,83). Cele scrise cu var() /
-   color-mix() se repeta in .dark: o variabila din :root se calculeaza pe <html>, iar .dark sta pe body. */
+   color-mix() se repeta in .dark: o variabila din :root se calculeaza pe <html>, iar .dark sta pe body.
+   1.3 - --sky-*: cerul salutului de pe dashboard „Astazi” (dash_azi.js), pe partile zilei, si bara lucrurilor la zi. E un desen, nu o stare: nu se
+   folosesc in alta parte. Cerul de noapte e si cerul modului intunecat, deci nu au pereche in .dark. */
 :root{--c-neutral:#12354E;--c-ok:#1A7F5A;--c-warn:#B7791F;--c-warn-ink:#92600F;--c-alarm:#C2410C;--c-info:#2563B0;--c-nodata:#6B7673;
 --c-neutral-bg:#E4EEF1;--c-neutral-line:#A5C8D1;--c-ok-bg:#EFF8F3;--c-warn-bg:#FCF5E6;--c-alarm-bg:#FDF1EC;--c-info-bg:#EDF2FA;--c-nodata-bg:#FAFBFB;
 --c-ok-cell:#D5F6DC;--c-warn-cell:#FEE1B8;--c-alarm-cell:#F9D4D0;
@@ -38,7 +40,10 @@
 --m1:#1565C0;--m1-bg:#E3F2FD;--m2:#2E7D32;--m2-bg:#E8F5E9;--m3:#E65100;--m3-bg:#FFF3E0;--m4:#6A1B9A;--m4-bg:#F3E5F5;--m5:#00695C;--m5-bg:#E0F2F1;
 --m1-on:#FFFFFF;--m2-on:#FFFFFF;--m3-on:#0F172A;--m4-on:#FFFFFF;--m5-on:#FFFFFF;
 --m1-ink:var(--m1);--m2-ink:var(--m2);--m3-ink:#BB480B;--m4-ink:var(--m4);--m5-ink:var(--m5);
---brd-on-tint:color-mix(in srgb,var(--brd-strong) 70%,var(--txt))}
+--brd-on-tint:color-mix(in srgb,var(--brd-strong) 70%,var(--txt));
+--sky-a:#DCEBFA;--sky-b:#F4F8FC;--sky-dawn-a:#FCE6DA;--sky-dawn-b:#EAF2FB;--sky-dusk-a:#E6DDF3;--sky-dusk-b:#FCEBDD;--sky-night-a:#13213F;--sky-night-b:#273A63;
+--sky-g1:rgba(196,167,240,.30);--sky-g2:rgba(140,220,210,.34);--sky-g3:rgba(255,190,170,.28);--sky-sun:#FFC857;--sky-moon:#F4E9C8;--sky-cloud:#FFFFFF;--sky-night-txt:#F2F6FC;--sky-night-txt2:#BECBE0;
+--sky-bar:linear-gradient(90deg,#5B8DEF,#8E7CF0 45%,#2FB7A3)}
 .dark{--c-neutral:#A5C8D1;--c-ok:#6EE7B7;--c-warn:#FCD34D;--c-warn-ink:#FCD34D;--c-alarm:#FDA47A;--c-info:#93C5FD;--c-nodata:#A8B4C4;
 --c-neutral-bg:#18344A;--c-neutral-line:#2B4A60;--c-ok-bg:#123528;--c-warn-bg:#3A2E0E;--c-alarm-bg:#3B1D14;--c-info-bg:#172A45;--c-nodata-bg:#222C3A;
 --c-ok-cell:#212F25;--c-warn-cell:#3B2906;--c-alarm-cell:#3D2624;
@@ -108,26 +113,33 @@ body{font-family:var(--f);font-size:14px;line-height:1.5;background:var(--bg);co
    chevronul devine teal, iar cand grupul e pliat contorul apare ca pastila — se vede cate
    module s-au ascuns. Spatierea verticala rămâne aceeasi (10+5+5 = fostul 14+6). */
 .ns.nsg{display:flex;align-items:center;gap:7px;cursor:pointer;user-select:none;
-  margin:6px 2px 0;padding:4px 8px;border-radius:6px;
+  margin:6px 0 2px;padding:4px 8px;border-radius:6px;
+  color:var(--sb-txt);background:var(--sb-hover-soft);
   transition:color .15s,background .15s}
-.ns.nsg:hover{color:var(--sb-txt);background:var(--sb-hover-soft)}
+.ns.nsg:hover{background:var(--sb-count-hover)}
 /* v0.11 - numele grupului pe un singur rand („HYGIENE & ENVIRONMENT” se rupea in engleza) */
 .ns.nsg>span[data-t]{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .ns.nsg{letter-spacing:.02em}   /* 1.0+ J1b - la 12 px / 700 spatierea de .9px taia „HYGIENE & ENVIRONMENT” (masurat); .02em il lasa pe un rand */
 .ns.nsg:focus-visible{outline:2px solid var(--sb-label);outline-offset:1px}
 .ns-chev{display:inline-flex;align-items:center;justify-content:center;flex:0 0 13px;
-  width:13px;height:13px;color:var(--sb-label);
-  transition:transform .18s,color .15s}
+  width:13px;height:13px;color:var(--sb-txt);
+  transition:transform .18s}
 .ns-chev svg{width:13px;height:13px;display:block}
-.ns.nsg:hover .ns-chev{color:var(--sb-txt)}
 .ns.nsg.open .ns-chev{transform:rotate(90deg)}
-.ns-count{margin-left:auto;font-size:11px;font-weight:700;color:var(--sb-label);
+.ns-count{margin-left:auto;font-size:11px;font-weight:700;color:var(--sb-txt);
   background:var(--sb-count);border-radius:9px;padding:1px 6px;line-height:1.5;
   transition:opacity .15s}
-.ns.nsg:hover .ns-count{color:var(--sb-txt);background:var(--sb-count-hover)}
+.ns.nsg:hover .ns-count{background:transparent}
 /* Grup deschis: contorul devine invizibil dar isi pastreaza locul, ca antetul sa nu salte. */
 .ns.nsg.open .ns-count{opacity:0}
 .ni.ni-hidden{display:none}
+/* 1.3 - categoria si paginile ei se deosebesc dintr-o privire (cererea userului, 23.12.2026): titlul categoriei pe o banda, cu textul
+   intreg al meniului (inainte --sb-label, mai sters decat paginile de sub el); paginile intrate spre dreapta, putin mai mici, prinse de o linie
+   verticala pana la ultima. Dashboard si Configurare nu tin de o categorie, deci raman la margine. */
+.ni[data-grp]{position:relative;margin-left:22px;font-size:13px}
+.ni[data-grp] svg{width:16px;height:16px}
+.ni[data-grp]::before{content:"";position:absolute;left:-8px;top:0;bottom:0;width:1px;background:var(--sb-label);opacity:.5}
+.ni[data-grp].a::before{left:-11px}   /* randul ales are 3 px de bordura: linia ramane dreapta */
 .ns-sep{height:1px;background:var(--sb-line);margin:10px 12px 4px}
 /* v13.59 - blocul Ajutor/Manual/Versiuni/Despre: navigatie, deci NU intra in .sb-f estompat */
 .sb-help{display:grid;grid-template-columns:1fr 1fr;gap:2px;padding:8px 10px;border-top:1px solid var(--sb-line);flex-shrink:0}
@@ -143,6 +155,7 @@ body{font-family:var(--f);font-size:14px;line-height:1.5;background:var(--bg);co
    inaccesibile: nu ai pe ce da click ca sa le redeschizi. Acolo se afiseaza toate. */
 .sb-mini .ni.ni-hidden{display:flex}
 .sb-mini .ns-sep{margin:6px 4px}
+@media(min-width:481px){.sb-mini .ni[data-grp]{margin-left:0}.sb-mini .ni[data-grp]::before{display:none}.sb-mini .ni[data-grp] svg{width:18px;height:18px}}
 .sb-f{padding:10px 16px;border-top:1px solid var(--sb-line);font-size:11px;color:var(--sb-dim);line-height:1.5;opacity:.6;transition:opacity .2s}
 .sb-f:hover{opacity:1}
 
@@ -199,9 +212,7 @@ body{font-family:var(--f);font-size:14px;line-height:1.5;background:var(--bg);co
    Pe el nu apare nicio culoare de stare (decizia userului, 02.12.2026): tot textul e --onAccent, iar starea o spun simbolul si cuvintele.
    Clasa exista din J1; o pune pe un card abia grupul paginii lui. */
 .kc.k-main{background:var(--c-neutral);border-color:var(--c-neutral)}
-.kc.k-main,.kc.k-main :is(.kv,.ks,.ks *,.kv *,.kpi-trend){color:var(--onAccent)!important}
-/* 1.0+ J3 - sparkline-ul de pe cardul plin: linia in culoarea cardului (altfel ar fi neutru pe neutru); starea o spune comparatia, in cuvinte */
-.kc.k-main .sparkline polyline{stroke:var(--onAccent)}
+.kc.k-main,.kc.k-main :is(.kv,.ks,.ks *,.kv *){color:var(--onAccent)!important}
 .kc.k-main .kl{color:color-mix(in srgb,var(--onAccent) 85%,var(--c-neutral))}
 .kc.k-main>.kc-ico{background:color-mix(in srgb,var(--onAccent) 16%,var(--c-neutral));color:var(--onAccent)}
 .kc.k-main .dot{background:var(--onAccent)}
@@ -338,7 +349,6 @@ details.expl:not([open])>summary{margin-bottom:0!important}
    fixa, randurile grupate pe structuri, celula aleasa conturata */
 button.kc{font:inherit;color:inherit;text-align:left;width:100%;margin:0;border-top:0;border-right:0;border-bottom:0}
 .kc[aria-pressed="true"]{box-shadow:0 0 0 2px var(--c-info)}
-.kc .kgo{margin-top:6px;font-size:12px;font-weight:600;color:var(--c-info)}
 .ac-chips{margin:-4px 0 14px}
 .ac-filters.ac-f-row .fg{min-width:108px;flex:1 1 0}   /* perioada + sapte filtre pe un rand la 1366 px */
 .ac-chip{display:inline-flex;align-items:center;gap:4px;background:var(--c-info-bg);color:var(--c-info);border-radius:999px;padding:2px 3px 2px 10px;font-size:12px;font-weight:600}
@@ -362,7 +372,11 @@ button.kc{font:inherit;color:inherit;text-align:left;width:100%;margin:0;border-
 .ac-sub{font-size:13px;color:var(--txtL);margin:-6px 0 10px}
 /* Probe 2026-12-13 (P2): randul vederilor Situatia / Lista; (P3) povestea modulului, forma C2: textul in stanga, patru cifre in dreapta */
 #app-mn .ac-view{margin:4px 0 12px}
-#app-mn .ac-st{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:28px;align-items:start;background:var(--card);border:1px solid var(--brd);border-radius:var(--rL);padding:20px 22px;margin-bottom:16px}
+/* 1.3 (cererea userului, 23.12.2026) - caseta cu poveste are lumina calda a salutului de pe „Astazi” (--sky-g*), mai stinsa, peste --card, deci urmeaza
+   tema; cifrele stau pe placi translucide. Contrast: --card simplu, ca salutul. Intrarea (.st-in, stIntro din ui.js): o data pe pagina, la prima deschidere. */
+#app-mn .ac-st{--st-k:100%;--st-a:color-mix(in srgb,var(--sky-a) 26%,var(--card));display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:28px;align-items:start;position:relative;isolation:isolate;background:linear-gradient(100deg,var(--st-a),var(--card) 70%);border:1px solid var(--brd);border-radius:16px;padding:22px 24px;margin-bottom:16px}
+#app-mn .ac-st::before{content:'';position:absolute;inset:0;z-index:-1;border-radius:15px;pointer-events:none;background:radial-gradient(38% 130% at 76% 0%,color-mix(in srgb,var(--sky-g1) var(--st-k),transparent),transparent 72%),radial-gradient(34% 120% at 100% 45%,color-mix(in srgb,var(--sky-g3) var(--st-k),transparent),transparent 72%),radial-gradient(42% 95% at 70% 112%,color-mix(in srgb,var(--sky-g2) var(--st-k),transparent),transparent 72%);background-repeat:no-repeat}
+.dark #app-mn .ac-st{--st-k:32%;--st-a:var(--card)}html[data-theme="contrast"] #app-mn .ac-st{background:var(--card)}html[data-theme="contrast"] #app-mn .ac-st::before{display:none}
 #app-mn .ac-st-txt{min-width:0}
 #app-mn .ac-st h3{font-size:20px;line-height:1.3;font-weight:700;color:var(--txt);margin:0 0 10px}
 #app-mn .ac-st p{font-size:16px;line-height:1.6;color:var(--txt);margin:0 0 8px}
@@ -385,7 +399,14 @@ button.kc{font:inherit;color:inherit;text-align:left;width:100%;margin:0;border-
 #app-mn .ac-st-f-al b{color:var(--c-alarm)}
 #app-mn .ac-st-f span{font-size:13px;color:var(--txtL)}
 #app-mn .ac-st-f i{font-style:normal;display:block;font-size:12px;color:var(--txtL);margin-top:2px}
-@media(max-width:900px){#app-mn .ac-st{grid-template-columns:1fr;gap:16px}}
+#app-mn .ac-st :is(.ac-st-m,.ac-st-f span,.ac-st-f i){color:color-mix(in srgb,var(--txt) 25%,var(--txtL))}
+#app-mn .ac-st .ac-st-f{background:color-mix(in srgb,var(--card) 82%,transparent);border-radius:12px;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--brd) 60%,transparent)}
+#app-mn .ac-st button.ac-st-f{transition:transform .2s,box-shadow .2s}#app-mn .ac-st button.ac-st-f:hover{transform:translateY(-2px);box-shadow:inset 0 0 0 1px var(--c-neutral-line),0 8px 18px -10px color-mix(in srgb,var(--c-neutral) 45%,transparent)}
+.st-in .ac-st::before{animation:stglow 1.2s ease-out backwards}.st-in :is(.ac-st-txt>*,.ac-st-f){animation:azup .45s backwards}
+.st-in .ac-st-txt>:nth-child(2){animation-delay:.08s}.st-in .ac-st-txt>:nth-child(3){animation-delay:.16s}.st-in .ac-st-txt>:nth-child(n+4){animation-delay:.24s}
+.st-in .ac-st-f{animation-delay:.2s}.st-in .ac-st-f:nth-child(2){animation-delay:.28s}.st-in .ac-st-f:nth-child(3){animation-delay:.36s}.st-in .ac-st-f:nth-child(n+4){animation-delay:.44s}
+@keyframes stglow{from{opacity:0;background-size:170% 170%}}
+@media(max-width:900px){#app-mn .ac-st{--st-k:62%;grid-template-columns:1fr;gap:16px;padding:18px}.dark #app-mn .ac-st{--st-k:20%}}
 .ac-home-mx td:not(:first-child){white-space:nowrap}
 /* 0.38 (P6): „—” din celulele netestate ale matricelor editiei EU (.ac-mx2: pagina principala si cele patru module) pe textul secundar; pe --c-nodata
    avea sub 4,5:1 in modul luminos (gasit cand pagina principala a devenit vederea implicita; in editia RO .ac-cell-gr ramane cum e) */
@@ -470,7 +491,6 @@ button.kc{font:inherit;color:inherit;text-align:left;width:100%;margin:0;border-
 .es-man{margin-top:12px;font-size:13px}
 /* 0.34 (50) - comutatorul vederilor si indicatorii-cheie */
 .dash-view-sw{order:-1;margin-right:auto;display:inline-flex}
-.dash-key-t{font-size:12px;font-weight:700;color:var(--c-neutral);text-transform:uppercase;letter-spacing:.5px;margin:0 0 8px}
 .dash-up-next{padding:12px 4px;font-size:12px;color:var(--txtL)}
 .dash-up-tabs{margin-bottom:8px}
 .dash-up-tabs .tb-pill{gap:4px}.dash-up-tabs .tb-pill .tab{padding:3px 8px}.dash-up-tabs .tab-n{margin-left:4px}
@@ -485,17 +505,55 @@ button.kc{font:inherit;color:inherit;text-align:left;width:100%;margin:0;border-
 .dp-v{font-weight:700;font-size:16px;color:var(--c-neutral);min-width:32px;text-align:right}
 .dp-row.dp-av .dp-v{color:var(--c-warn-ink)}.dp-row.dp-al .dp-v{color:var(--c-alarm)}
 .dp-x{font-size:12px;color:var(--txtL)}
-.dp-go{font-size:12px;color:var(--c-info);text-decoration:none;flex:none}
-.dp-go:hover{text-decoration:underline}
 /* 15.12.2026 - panoul „De lucru” (Astazi) si vederea „Pe sectie”: randurile panoului de mai sus, cu o a doua linie mica */
 .dp-sub{display:block;font-size:12px;color:var(--txtL);margin-top:1px}.dp-sub-r{display:inline;flex:none;margin:0}
-.dp-hint{font-size:12px;color:var(--txtL);margin-left:auto}.dp-none{font-size:13px;color:var(--txtL);padding:4px 0}
-.dash-sec .ph{gap:12px}.dash-sec-sel{max-width:280px}
+.dp-none{font-size:13px;color:var(--txtL);padding:4px 0}
+.dash-sec .ph{gap:12px;justify-content:flex-start;flex-wrap:wrap}.dash-sec .ph .btn{margin-left:auto}
+.dash-sec-sel{max-width:280px;min-height:32px;padding:0 8px;font:inherit;font-size:14px;color:var(--txt);background:var(--card);border:1px solid var(--brd-strong);border-radius:var(--r)}
 .dash-sec-h{font-size:14px;font-weight:600;color:var(--txt);margin:18px 0 6px}
 .dash-sec-row{cursor:pointer}.dash-sec-row:hover td{background:var(--c-neutral-bg)}
 /* 0.43 (K1) - cardul „Autocontrol pe metode”: doua coloane ale grilei, randurile ca in „Perioada aceasta”, clic pe rand */
-.kc-acm{grid-column:span 2;cursor:default}.kc-acm.hidden{display:none}
 .acm-rows{margin-top:4px}.acm-row{cursor:pointer;padding:5px 0}.acm-row:last-child{border-bottom:none}.acm-row:hover .dp-l{text-decoration:underline}
+/* 1.3 - vederea „Situatia” (dash_situatia.js): doua grafice cu titlul = constatarea, sectiile anul trecut -> anul acesta, tabelul indicatorilor */
+#app-mn .sit-ch{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(420px,100%),1fr));gap:16px;margin-bottom:16px}
+#app-mn .sit-c{background:var(--card);border:1px solid var(--brd);border-radius:var(--rL);padding:18px 20px;margin:0;min-width:0}
+#app-mn .sit-c.hidden,#app-mn .sit-tb tr.hidden,#app-mn .sit-lg.hidden{display:none}
+#app-mn .sit-c h4{font-size:16px;font-weight:700;line-height:1.35;color:var(--txt);margin:0 0 2px;text-transform:none;letter-spacing:0}
+#app-mn .sit-s0{font-size:13px;color:var(--txtL);margin:0 0 12px}
+#app-mn .sit-lg{font-size:12px;color:var(--txtL);margin-top:6px}
+#app-mn .sit-wr{display:grid;grid-template-columns:minmax(90px,34%) minmax(0,1fr) 60px;gap:10px;align-items:center;width:100%;min-height:28px;padding:2px 4px;border:0;border-radius:var(--r);background:none;font:inherit;font-size:13px;color:var(--txt);text-align:left;cursor:pointer}
+#app-mn .sit-wr:hover{background:var(--c-neutral-bg)}
+#app-mn .sit-wn{line-height:1.25}
+#app-mn .sit-wl{width:100%;display:block}
+#app-mn .sit-wv{font-weight:700;text-align:right;white-space:nowrap}
+#app-mn .sit-l0{stroke:var(--brd-soft);stroke-width:1}
+#app-mn .sit-l1{stroke:var(--c-neutral);stroke-width:3}
+#app-mn .sit-c0{fill:var(--card);stroke:var(--c-nodata);stroke-width:2}
+#app-mn .sit-c1{fill:var(--c-neutral)}
+#app-mn .sit-al .sit-l1{stroke:var(--c-alarm)}#app-mn .sit-al .sit-c1{fill:var(--c-alarm)}#app-mn .sit-al .sit-wv{color:var(--c-alarm)}
+#app-mn .sit-ok .sit-l1{stroke:var(--c-ok)}#app-mn .sit-ok .sit-c1{fill:var(--c-ok)}#app-mn .sit-ok .sit-wv{color:var(--c-ok)}
+#app-mn .sit-rest{font-size:13px;padding:6px 4px 0}
+#app-mn .sit-tw{overflow-x:auto}
+#app-mn .sit-tb{width:100%;border-collapse:collapse;font-size:14px}
+#app-mn .sit-tb th{font-size:12px;font-weight:600;color:var(--txtL);text-align:right;padding:6px 10px;border-bottom:1px solid var(--brd);white-space:nowrap}
+#app-mn .sit-tb td{padding:8px 10px;text-align:right;border-bottom:1px solid var(--brd-soft);white-space:nowrap;color:var(--txt)}
+#app-mn .sit-tb :is(th,td):first-child{text-align:left;padding-left:0}
+#app-mn .sit-tb tbody tr:last-child td{border-bottom:0}
+#app-mn .sit-tb tbody tr:hover td{background:var(--c-neutral-bg)}
+#app-mn .sit-tb .sit-n{white-space:normal}
+#app-mn .sit-n a{color:var(--txt);text-decoration:none}
+#app-mn .sit-n a:hover,#app-mn .sit-n a:focus-visible{text-decoration:underline}
+#app-mn .sit-tb td small{display:block;font-weight:400;font-size:12px;color:var(--txtL)}
+#app-mn .sit-tb .sit-v{font-size:16px;font-weight:700}
+#app-mn .sit-tb .sit-p{color:var(--txtL)}
+#app-mn .sit-tb .sit-s{text-align:center}
+#app-mn .sit-sp{display:inline-block;vertical-align:middle}
+#app-mn .sit-b{fill:color-mix(in srgb,var(--c-neutral) 45%,var(--card))}
+#app-mn .sit-b.sit-b1{fill:var(--c-neutral)}
+#app-mn .sit-bh{fill:transparent}
+#app-mn .sit-tb .sit-u{font-style:normal;font-weight:400;font-size:12px;color:var(--txtL);margin-left:4px}
+#app-mn .sit-tb th small{display:block;font-size:11px;font-weight:400}
+@media(max-width:700px){#app-mn .sit-c{padding:14px}#app-mn .sit-tb :is(.sit-s,.sit-t),#app-mn .sit-tb th:last-child{display:none}#app-mn .sit-tb :is(th,td){padding-left:6px;padding-right:6px}#app-mn .sit-tb th small{white-space:normal;max-width:72px;margin-left:auto}#app-mn .sit-n{overflow-wrap:break-word}}
 /* 0.34 (55) - panoul „Primii pasi” */
 .dash-start .ph{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .dash-start-n{font-weight:600;color:var(--txtL);font-size:12px;margin-left:6px}
@@ -637,7 +695,6 @@ button.kc{font:inherit;color:inherit;text-align:left;width:100%;margin:0;border-
 .xdr-leg-t{flex:1;min-width:220px;font-size:12px;line-height:1.5;color:var(--txt)}
 .xdr-leg-n{font-size:11px;color:var(--txtL);line-height:1.5;margin-top:8px;padding-top:8px;border-top:1px dashed var(--brd)}
 /* 1.0+ J5a (sistemul J) - Antibiograma: stilurile de pe pagina pe clase, cu aceleasi valori; matricea isi pastreaza marimea */
-.kc.abg-top3{flex:1;min-width:200px}.kc .kv.abg-top3-v{font-size:13px}
 .ph.abg-ph{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px}
 .abg-acts{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .abg-filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;align-items:center}
@@ -782,6 +839,42 @@ button.kc{font:inherit;color:inherit;text-align:left;width:100%;margin:0;border-
 .sync-menu .menu-text{display:flex;flex-direction:column}
 .sync-menu .menu-desc{font-size:11px;color:var(--txtL);margin-top:1px}
 
+/* ── 1.3: cautarea rapida (cauta.js): campul din bara de sus si lista de sub el. Cand in bara nu e loc (.cq-mini, pus de cqFit) ramane doar lupa, iar campul se deschide peste bara ── */
+.cq{position:relative;flex:1 1 0;min-width:0;max-width:400px;margin:0 24px}
+.tb.cq-wide h2,.tb.cq-wide .tb-actions{flex:none;white-space:nowrap;flex-wrap:nowrap}
+.cq input{width:100%;height:34px;box-sizing:border-box;padding:0 64px 0 36px;font-size:13px;font-family:var(--f);color:var(--txt);background:var(--card);border:1px solid var(--c-neutral-line);border-radius:var(--r);text-overflow:ellipsis}
+.cq input::placeholder{color:var(--txtL);opacity:1}
+.cq input:hover,.cq.open input{border-color:var(--c-neutral)}
+.cq input:focus{outline:none;box-shadow:0 0 0 2px color-mix(in srgb,var(--c-neutral) 30%,transparent)}
+.cq-lens{position:absolute;left:11px;top:0;height:34px;display:flex;align-items:center;color:var(--txtL);font-size:16px;pointer-events:none}
+.cq kbd{font-family:var(--f);font-size:11px;font-weight:500;color:var(--txtL);border:1px solid var(--brd);border-radius:4px;padding:1px 6px;background:var(--bg)}
+.cq-k{position:absolute;right:9px;top:8px;pointer-events:none}
+.cq.open .cq-k{display:none}
+.cq-b{display:none}
+.cq-list{display:none;position:absolute;left:0;top:calc(100% + 6px);width:max(100%,560px);max-height:min(70vh,560px);overflow-y:auto;background:var(--card);border:1px solid var(--brd);border-radius:var(--rL);box-shadow:var(--shL);z-index:70;padding:6px;box-sizing:border-box}
+.cq.open .cq-list:not(:empty){display:block}
+.cq-g{font-size:12px;font-weight:600;color:var(--txtL);padding:10px 10px 4px}
+.cq-line{height:1px;background:var(--brd-soft);margin:6px 4px}
+.cq-i{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:var(--r);cursor:pointer;font-size:13px;color:var(--txt)}
+.cq-i.on{background:color-mix(in srgb,var(--c-neutral) 14%,var(--card))}
+.cq-ic{display:flex;color:var(--c-neutral);font-size:16px;flex:none}
+.cq-t{flex:0 1 auto;min-width:0;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cq-s{margin-left:auto;padding-left:12px;flex:none;max-width:55%;font-size:12px;color:var(--txtL);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cq-foot{display:flex;gap:16px;border-top:1px solid var(--brd-soft);margin:6px 4px 0;padding:8px 6px 4px;font-size:12px;color:var(--txtL)}
+.ac-filters{scroll-margin-top:78px}
+.cq-flash{scroll-margin-top:78px;animation:cqFlash 1.6s ease-out}
+@keyframes cqFlash{0%,40%{box-shadow:0 0 0 3px var(--c-neutral)}100%{box-shadow:0 0 0 3px transparent}}
+.cq-mini{flex:none;margin:0 4px 0 auto}
+.cq-mini input,.cq-mini .cq-lens,.cq-mini .cq-k{display:none}
+.cq-mini .cq-b{display:inline-flex}
+.cq-tight .tb-sep{display:none}
+.cq-mini.open{position:absolute;right:12px;top:14px;margin:0;width:min(640px,calc(100% - 24px));max-width:none;z-index:70}
+.cq-mini.open .cq-b{display:none}.cq-mini.open input{display:block}.cq-mini.open .cq-lens{display:flex}
+.cq-mini.open .cq-list{right:0;width:auto}
+@media(max-width:768px){.cq-mini:not(.open){margin:-4px 0 -4px auto}}
+@media(max-width:600px){.cq-mini.open{top:8px}.cq.open input{height:44px;font-size:16px}.cq.open .cq-lens{height:44px}.cq-i{min-height:44px;box-sizing:border-box}.cq-foot{display:none}}
+@media(prefers-reduced-motion:reduce){.cq-flash{scroll-margin-top:78px;animation:none}}
+
 /* ── Notification Dropdown ── */
 .notif-dd{position:absolute;top:100%;right:0;width:340px;background:var(--card);border:1px solid var(--brd);border-radius:var(--rL);box-shadow:var(--shL);z-index:60;display:none;max-height:400px;overflow-y:auto}
 .notif-dd.sh{display:block}
@@ -880,6 +973,39 @@ button.kc{font:inherit;color:inherit;text-align:left;width:100%;margin:0;border-
 .foc-sec{margin-top:14px}.foc-sec-h{font-size:13px}
 .foc-concl{font-size:13px;color:var(--txtL);margin-top:4px;white-space:pre-line}
 .foc-curve-n{font-size:12px;color:var(--txtL);margin-left:6px}
+/* 1.3 - derularea in timp (play.js): butonul, bara, textul zilei */
+#app-mn .ply{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:8px 0 10px}
+#app-mn .ply-b{min-width:112px;justify-content:center}
+#app-mn .ply-r{flex:0 1 260px;min-width:140px;width:260px;padding:0;border:0;background:transparent;accent-color:var(--c-neutral);cursor:pointer}
+#app-mn .ply-l{flex:1 1 280px;font-size:14px;color:var(--txt);font-variant-numeric:tabular-nums}
+/* 1.3 - focarul derulat zi cu zi (foc_derulat.js) */
+#app-mn .focr{background:var(--card);border:1px solid var(--brd);border-radius:var(--rL);padding:16px 18px}
+#app-mn .focr .foc-sec-h{font-size:16px}
+#app-mn .focr-w{overflow-x:auto}
+#app-mn .focr-in{display:grid;grid-template-columns:150px minmax(0,1fr);min-width:640px}
+#app-mn .focr-lb,#app-mn .focr-t{display:block;width:100%;overflow:visible}
+#app-mn .focr text,#app-mn .focr .focr-u{font-family:var(--f);font-size:12px;fill:var(--txtL)}
+#app-mn .focr .focr-s{font-size:13px;font-weight:700;fill:var(--txt)}
+#app-mn .focr .focr-n{font-size:13px;fill:var(--txt);text-anchor:end}
+#app-mn .focr-x{text-anchor:middle}
+#app-mn .focr-g{stroke:var(--brd-soft);stroke-width:1}
+#app-mn .focr-l{stroke:var(--brd-strong);stroke-width:1.5}
+#app-mn .focr-k{fill:var(--c-alarm);stroke:var(--card);stroke-width:3}
+#app-mn .focr-b0{fill:var(--c-neutral-bg);stroke:var(--brd-strong);stroke-width:1}
+#app-mn .focr-b1{fill:var(--c-alarm-bg);stroke:color-mix(in srgb,var(--c-alarm) 35%,var(--card));stroke-width:1}
+#app-mn .focr-d{fill:var(--c-alarm)}
+#app-mn .focr-now{stroke:var(--c-neutral);stroke-width:2}
+#app-mn .focr-a{transition:opacity .25s}#app-mn .focr-a.focr-off{opacity:0}
+#app-mn .focr-a line{stroke:var(--c-nodata);stroke-width:1.5;stroke-dasharray:3 4}#app-mn .focr-a circle{fill:var(--c-nodata)}
+#app-mn .focr .focr-a text{font-weight:600;fill:var(--txt);paint-order:stroke;stroke:var(--card);stroke-width:4px;stroke-linejoin:round}
+#app-mn .focr-ok line{stroke:var(--c-ok)}#app-mn .focr-ok circle,#app-mn .focr .focr-ok text{fill:var(--c-ok)}
+#app-mn .focr-al line{stroke:var(--c-alarm)}#app-mn .focr-al circle,#app-mn .focr .focr-al text{fill:var(--c-alarm)}
+#app-mn .focr-t .hidden{display:none}
+#app-mn .focr-lg{font-size:12px;color:var(--txtL);margin-top:8px;line-height:1.7}
+#app-mn .focr-lg i{display:inline-block;width:14px;height:10px;border-radius:3px;margin:0 2px 0 10px;vertical-align:-1px}#app-mn .focr-lg i:first-child{margin-left:0}
+#app-mn .focr-i0{background:var(--c-neutral-bg);border:1px solid var(--brd-strong)}#app-mn .focr-i1{background:var(--c-alarm-bg);border:1px solid var(--c-alarm)}
+#app-mn .focr-lg .focr-i2{width:10px;border-radius:50%;background:var(--c-alarm)}
+@media(max-width:700px){#app-mn .focr{padding:12px}#app-mn .focr-in{grid-template-columns:96px minmax(0,1fr)}#app-mn .focr-lb{position:sticky;left:0;z-index:1;background:var(--card)}}
 @media(max-width:768px){.term-st{min-height:44px}.cal-nav select,.cal-nav input,.cal-nav button{min-height:44px}}   /* J4-0: luna 30 px, anul 28 px si sagetile 31 px sub 768 px */
 .cal-evt-label{font-size:11px;line-height:1.2;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 /* v0.8 - coloane egale (minmax(0,1fr): textul lung nu mai lateste ziua), titlul evenimentului pe cel mult doua randuri,
@@ -940,37 +1066,14 @@ button.kc{font:inherit;color:inherit;text-align:left;width:100%;margin:0;border-
 .dash-up-item{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--brd);font-size:12px;cursor:pointer;transition:.15s}
 .dash-up-item:last-child{border:none}
 .dash-up-item:hover{color:var(--c-neutral);padding-left:4px}
-/* Urgent banner */
-/* 1.0+ J3 (W3, sistemul J) - „Necesita atentie”: card neutru cu dunga starii (alarma, sau avertisment cand sunt doar avize care expira),
-   in locul fondului rosu in degrade; patru grupuri, fiecare cu titlul si numarul lui; al patrulea (avize care expira) in chihlimbar.
-   Culoarea nu e singurul semn: punctul de pe rand si cuvintele din titlu spun starea. */
-.dash-urgent{background:var(--card);border:1px solid var(--brd);border-left:3px solid var(--c-alarm);border-radius:var(--rL);padding:14px 18px;margin-bottom:24px;display:flex;align-items:flex-start;gap:14px}
-.dash-urgent.av{border-left-color:var(--c-warn)}
-.dash-urgent-icon{flex-shrink:0;color:var(--c-alarm);line-height:0}
-.dash-urgent.av .dash-urgent-icon{color:var(--c-warn-ink)}
-.dash-urgent-icon .ico{width:24px;height:24px}
-.dash-urgent-list{flex:1;font-size:13px;line-height:1.6;min-width:0}
-.dash-urgent-list>strong{font-size:14px;color:var(--txt)}
-.dash-urg-cnt{font-size:13px;font-weight:600;color:var(--txtL)}
-.dash-urg-grp{margin-top:10px}
-.dash-urg-h{font-size:13px;font-weight:600;color:var(--c-alarm)}
-.dash-urg-grp.av .dash-urg-h{color:var(--c-warn-ink)}
-.dash-urg-n{display:inline-block;min-width:20px;padding:0 6px;margin-left:4px;border-radius:999px;font-size:12px;text-align:center;background:var(--c-alarm-bg);color:var(--c-alarm)}
-.dash-urg-grp.av .dash-urg-n{background:var(--c-warn-bg);color:var(--c-warn-ink)}
-.dash-urg-r{color:var(--txt);overflow-wrap:anywhere}
-.dash-urgent-list a{color:var(--c-neutral);text-decoration:underline;text-underline-offset:2px;font-weight:600;cursor:pointer}
-.dash-urgent-list a:hover{text-decoration-thickness:2px}
 /* KPI trend */
 /* 1.0+ J3 (F3 de la verificarea J1) - comparatia de sub cifra e text simplu, nu pastila: 13 px, 600, in cerneala starii (favorabil --c-ok,
    nefavorabil --c-alarm, fara schimbare --txtL), cu simbolul ei (✓ / !) si title-ul de azi; pe cardul plin, in culoarea cardului (mai jos, .k-main) */
-.kpi-trend{display:block;margin-top:4px;font-size:13px;font-weight:600;line-height:1.4}
-.kpi-trend.up-good,.kpi-trend.down-good{color:var(--c-ok)}.kpi-trend.up-bad,.kpi-trend.down-bad{color:var(--c-alarm)}
-.kpi-trend.neutral{color:var(--txtL)}
 /* 0.32 (38) - al doilea semn langa culoare (verde / rosu nu se deosebesc pentru toti): un simbol pus din CSS, iar title-ul
    elementului spune cuvantul. Textul paginii ramane acelasi. ✓ = in regula / favorabil, ! = avertisment / nefavorabil,
    !! = alarma (matricea autocontrolului, NC > 25 %). */
-.kpi-trend.up-good::before,.kpi-trend.down-good::before,.sig-ok::before{content:'\2713';font-weight:700}
-.kpi-trend.up-bad::before,.kpi-trend.down-bad::before,.sig-bad::before{content:'!';font-weight:700}
+.sig-ok::before{content:'\2713';font-weight:700}
+.sig-bad::before{content:'!';font-weight:700}
 .sig-ok::before,.sig-bad::before{margin-right:2px}
 .ac-matrix td.ac-cell-gn::before{content:'\2713\00a0'}.ac-matrix td.ac-cell-yl::before{content:'!\00a0'}.ac-matrix td.ac-cell-rd::before{content:'!!\00a0'}
 .ac-legend-sym .ac-legend-dot{width:auto;min-width:14px;height:auto;min-height:14px;padding:0 3px;text-align:center;font-size:11px;font-weight:700;line-height:14px}   /* 0.38 P5: min-height — punctul fara simbol („Netestat”) iesea de 0 px */
@@ -1021,7 +1124,6 @@ button.kc{font:inherit;color:inherit;text-align:left;width:100%;margin:0;border-
 .act-text{flex:1;color:var(--txt)}
 
 /* ── Sparklines ── */
-.sparkline{display:inline-block;vertical-align:middle}
 
 /* ── User Pill ── */
 .user-pill{display:flex;align-items:center;gap:5px;font-size:12px;cursor:pointer;padding:3px 10px 3px 3px;border-radius:999px;border:1px solid var(--c-neutral-line);background:var(--card);transition:border-color .15s}
@@ -1065,6 +1167,7 @@ body{display:block!important;background:#fff!important}
   .sb.sb-mini{width:52px;min-width:52px}.mn-expanded{margin-left:52px}
   .sb-h{padding:14px 12px}.sb-h h1{font-size:13px}
   .ni{font-size:12px;padding:8px 10px}
+  .ni[data-grp]{font-size:12px;margin-left:16px;padding:8px 2px 8px 8px;gap:7px}
   .cr{grid-template-columns:1fr 1fr}
   .fr4{grid-template-columns:1fr 1fr}
   .ct{padding:16px 18px}
@@ -1077,7 +1180,7 @@ body{display:block!important;background:#fff!important}
 @media(max-width:768px){
   .sb{width:52px;min-width:52px}.sb-h h1,.sb-h small,.ns,.ni span,.sb-f{display:none}
   .sb-collapse-btn{display:none}
-  .ni{justify-content:center;padding:12px;gap:0}.mn,.mn-expanded{margin-left:52px}
+  .ni,.ni[data-grp]{justify-content:center;padding:12px;gap:0;margin-left:0}.ni[data-grp]::before{display:none}.mn,.mn-expanded{margin-left:52px}
   .cr{grid-template-columns:1fr}
   .fr,.fr3,.fr4{grid-template-columns:1fr}
   .tb{padding:10px 14px;gap:8px;flex-wrap:wrap}
@@ -1131,7 +1234,8 @@ body{display:block!important;background:#fff!important}
   .sb,.sb.sb-mini{width:260px!important;min-width:260px!important;transform:translateX(-100%);transition:transform .25s ease;z-index:200}
   .sb .sb-h h1,.sb .sb-h small,.sb .ns,.sb .ni span,.sb .sb-f{display:block}
   .sb .sb-f{display:block}
-  .sb .ns{display:block}.sb .ni{justify-content:flex-start;padding:9px 12px;gap:10px}
+  .sb .ns{display:block}.sb .ns.nsg{display:flex}.sb .ni{justify-content:flex-start;padding:9px 12px;gap:10px}
+  .sb .ni[data-grp]{margin-left:22px;font-size:13px}.sb .ni[data-grp]::before{display:block}
   .sb .ni span{display:inline}
   .sb.sb-open{transform:translateX(0)}
   .sb-overlay.sb-show{display:block;z-index:199}
@@ -1285,13 +1389,8 @@ body{display:block!important;background:#fff!important}
 /* 1.0+ J1d (F1 de la verificarea lui Fable) - pastila fara clasa AWaRe (neclasificat, sau cale necunoscuta: „—”); clasa se construieste la rulare
    ('ddd-aw-'+…, awareCell in consum_atb.js), de aceea J1b a scos-o gresit ca nefolosita. Pe rolul nodata, deci urmeaza tema fara regula .dark. */
 .ddd-aw-x{color:var(--c-nodata);background:var(--c-nodata-bg);padding:2px 8px;border-radius:4px;font-weight:600;font-size:11px}
-.ddd-charts{display:flex;gap:20px;flex-wrap:wrap;margin:16px 0}
-.ddd-chart-box{background:var(--card);border:1px solid var(--brd);border-radius:10px;padding:14px;flex:1;min-width:280px}
-.ddd-chart-box h4{margin:0 0 10px;font-size:13px;color:var(--c-neutral)}
-.ddd-chart-box canvas{max-height:260px}
 /* 0.33 (48): inline-block, nu inline-flex — iconita curge in text ca emoji-ul de dinainte (ca element de flex, textul se rupea pe trei randuri) */
 
-.dark .ddd-chart-box{background:var(--card);border-color:var(--brd)}
 /* ═══ AUDITURI IPC — Calup CSS ═══ */
 .aud-scard{background:var(--card);border:1px solid var(--brd);border-radius:10px;margin-bottom:16px;overflow:hidden}
 .aud-shdr{padding:10px 14px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--brd);background:var(--color-background-secondary)}
@@ -1560,13 +1659,11 @@ body{display:block!important;background:#fff!important}
    (.ac-plan-section, .ac-collapse-hdr, .ac-filters select, .kg, .ib, .dt td, regulile din @media) nu le mai poate schimba, ca inainte. Raman pe element
    doar partile dinamice: latimile calculate, culorile din date sau din stare, display:none comutat din cod. */
 #app-mn .acs-f1{flex:1}#app-mn .acs-mut{color:var(--txtL)}#app-mn .acs-sm{font-size:12px}#app-mn .acs-xs{font-size:11px}#app-mn .acs-xsnw{font-size:11px;white-space:nowrap}
-#app-mn .acs-sub{font-size:11px;color:var(--txtL)}#app-mn .acs-b6{font-weight:600}#app-mn .acs-b7{font-weight:700}#app-mn .acs-scroll{overflow-x:auto}
-#app-mn .acs-mb8{margin-bottom:8px}#app-mn .acs-mb14{margin-bottom:14px}#app-mn .acs-mt12{margin-top:12px}#app-mn .acs-mt14{margin-top:14px}#app-mn .acs-kgm{margin:12px 0}
+#app-mn .acs-sub{font-size:11px;color:var(--txtL)}#app-mn .acs-b6{font-weight:600}#app-mn .acs-scroll{overflow-x:auto}
+#app-mn .acs-mb8{margin-bottom:8px}#app-mn .acs-mt12{margin-top:12px}#app-mn .acs-mt14{margin-top:14px}#app-mn .acs-kgm{margin:12px 0}
 #app-mn .acs-info{margin-bottom:14px;border-color:var(--c-info)}
 #app-mn .acs-h4{font-size:14px;color:var(--c-neutral);margin:0;font-weight:700}
 #app-mn .acs-w70{width:70px}#app-mn .acs-w90{width:90px}#app-mn .acs-w95{width:95px}#app-mn .acs-w130{width:130px}#app-mn .acs-w150{width:150px}#app-mn .acs-w180{width:180px}#app-mn .acs-w220{width:220px}
-#app-mn .acs-chartpb{padding:14px;background:var(--card);border:1px solid var(--brd);border-top:none;border-radius:0 0 8px 8px}
-#app-mn .acs-chart300{position:relative;height:300px}#app-mn .acs-chart220{position:relative;height:220px}#app-mn .acs-cdef{cursor:default}
 #app-mn .acs-rbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:14px}
 #app-mn .acs-sel{padding:6px;border:1px solid var(--brd);border-radius:6px;font-size:12px}
 #app-mn .acs-pag{display:flex;gap:4px}#app-mn .acs-dwrap{display:flex;align-items:center;gap:3px}
@@ -1726,7 +1823,6 @@ body{display:block!important;background:#fff!important}
 #app-mn .obj-acceneutral{accent-color:var(--c-neutral)}
 #app-mn .obj-b700-cneutral-mr6{font-weight:700;color:var(--c-neutral);margin-right:6px}
 #app-mn .obj-badge{padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600}
-#app-mn .obj-barfill{height:100%;border-radius:4px;transition:width 0.3s}
 #app-mn .obj-bgcolorbackgroundsecondary-p10-r8{background:var(--color-background-secondary);padding:10px;border-radius:8px}
 #app-mn .obj-catdot{display:inline-block;width:12px;height:12px;border-radius:3px}
 #app-mn .obj-catpn{margin-bottom:12px}
@@ -1750,7 +1846,6 @@ body{display:block!important;background:#fff!important}
 #app-mn .obj-fs12-mb6{font-size:12px;margin-bottom:6px}
 #app-mn .obj-fs13-mb4{font-size:13px;margin-bottom:4px}
 #app-mn .obj-fs14-b600-ctxtL{font-size:14px;font-weight:600;color:var(--txtL)}
-#app-mn .obj-h8-bgbrd-r4-w100p-ohidden{height:8px;background:var(--brd);border-radius:4px;width:100%;overflow:hidden}
 #app-mn .obj-h8-bgbrd-r4-w100p{height:8px;background:var(--brd);border-radius:4px;width:100%}
 #app-mn .obj-m0{margin:0}
 #app-mn .obj-mt12-pt12-bt1_dashed_varbr{margin-top:12px;padding-top:12px;border-top:1px dashed var(--brd)}
@@ -1801,19 +1896,10 @@ body{display:block!important;background:#fff!important}
 #app-mn .icd-taright-b700-w130{text-align:right;font-weight:700;width:130px}
 
 /* 1.0+ J7e (sistemul J) - Expuneri (AES): stilurile de pe pagina pe clase, cu aceleasi valori, prefixul #app-mn ca la J6a */
-#app-mn details.aes-find>summary{list-style:none;cursor:pointer}
-#app-mn details.aes-find>summary::-webkit-details-marker{display:none}
-#app-mn details.aes-find:not([open])>summary{border-bottom:0}
-#app-mn .aes-find-n{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--txtL)}
-#app-mn details.aes-find[open] .aes-find-n svg:last-child{transform:rotate(180deg)}
 #app-mn .aes-fs12-b600-ctxtL-curpointer-mb6{font-size:12px;font-weight:600;color:var(--txtL);cursor:pointer;margin-bottom:6px}
 #app-mn .aes-mb12{margin-bottom:12px}
-#app-mn .aes-mb14{margin-bottom:14px}
-#app-mn .aes-mb8{margin-bottom:8px}
 #app-mn .aes-mt16{margin-top:16px}
 #app-mn .aes-oxauto{overflow-x:auto}
-#app-mn .aes-taright-b700-w60{text-align:right;font-weight:700;width:60px}
-#app-mn .aes-taright-w64{text-align:right;width:64px}
 
 /* 1.0+ J7f (sistemul J) - Rapoarte: stilurile de pe pagina pe clase, cu aceleasi valori, prefixul #app-mn ca la J6a */
 #app-mn .rap-dflex-aicenter-g6-fs12-m0_0_8{display:flex;align-items:center;gap:6px;font-size:12px;margin:0 0 8px}
@@ -1822,14 +1908,11 @@ body{display:block!important;background:#fff!important}
 
 /* 1.0+ J7g (sistemul J) - Analiza multianuala: stilurile de pe pagina pe clase, cu aceleasi valori, prefixul #app-mn ca la J6a; pe element raman
    culorile calculate (anul ales, sensul tendintei) */
-#app-mn .ma-b400-fs11{font-weight:400;font-size:11px}
-#app-mn .ma-b6{font-weight:600}
+#app-mn .ma-b400-fs11{text-transform:none;letter-spacing:0;font-weight:400;font-size:11px}
 #app-mn .ma-ctxtL{color:var(--txtL)}
-#app-mn .ma-dgrid-grid1fr_1fr-g16-mb20{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:20px}
 #app-mn .ma-fs11-ctxtL-wsnowrap{font-size:11px;color:var(--txtL);white-space:nowrap}
 #app-mn .ma-fs12-ctxtL-mr4{font-size:12px;color:var(--txtL);margin-right:4px}
 #app-mn .ma-g6{gap:6px}
-#app-mn .ma-h280{height:280px}
 #app-mn .ma-yr{padding:4px 14px;border-radius:20px;cursor:pointer;font-size:13px;transition:all .15s}
 
 /* 1.0+ J8a1 (sistemul J) - Configurare, filele Spital si Tara (si antetul comun al paginii): stilurile pe clase, cu aceleasi valori, prefixul
@@ -2067,7 +2150,9 @@ body{display:block!important;background:#fff!important}
 #app-mn .ajt-mb10-fs12-lh16{margin-bottom:10px;font-size:12px;line-height:1.6}
 #app-mn .ajt-mb12{margin-bottom:12px}
 #app-mn .ajt-mb14{margin-bottom:14px}
-#app-mn .ajt-ml8-dinlineblock{margin-left:8px;display:inline-block}
+#app-mn .ch-ph{flex-wrap:wrap;gap:8px 16px}
+#app-mn .ch-upd{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;font-size:13px;color:var(--txtL)}
+#app-mn .ch-upd strong{color:var(--txt)}
 #app-mn .ajt-mt12-tacenter{margin-top:12px;text-align:center}
 #app-mn .ajt-mt14{margin-top:14px}
 #app-mn .ajt-mt6-p8_10-bgbg-bord3_solid_var{margin-top:6px;padding:8px 10px;background:var(--bg);border-left:3px solid var(--brd);border-radius:4px;font-size:11px;color:var(--txtL);white-space:pre-line}
@@ -2451,6 +2536,7 @@ body{display:block!important;background:#fff!important}
    element display-urile comutate din cod si stilurile cu parti calculate (dlg_style_limits.json) */
 #mov .aesd-dflex-aicenter-g6-b400{display:flex;align-items:center;gap:6px;font-weight:400}
 #mov .aesd-dgrid-gridrepeatautofitm-g6{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:6px}
+#mov .aesd-find{margin-bottom:8px}
 #mov .aesd-fs11{font-size:11px}
 #mov .aesd-fs11-mb10{font-size:11px;margin-bottom:10px}
 #mov .aesd-fs11-mt8{font-size:11px;margin-top:8px}
@@ -2563,6 +2649,22 @@ body small.hlp-dprev{color:var(--txtL);font-size:11px;display:block;margin-top:2
 #mov .bpd-bgnone-bdnone-curpointer-fs14{background:none;border:none;cursor:pointer;font-size:14px}
 #mov .bpd-w60-p4-bd1_solid_varbrd-r4-fs12-tari{width:60px;padding:4px;border:1px solid var(--brd);border-radius:4px;font-size:12px;text-align:right}
 #mov .bpd-w70-p4-bd1_solid_varbrd-r4-fs12-tace{width:70px;padding:4px;border:1px solid var(--brd);border-radius:4px;font-size:12px;text-align:center}
+#go-notice{position:fixed;inset:0;background:var(--c-overlay);z-index:600;display:flex;align-items:center;justify-content:center;font-family:var(--f)}
+#go-notice .gon-box{background:var(--card);border-radius:var(--rL);padding:24px;max-width:520px;width:92%;max-height:86vh;overflow:auto;box-shadow:var(--shL)}
+#go-notice .gon-title{font-size:16px;font-weight:600;color:var(--c-neutral);margin-bottom:10px;display:flex;align-items:center;gap:8px}
+#go-notice .gon-text{font-size:14px;line-height:1.6;color:var(--txt);margin-bottom:20px}
+#go-notice .gon-link{color:var(--c-neutral);font-weight:600;text-decoration:underline}
+#go-notice .gon-btns{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap}
+/* 1.3: un card adus in fata dintr-o legatura (_goTo) nu ramane sub bara de sus, care e fixa */
+#app-mn .pn{scroll-margin-top:84px}
+#mov .mgd-list{list-style:none;margin:0 0 12px;padding:0}
+#mov .mgd-row{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--brd-soft)}
+#mov .mgd-n{flex:none;width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;background:var(--c-neutral-bg);color:var(--c-neutral)}
+#mov .mgd-done .mgd-n{background:var(--c-ok-bg);color:var(--c-ok)}
+#mov .mgd-t{flex:1;min-width:0;font-size:14px}
+#mov .mgd-d{font-size:13px;color:var(--txtL);line-height:1.5;margin-top:2px}
+#mov .mgd-note{font-size:13px;color:var(--txtL);line-height:1.6}
+#mov .mgd-link{color:var(--c-neutral);font-weight:600}
 #unsaved-warning .uwd-bgcard-r12-p24-xw360-w90p-tacenter-b{background:var(--card);border-radius:12px;padding:24px;max-width:360px;width:90%;text-align:center;box-shadow:var(--shL)}
 #unsaved-warning .uwd-dflex-g10-jccenter{display:flex;gap:10px;justify-content:center}
 #unsaved-warning .uwd-fs13-ctxtL-mb20{font-size:13px;color:var(--txtL);margin-bottom:20px}
@@ -2598,7 +2700,6 @@ body small.hlp-dprev{color:var(--txtL);font-size:11px;display:block;margin-top:2
 #app-sb .sbf-mt4{margin-top:4px}
 #app-mn .dshl-calarm-b600{color:var(--c-alarm);font-weight:600}
 #app-mn .dshl-cinfo-b600{color:var(--c-info);font-weight:600}
-#app-mn .dshl-fs11-ctxtL-p6_10-lh15{font-size:11px;color:var(--txtL);padding:6px 10px;line-height:1.5}
 #app-mn .dshl-mb14{margin-bottom:14px}
 #app-mn .pn-chev.cfg-chev{display:inline-block;width:14px;text-align:center;font-size:11px;transition:transform .15s;margin-right:6px;color:var(--txtL)}
 #app-mn .cfg-grphdr{display:flex;align-items:center;gap:8px;margin:22px 0 10px;padding:8px 14px;background:var(--bg);border-radius:0 8px 8px 0}
@@ -2622,10 +2723,6 @@ body small.hlp-dprev{color:var(--txtL);font-size:11px;display:block;margin-top:2
 /* 1.2 - Calendar: de unde vin raportarile nationale (fraza de sub randul de butoane) */
 #app-mn .cal-natnote{font-size:13px;color:var(--txtL);margin:-4px 0 14px;text-align:right}
 #app-mn .cal-natnote-a{font-weight:600}
-/* 1.2 (comparatia cu CPIAAM 14.27, grupul 4) - cardul „Cel putin MDR” de pe Antibiograma e buton; button.kc (0.38 P2, cardurile Autocontrolului)
-   scoate bordurile, deci aici se pun la loc ca la celelalte carduri din grila (dunga de sus neutra) */
-#app-mn button.kc.abg-mdr{border:1px solid var(--brd);border-top:3px solid var(--c-neutral)}
-#app-mn button.kc.abg-mdr:hover{border-left-color:var(--brd-strong);border-right-color:var(--brd-strong);border-bottom-color:var(--brd-strong)}
 /* Filtrele pe telefon (15.12.2026, cererea userului): sub 768 px .ac-filters trece pe coloana, dar pastra align-items:flex-end de pe desktop
    (si center pe Instruire / Documente), deci campurile stateau lipite de dreapta, cu un gol in stanga. Acum campurile iau tot randul, iar
    butoanele si etichetele raman la stanga; regula sta la sfarsit ca sa bata #app-mn .in-bar14 / .doc-dflex-… (aceeasi specificitate) */
@@ -2737,3 +2834,141 @@ html[data-theme="contrast"][data-menu="colorat"] .dark{--sb:#000000;--sb-txt:#FF
 .th-dots[data-th="contrast"] i:nth-child(2){background:#000000}
 .th-dots[data-th="contrast"] i:nth-child(3){background:#000000}
 /* /TEME */
+
+/* 1.2+ - graficele si tabelele (charts.js): antetul cu constatarea, barele cu cifra pe rand, bara din celula */
+#app-mn .chh{margin:0 0 12px}
+#app-mn .chh h3{font-size:16px;line-height:1.35;font-weight:700;color:var(--txt);margin:0}
+#app-mn .chh p{font-size:13px;line-height:1.5;color:var(--txtL);margin:4px 0 0}
+#app-mn .chk{display:inline-flex;flex-wrap:wrap;gap:4px 14px;color:var(--txt)}
+#app-mn .chh p .chk{margin-left:12px}
+#app-mn .chk>span{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+#app-mn .chk-i{width:12px;height:12px;border-radius:3px;background:var(--c-neutral)}
+#app-mn .chk-ok{background:var(--chb-ok)}#app-mn .chk-warn{background:var(--chb-warn)}#app-mn .chk-alarm{background:var(--c-alarm)}
+#app-mn .chk-soft{background:var(--chb-soft)}#app-mn .chk-now{width:20px;height:5px}#app-mn .chk-past{width:20px;height:2px;border-radius:1px;background:var(--c-nodata)}
+#app-mn .chk-ref{width:3px;height:14px;border-radius:0;background:var(--txt)}
+#app-mn{--chb-ok:color-mix(in srgb,var(--c-ok) 34%,var(--card));--chb-warn:color-mix(in srgb,var(--c-warn) 42%,var(--card));--chb-soft:color-mix(in srgb,var(--c-neutral) 26%,var(--card))}
+#app-mn .chb{display:block;overflow:visible}
+#app-mn .chb-bg{fill:color-mix(in srgb,var(--c-neutral) 7%,var(--card))}
+#app-mn .chb-ok{fill:var(--chb-ok)}#app-mn .chb-warn{fill:var(--chb-warn)}
+#app-mn .chb-alarm{fill:var(--c-alarm)}#app-mn .chb-neutral{fill:var(--c-neutral)}#app-mn .chb-soft{fill:var(--chb-soft)}#app-mn .chb-past{fill:var(--c-nodata)}
+#app-mn .chb-okf{fill:var(--c-ok)}#app-mn .chb-warnf{fill:var(--c-warn)}
+#app-mn .chb rect:not(.chb-bg){stroke:var(--card);stroke-width:1}
+#app-mn .chb text{font-size:12px;font-weight:600;fill:var(--txt);font-variant-numeric:tabular-nums}
+#app-mn .chb-ref{stroke:var(--txt);stroke-width:2}
+#app-mn .chl{display:grid;grid-template-columns:minmax(120px,max-content) minmax(80px,1fr) max-content;column-gap:14px;row-gap:2px}
+#app-mn .chl-r{display:grid;grid-template-columns:subgrid;grid-column:1/-1;align-items:center;min-height:32px;padding:4px 6px;margin:0 -6px;border:0;border-radius:var(--r);background:none;font:inherit;color:var(--txt);text-align:left}
+#app-mn button.chl-r{cursor:pointer}
+#app-mn button.chl-r:hover{background:var(--c-neutral-bg)}
+#app-mn .chl-l{font-size:13px;line-height:1.35;max-width:300px}
+#app-mn .chl-l small{display:block;font-size:12px;color:var(--txtL)}
+#app-mn .chl-v{font-size:13px;font-weight:600;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+#app-mn .chl-v small{font-size:12px;font-weight:400;color:var(--txtL)}
+#app-mn .ch-card{background:var(--card);border:1px solid var(--brd);border-radius:var(--rL);padding:18px 20px;margin-bottom:16px}
+#app-mn .ch-card .ch-note{font-size:12px;line-height:1.5;color:var(--txtL);margin:10px 0 0}
+#app-mn .ch-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-bottom:16px}
+#app-mn .ch-grid>.ch-card{margin-bottom:0}
+#app-mn .ch-h220{position:relative;height:220px}
+#app-mn .chc>div{display:flex;align-items:center;gap:10px;justify-content:flex-end}
+#app-mn .chc>div>span{flex:1;min-width:60px;max-width:160px}
+#app-mn .chc b{font-weight:600;min-width:48px;text-align:right;font-variant-numeric:tabular-nums}
+#app-mn .chl-tall{row-gap:12px}
+#app-mn .ma-key{display:flex;margin:-6px 0 10px;font-size:13px}
+#app-mn .obj-bdgs{min-width:250px;justify-content:flex-start}
+#app-mn .ch-figs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+@media(max-width:900px){#app-mn .ch-grid{grid-template-columns:1fr}#app-mn .ch-figs{grid-template-columns:1fr 1fr}}
+@media(max-width:600px){#app-mn .chl{grid-template-columns:minmax(0,1fr) max-content}#app-mn .chl-b{grid-column:1/-1;grid-row:2}}
+
+/* 1.2+ (Play, 23.12.2026) - desenele derulate in timp (play_charts.js); mecanismul (.ply) e in play.js. Culorile sunt rolurile paletei */
+#app-mn .plc>summary{cursor:pointer;color:var(--txtL)}
+#app-mn .plc>summary h3{display:inline;font-size:16px;line-height:1.35;font-weight:700;color:var(--txt);margin:0}
+#app-mn .plc-sub{display:flex;flex-wrap:wrap;gap:4px 20px;align-items:center;justify-content:space-between;margin:6px 0 10px;font-size:14px}
+#app-mn .plc-sub p{margin:0;color:var(--txtL)}
+#app-mn .plc-sub p b{color:var(--txt)}
+#app-mn .plc-sub .chk{font-size:13px}
+#app-mn .plc-scr{overflow-x:auto}
+#app-mn .plc-svg{display:block;width:100%;min-width:760px;height:auto}
+#app-mn .plc-svg text{font-size:13px;fill:var(--txt)}
+#app-mn .plc-svg .plc-m{font-size:12px;fill:var(--txtL)}
+#app-mn .plc-svg .plc-b{font-weight:600}
+#app-mn .plc-svg .plc-s{font-size:12px;font-weight:600}
+#app-mn .plc-svg .plc-alt{fill:var(--c-alarm)}
+#app-mn .plc-g{stroke:var(--brd-soft);stroke-width:1}
+#app-mn .plc-ax{stroke:var(--brd-strong);stroke-width:1.5}
+#app-mn .plc-now{stroke:var(--c-neutral);stroke-width:2}
+#app-mn .plc-col{fill:color-mix(in srgb,var(--c-alarm) 45%,var(--card))}
+#app-mn .plc-al{fill:var(--c-alarm);stroke:var(--card);stroke-width:1.5}
+#app-mn .plc-old{fill:color-mix(in srgb,var(--c-alarm) 42%,var(--card))}
+#app-mn .plc-arc{fill:none;stroke:var(--c-alarm);stroke-width:2}
+#app-mn .plc-stay{fill:var(--chb-soft)}
+#app-mn .plc-stay2{fill:color-mix(in srgb,var(--c-alarm) 16%,var(--card));stroke:color-mix(in srgb,var(--c-alarm) 40%,var(--card))}
+#app-mn .plc-dia{fill:var(--c-neutral)}
+#app-mn .plc-band{fill:color-mix(in srgb,var(--c-warn) 18%,var(--card))}
+#app-mn .chk-dot{border-radius:50%;background:var(--c-alarm)}
+#app-mn .chk-dia{width:10px;height:10px;border-radius:0;background:var(--c-neutral);transform:rotate(45deg)}
+#app-mn .chk-band{background:color-mix(in srgb,var(--c-warn) 30%,var(--card))}
+
+/* 1.3 - dashboard „Astazi” (dash_azi.js): salutul pe cerul orei, alertele pliate, fisele „De lucru”. Culorile: rolurile paletei si --sky-*. */
+.az-hero{--az-g1:var(--sky-g1);--az-g2:var(--sky-g2);--az-g3:var(--sky-g3);--az-t:var(--txt);--az-t2:color-mix(in srgb,var(--txt) 45%,var(--txtL));--az-a:var(--sky-a);--az-b:var(--sky-b);position:relative;margin:12px 0 16px;border-radius:16px;color:var(--az-t);
+  background:radial-gradient(60% 120% at 62% 0%,var(--az-g1),transparent 70%),radial-gradient(50% 120% at 88% 20%,var(--az-g3),transparent 70%),radial-gradient(60% 130% at 22% 110%,var(--az-g2),transparent 70%),linear-gradient(180deg,var(--az-a),var(--az-b))}
+.az-dawn{--az-a:var(--sky-dawn-a);--az-b:var(--sky-dawn-b)}.az-dusk{--az-a:var(--sky-dusk-a);--az-b:var(--sky-dusk-b)}
+.az-night,.dark .az-hero{--az-g1:color-mix(in srgb,var(--sky-g1) 45%,transparent);--az-g2:color-mix(in srgb,var(--sky-g2) 22%,transparent);--az-g3:color-mix(in srgb,var(--sky-g3) 40%,transparent);--az-a:var(--sky-night-a);--az-b:var(--sky-night-b);--az-t:var(--sky-night-txt);--az-t2:var(--sky-night-txt2)}
+/* tema Contrast: fundal simplu, fara desen */
+html[data-theme="contrast"] .az-hero{--az-t:var(--txt);--az-t2:var(--txtL);background:var(--card);border:1px solid var(--brd)}html[data-theme="contrast"] .az-sky{display:none}
+.az-txt{position:relative;padding:24px 28px;max-width:calc(100% - 300px)}
+.az-day{font-size:13px;color:var(--az-t2)}
+.az-txt h2{font-size:28px;line-height:1.2;font-weight:700;margin:2px 0 8px;color:var(--az-t)}
+.az-txt p{font-size:16px;line-height:1.45;max-width:36em;margin:0}
+.az-prog{display:flex;align-items:center;gap:12px;margin-top:16px;font-size:13px;font-weight:600}
+.az-bar{flex:none;width:180px;height:8px;border-radius:4px;background:color-mix(in srgb,var(--az-t) 14%,transparent);overflow:hidden}
+.az-bar i{display:block;height:100%;border-radius:4px;background:var(--sky-bar) 0 0/180px 100%}
+.az-sky{position:absolute;right:0;bottom:0;height:100%;width:auto;max-width:60%}
+.az-sun{fill:var(--sky-sun)}.az-halo{opacity:.25}.az-night .az-sun,.dark .az-sun{fill:var(--sky-moon)}.az-star{fill:var(--sky-night-txt);opacity:.8}
+.az-cloud{fill:var(--sky-cloud);opacity:.85}.az-night .az-cloud,.dark .az-cloud{opacity:.12}
+.az-hill{fill:color-mix(in srgb,var(--c-neutral) 13%,var(--az-b))}.az-hill2{fill:color-mix(in srgb,var(--c-neutral) 21%,var(--az-b))}
+.az-night .az-hill{fill:color-mix(in srgb,var(--sky-night-a) 35%,var(--az-b))}.az-night .az-hill2{fill:color-mix(in srgb,var(--sky-night-a) 70%,var(--az-b))}
+.az-al{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;margin:0 0 20px;align-items:start}
+.az-g{background:var(--card);border:1px solid var(--brd);border-radius:12px;overflow:hidden}
+.az-g summary{display:flex;align-items:center;gap:12px;padding:10px 14px;min-height:44px;cursor:pointer;list-style:none;font-size:14px;font-weight:600}.az-g summary::-webkit-details-marker{display:none}
+.az-g summary:hover{background:var(--c-neutral-bg)}
+.az-gl{flex:1;min-width:0}.az-chev{color:var(--txtL);line-height:0;transition:transform .25s}.az-g[open] .az-chev{transform:rotate(180deg)}
+.az-gr{padding:0 14px 8px;font-size:13px;line-height:1.4}.az-mv[open] .az-gr{animation:azdrop .28s}
+/* fiecare element al alertei pe randul lui, cu linie intre ele (cererea userului, 23.12.2026: nu se vedea unde incepe unul si unde se termina altul) */
+.az-gr a{display:flex;align-items:center;gap:10px;padding:10px 6px;border-top:1px solid var(--brd);color:var(--txt);text-decoration:none}.az-gr a>span{flex:1;min-width:0;overflow-wrap:anywhere}.az-gr .ico{color:var(--c-info)}
+.az-gr a:is(:hover,:focus-visible){background:var(--c-neutral-bg)}.az-gr a:is(:hover,:focus-visible)>span{text-decoration:underline}
+.az-ic{flex:none;width:40px;height:40px;border-radius:12px;display:inline-flex;align-items:center;justify-content:center;background:var(--c-info-bg);color:var(--c-info);transition:transform .25s}
+.az-ic .ico{width:21px;height:21px}.az-g .az-ic{width:34px;height:34px;border-radius:10px}.az-g .az-ic .ico{width:18px;height:18px}
+.al>.az-ic,.al>summary>.az-ic{background:var(--c-alarm-bg);color:var(--c-alarm)}.av>.az-ic,.av>summary>.az-ic{background:var(--c-warn-bg);color:var(--c-warn-ink)}
+.az-n{font-size:20px;font-weight:700;color:var(--txt)}.az-g .az-n{font-size:16px}.az-n small{font-size:13px;font-weight:600;color:var(--txtL)}
+.al>.az-n,.al>summary>.az-n{color:var(--c-alarm)}
+.az-todo{margin:0 0 20px;overflow:visible}.az-todo h3{font-size:16px;font-weight:700;margin:0 0 10px;color:var(--txt)}.az-none{font-size:13px;color:var(--txtL);margin:0}
+.az-todo.hidden{overflow:hidden}
+.az-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:12px}
+.az-c{display:flex;align-items:center;gap:14px;padding:14px 16px;min-height:70px;text-align:left;background:var(--card);border:1px solid var(--brd);border-radius:12px;font:inherit;font-size:14px;color:var(--txt)}
+button.az-c{cursor:pointer;transition:transform .2s,box-shadow .2s,border-color .2s}
+button.az-c:hover{transform:translateY(-2px);border-color:var(--c-neutral-line);box-shadow:0 8px 20px -10px color-mix(in srgb,var(--c-neutral) 45%,transparent)}button.az-c:hover .az-ic{transform:scale(1.08)}button.az-c:active{transform:none}
+.az-l{flex:1;min-width:0;font-weight:600;line-height:1.35}.az-l small{display:block;font-size:12px;font-weight:400;color:var(--txtL);margin-top:2px}
+.az-ok{background:var(--c-ok-bg);border-color:color-mix(in srgb,var(--c-ok) 35%,transparent)}.az-ok .az-ic{background:var(--c-ok);color:var(--card)}
+.az-ok .az-ic path{stroke-dasharray:24}
+/* miscarea: fisa abia terminata se bifeaza; intrarea paginii, o data la deschiderea aplicatiei; nimic in bucla */
+.az-new{animation:azdone .6s backwards}.az-new .az-ic path{animation:azchk .45s .35s ease-out backwards}
+.az-in :is(.az-txt>*,.az-g,.az-c){animation:azup .45s backwards}
+.az-in .az-txt h2{animation-delay:.06s}.az-in .az-txt p{animation-delay:.12s}.az-in .az-prog{animation-delay:.18s}
+.az-in :is(.az-g,.az-c){animation-delay:.24s}.az-in :is(.az-g,.az-c):nth-child(2){animation-delay:.3s}.az-in :is(.az-g,.az-c):nth-child(3){animation-delay:.36s}.az-in :is(.az-g,.az-c):nth-child(n+4){animation-delay:.42s}
+.az-in .az-sun{animation:azsun 1.2s backwards}.az-in .az-cloud{animation:azcloud 2.4s ease-out backwards}
+@keyframes azdrop{from{opacity:0;transform:translateY(-6px)}}@keyframes azup{from{opacity:0;transform:translateY(12px)}}
+@keyframes azsun{from{opacity:0;transform:translateY(40px)}}@keyframes azcloud{from{transform:translateX(-24px)}}
+@keyframes azchk{from{stroke-dashoffset:24}}@keyframes azdone{from{background:var(--card);transform:scale(.97)}50%{transform:scale(1.015)}}
+@media (max-width:900px){.az-txt{max-width:none;padding:20px 20px 72px}.az-sky{height:68px}}
+
+/* 1.3 (2, cererea userului, 23.12.2026) - dupa salvare: bifa desenata in „Salvat” si randul salvat, luminat scurt in lista (svMark, ui.js). Nuanta e un
+   box-shadow interior, peste fundalul celulei (rand de grup, celula de stare), in culoarea marcii: verdele ar spune „conform”. Porneste puternica si ramane
+   slaba (5 % deschis; inchis deloc: textul gri e deja la limita pragului), cu bara din stanga si liniile de sus si de jos; apoi se stinge.
+   Cu „miscare redusa” sta pe loc pana iese clasa. */
+body>div.hlp-toast.sv{max-width:min(360px,calc(100vw - 32px));animation:azup .25s backwards}
+.hlp-toast.sv .ico path{stroke-dasharray:24;animation:azchk .4s .15s ease-out backwards}
+.hlp-toast.sv small{display:block;font-size:12px;margin-top:4px;line-height:1.4}
+#app-mn :is(tr.sv-row>td,.sv-row:not(tr)){--sv-c:var(--c-neutral);--sv-bar:transparent;--sv-t:5%;box-shadow:inset 4px 0 0 var(--sv-bar),inset 0 2px 0 var(--sv-c),inset 0 -2px 0 var(--sv-c),inset 0 0 0 200px color-mix(in srgb,var(--sv-c) var(--sv-t),transparent);animation:svin .9s ease-out,svout .8s 2.4s ease-in forwards}
+.dark #app-mn :is(tr.sv-row>td,.sv-row:not(tr)){--sv-t:0%}
+#app-mn :is(tr.sv-row>td:first-child,.sv-row:not(tr)){--sv-bar:var(--sv-c)}
+@keyframes svin{from{box-shadow:inset 4px 0 0 var(--sv-bar),inset 0 2px 0 var(--sv-c),inset 0 -2px 0 var(--sv-c),inset 0 0 0 200px color-mix(in srgb,var(--sv-c) 34%,transparent)}}
+@keyframes svout{to{box-shadow:inset 4px 0 0 transparent,inset 0 2px 0 transparent,inset 0 -2px 0 transparent,inset 0 0 0 200px transparent}}

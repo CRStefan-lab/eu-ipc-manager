@@ -123,13 +123,13 @@ async function rTerm(el){
       }
       const overdueCnt=allInstances.filter(i=>i.status!=='finalizat'&&i.status!=='trimis'&&i.due_date&&_dlDaysLeft(i.due_date)<0).length;
       const expanded=_termExpanded[t.name]===true;
-      const freqLabel=t.frequency==='zilnic'?(isEN?'Daily':'Zilnic'):t.frequency==='saptamanal'?(isEN?'Weekly':'Saptamanal'):t.frequency==='lunar'?(isEN?'Monthly':'Lunar'):t.frequency==='trimestrial'?(isEN?'Quarterly':'Trimestrial'):t.frequency==='anual'?(isEN?'Yearly':'Anual'):t.frequency;
+      const freqLabel=t.frequency==='zilnic'?(isEN?'Daily':'Zilnic'):t.frequency==='saptamanal'?(isEN?'Weekly':'Saptamanal'):t.frequency==='lunar'?(isEN?'Monthly':'Lunar'):t.frequency==='trimestrial'?(isEN?'Quarterly':'Trimestrial'):t.frequency==='anual'?(isEN?'Yearly':'Anual'):esc(t.frequency);
       const pctDone=allInstances.length?Math.round(done/allInstances.length*100):0;
       // 1.0+ J3c - aceeasi regula ca pana acum (100 % = ok, >= 50 % = avertisment, altfel alarma), ca clasa: bara pe --c-*, textul pe cerneala starii
       const badgeSt=pctDone===100?'ok':pctDone>=50?'av':'al';
 
-      h+='<div id="dl-tpl-'+t.id+'" class="term-group'+(expanded?' open':'')+'">'+
-        '<div class="term-h" onclick="_termToggle('+_jsArg(t.name)+')">'+
+      h+='<div id="dl-tpl-'+esc(t.id)+'" class="term-group'+(expanded?' open':'')+'">'+
+        '<div class="term-h"'+(expanded?'':svRid(allInstances))+' onclick="_termToggle('+_jsArg(t.name)+')">'+
           '<span class="term-chev">'+ico('chevron-right','solo')+'</span>'+
           '<div class="term-main">'+
             '<div class="term-name">'+esc(t.name)+'</div>'+
@@ -159,7 +159,7 @@ async function rTerm(el){
           h+='<table class="dt term-inst"><thead><tr><th>'+(isEN?'Instance':'Instanta')+'</th><th>'+(isEN?'Due date':'Termen')+'</th><th>'+(isEN?'Status':'Status')+'</th><th>'+(isEN?'Actions':'Actiuni')+'</th></tr></thead><tbody>';
           instances.forEach(d=>{
             const isOverdue=d.status!=='finalizat'&&d.status!=='trimis'&&d.due_date&&_dlDaysLeft(d.due_date)<0;
-            h+='<tr id="dl-row-'+d.id+'"'+(isOverdue?' class="term-late"':'')+'><td>'+esc(d.name)+'</td><td>'+fmtDate(d.due_date)+'</td>'+
+            h+='<tr id="dl-row-'+esc(d.id)+'"'+(isOverdue?' class="term-late"':'')+'><td>'+esc(d.name)+'</td><td>'+esc(fmtDate(d.due_date))+'</td>'+
               '<td><select onchange="updateDeadlineStatus('+_jsArg(d.id)+',this.value)" class="term-st">'+
                 '<option value="neinceput"'+(d.status==='neinceput'?' selected':'')+'>'+(isEN?'Not started':'Neinceput')+'</option>'+
                 '<option value="in_lucru"'+(d.status==='in_lucru'?' selected':'')+'>'+(isEN?'In progress':'In lucru')+'</option>'+
@@ -225,10 +225,10 @@ async function rTerm(el){
       h+='<table class="dt"><thead><tr><th>'+(isEN?'Name':'Denumire')+'</th><th>'+(isEN?'Recipient':'Destinatar')+'</th><th>'+(isEN?'Due date':'Termen')+'</th><th>'+(isEN?'Status':'Status')+'</th><th>'+(isEN?'Actions':'Actiuni')+'</th></tr></thead><tbody>';
       standaloneFiltered.forEach(d=>{
         const isOverdue=d.status!=='finalizat'&&d.status!=='trimis'&&d.due_date&&_dlDaysLeft(d.due_date)<0;
-        h+='<tr id="dl-row-'+d.id+'"'+(isOverdue?' class="term-late"':'')+'><td><strong>'+esc(d.name)+'</strong></td><td>'+esc(d.recipient||'—')+'</td>'+
+        h+='<tr id="dl-row-'+esc(d.id)+'"'+(isOverdue?' class="term-late"':'')+'><td><strong>'+esc(d.name)+'</strong></td><td>'+esc(d.recipient||'—')+'</td>'+
           // v13.51 - arata FEREASTRA cand exista data de inceput (raportare care trebuie facuta intr-un interval)
-          '<td class="term-date">'+(d.start_date?fmtDate(d.start_date)+' — '+fmtDate(d.due_date):fmtDate(d.due_date))+
-            (d.start_date&&d.status!=='finalizat'&&d.status!=='trimis'&&new Date(d.start_date+'T00:00:00')>new Date()?'<div class="term-meta">'+(isEN?'opens ':'se deschide ')+fmtDate(d.start_date)+'</div>':'')+'</td>'+
+          '<td class="term-date">'+(d.start_date?esc(fmtDate(d.start_date))+' — '+esc(fmtDate(d.due_date)):esc(fmtDate(d.due_date)))+
+            (d.start_date&&d.status!=='finalizat'&&d.status!=='trimis'&&new Date(d.start_date+'T00:00:00')>new Date()?'<div class="term-meta">'+(isEN?'opens ':'se deschide ')+esc(fmtDate(d.start_date))+'</div>':'')+'</td>'+
           '<td><select onchange="updateDeadlineStatus('+_jsArg(d.id)+',this.value)" class="term-st">'+
             '<option value="neinceput"'+(d.status==='neinceput'?' selected':'')+'>'+(isEN?'Not started':'Neinceput')+'</option>'+
             '<option value="in_lucru"'+(d.status==='in_lucru'?' selected':'')+'>'+(isEN?'In progress':'In lucru')+'</option>'+
@@ -343,7 +343,7 @@ function _dlFreqExtra(r){
     for(var m=1;m<=12;m++){var ch=am.includes(m);h+='<label style="font-size:11px;cursor:pointer;padding:2px 5px;border:1px solid var(--brd);border-radius:4px;background:'+(ch?'var(--c-info)':'var(--bg)')+';color:'+(ch?'var(--onAccent)':'inherit')+'"><input type="checkbox" value="'+m+'" '+(ch?'checked':'')+' onchange="this.parentElement.style.background=this.checked?\'var(--c-info)\':\'var(--bg)\';this.parentElement.style.color=this.checked?\'var(--onAccent)\':\'inherit\'" class="cald-dnone">'+MO[m-1].slice(0,3)+'</label>';}
     h+=(isEN?'</div><div class="cald-fs11-ctxtL">Tick the months in which you report. Unticked = all year.</div></div></div>':'</div><div class="cald-fs11-ctxtL">Bifeaza lunile in care raportezi. Nebifat = tot anul.</div></div></div>');
   } else if(f==='lunar'){
-    h+=(isEN?'<div class="fg cald-xw200"><label>Due by day</label><input type="number" id="f-dom" min="1" max="28" value="'+(r.day_of_month||15)+'" class="cald-w60"><span class="cald-fs11-ctxtL-ml4">of each month</span></div>':'<div class="fg cald-xw200"><label>Pana pe data de</label><input type="number" id="f-dom" min="1" max="28" value="'+(r.day_of_month||15)+'" class="cald-w60"><span class="cald-fs11-ctxtL-ml4">a fiecarei luni</span></div>');
+    h+=(isEN?'<div class="fg cald-xw200"><label>Due by day</label><input type="number" id="f-dom" min="1" max="28" value="'+esc(r.day_of_month||15)+'" class="cald-w60"><span class="cald-fs11-ctxtL-ml4">of each month</span></div>':'<div class="fg cald-xw200"><label>Pana pe data de</label><input type="number" id="f-dom" min="1" max="28" value="'+esc(r.day_of_month||15)+'" class="cald-w60"><span class="cald-fs11-ctxtL-ml4">a fiecarei luni</span></div>');
   }
   h+='</div>';
   return h;
@@ -354,7 +354,7 @@ async function editDeadline(id){
   if(id&&r.id!==undefined)_editRemember('deadlines',r);   // v13.98
   openM(id?(isEN?'Edit Report':'Editare Raportare'):(isEN?'New Report':'Raportare Noua'),
     (isEN?'<div class="fg"><label>Report name</label><input id="f-name" value="':'<div class="fg"><label>Denumire raportare</label><input id="f-name" value="')+esc(r.name||'')+'"></div>'+   // v13.96 (G-52) esc: un ghilimel in nume trunchia campul si orfaniza instantele
-    (isEN?'<div class="fr"><div class="fg"><label>Recipient</label><input id="f-dest" value="':'<div class="fr"><div class="fg"><label>Destinatar</label><input id="f-dest" value="')+esc(r.recipient||'')+'" placeholder="'+cpv('authorities.publicHealthDir')+', '+cpv('authorities.environment')+', '+cpv('authorities.accreditation')+', Manager..."></div>'+
+    (isEN?'<div class="fr"><div class="fg"><label>Recipient</label><input id="f-dest" value="':'<div class="fr"><div class="fg"><label>Destinatar</label><input id="f-dest" value="')+esc(r.recipient||'')+'" placeholder="'+esc(cpv('authorities.publicHealthDir'))+', '+esc(cpv('authorities.environment'))+', '+esc(cpv('authorities.accreditation'))+', Manager..."></div>'+
     (isEN?'<div class="fg"><label>Frequency</label><select id="f-freq" onchange="_dlFreqChange()">':'<div class="fg"><label>Frecventa</label><select id="f-freq" onchange="_dlFreqChange()">')+
       '<option value="singulara"'+(r.frequency==='singulara'?' selected':'')+(isEN?'>One-time</option>':'>Singulara</option>')+
       '<option value="zilnic"'+(r.frequency==='zilnic'?' selected':'')+(isEN?'>Daily</option>':'>Zilnic</option>')+
@@ -367,9 +367,9 @@ async function editDeadline(id){
     _dlFreqExtra(r)+
     // v13.46 - data de inceput a perioadei de raportare. Fara ea generarea pornea mereu de la 1 ianuarie
     // si producea termene inainte de perioada reala (ex: raportare 15.06-11.11 genera si S1-S2 din iunie).
-    (isEN?'<div class="fr3"><div class="fg"><label>Start date</label><input type="date" id="f-start" value="':'<div class="fr3"><div class="fg"><label>Data inceput</label><input type="date" id="f-start" value="')+(r.start_date||'')+'">'+
+    (isEN?'<div class="fr3"><div class="fg"><label>Start date</label><input type="date" id="f-start" value="':'<div class="fr3"><div class="fg"><label>Data inceput</label><input type="date" id="f-start" value="')+esc(r.start_date||'')+'">'+
       (isEN?'<div class="cald-fs11-ctxtL-mt2">Optional — no deadlines are generated before this date</div></div>':'<div class="cald-fs11-ctxtL-mt2">Optional — nu se genereaza termene inainte de aceasta data</div></div>')+
-    (isEN?'<div class="fg"><label>Deadline</label><input type="date" id="f-due" value="':'<div class="fg"><label>Termen limita</label><input type="date" id="f-due" value="')+(r.due_date||'')+'">'+
+    (isEN?'<div class="fg"><label>Deadline</label><input type="date" id="f-due" value="':'<div class="fg"><label>Termen limita</label><input type="date" id="f-due" value="')+esc(r.due_date||'')+'">'+
       (isEN?'<div class="cald-fs11-ctxtL-mt2">No deadlines are generated after this date</div></div>':'<div class="cald-fs11-ctxtL-mt2">Nu se genereaza termene dupa aceasta data</div></div>')+
     '<div class="fg"><label>Status</label><select id="f-st">'+
       '<option value="neinceput"'+(r.status==='neinceput'?' selected':'')+(isEN?'>Not started</option>':'>Neinceput</option>')+
@@ -438,6 +438,7 @@ async function saveDeadline(id){
     // care apare si dispare in 50 ms e un clipit, adica mai rau decat nimic.
     var genCnt=await _genInstancesForTemplate(rec);
     if(_calGenLast.keptRemoved&&typeof showToast==='function')showToast(calKeptRemovedNote(_calGenLast.keptRemoved));   // 1.0 G3-a (K5)
+    else toastSaved();   // 1.3 (2): sablonul repetitiv se salva fara confirmare
     logActivity(CFG.lang==='en'?(id?'Edited':'Added')+' deadline — '+rec.name+(genCnt?' (+'+genCnt+' instances)':''):(id?'Editat':'Adaugat')+' termen — '+rec.name+(genCnt?' (+'+genCnt+' instante)':''));
   } else {
     logActivity(CFG.lang==='en'?(id?'Edited':'Added')+' deadline — '+rec.name:(id?'Editat':'Adaugat')+' termen — '+rec.name);toastSaved();
@@ -716,8 +717,8 @@ function buildMonthGrid(y,m,events,compact){
     var countBadge=dayEvts.length>1?'<span class="cal-count">'+dayEvts.length+'</span>':'';
     grid+='<div class="'+cls+'"'+(dateStr&&!compact?' onclick="calDayClick(\''+dateStr+'\')"':'')+'>'+
       '<div class="day-num">'+num+countBadge+'</div>'+
-      (dayEvts.length?'<div class="cal-dots">'+dayEvts.map(e=>'<div class="cal-dot '+e.color+'" title="'+e.label+'"></div>').join('')+'</div>'+
-        (!compact?dayEvts.slice(0,2).map(e=>'<div class="cal-evt-label '+e.color+'">'+e.label+'</div>').join('')+
+      (dayEvts.length?'<div class="cal-dots">'+dayEvts.map(e=>'<div class="cal-dot '+esc(e.color)+'" title="'+esc(e.label)+'"></div>').join('')+'</div>'+
+        (!compact?dayEvts.slice(0,2).map(e=>'<div class="cal-evt-label '+esc(e.color)+'">'+esc(e.label)+'</div>').join('')+
         (dayEvts.length>2?'<div class="cal-evt-label cal-evt-more">+'+(dayEvts.length-2)+'</div>':''):'')
       :'')+
     '</div>';
@@ -782,9 +783,9 @@ async function calDayClick(dateStr){
   else{dayEvts.forEach(ev=>{
     const catNames={general:'General',meeting:isEN?'Meeting':'Sedinta',training:isEN?'Training':'Instruire',audit:'Audit',deadline:isEN?'Deadline':'Termen',inspection:isEN?'Inspection':'Inspectie',other:isEN?'Other':'Altele'};
     const typeLabel=ev.type==='deadline'?T('cal_deadline'):ev.type==='doc_expiry'?T('cal_doc_expiry'):ev.type==='bio_expiry'?(isEN?'Biocide expiry':'Expirare aviz biocid'):(ev.category?catNames[ev.category]||T('cal_manual'):T('cal_manual'));
-    h+='<div class="cal-popup-ev"><div class="dot cal-dot '+(ev.color||'c-evt')+'"></div>'+
-      '<div class="calp-f1"><strong>'+ev.label+'</strong><br><span class="calp-fs11-ctxtL">'+typeLabel+'</span>'+
-      (ev.description?'<br><span class="calp-fs11">'+ev.description+'</span>':'')+
+    h+='<div class="cal-popup-ev"><div class="dot cal-dot '+esc(ev.color||'c-evt')+'"></div>'+
+      '<div class="calp-f1"><strong>'+esc(ev.label)+'</strong><br><span class="calp-fs11-ctxtL">'+typeLabel+'</span>'+
+      (ev.description?'<br><span class="calp-fs11">'+esc(ev.description)+'</span>':'')+
       (ev.link?'<br><a href="#" onclick="event.preventDefault();_calNavToEvent('+_jsArg(ev.link)+','+_jsArg(ev._dlId!=null?ev._dlId:null)+')" class="calp-fs11-cneutral">'+(isEN?'Go to module':'Mergi la modul')+' →</a>':'')+
       (ev.type==='manual'?'<br><button onclick="closeCalPopup();editCalEvent('+_jsArg(ev.id)+')" class="calp-fs11-cneutral-bgnone-bdnone-curpoin">&#9998; '+(isEN?'Edit':'Editeaza')+'</button>'+
       '<button onclick="deleteCalEvent('+_jsArg(ev.id)+')" class="calp-fs11-calarm-bgnone-bdnone-curpointe">'+T('cal_delete')+'</button>':'')+
@@ -814,12 +815,12 @@ async function editCalEvent(id,prefillDate){
   const catOpts=[{v:'general',n:isEN?'General':'General'},{v:'meeting',n:isEN?'Meeting':'Sedinta'},{v:'training',n:isEN?'Training':'Instruire'},{v:'audit',n:isEN?'Audit':'Audit'},{v:'deadline',n:isEN?'Deadline':'Termen'},{v:'inspection',n:isEN?'Inspection':'Inspectie'},{v:'other',n:isEN?'Other':'Altele'}];
   const catSel=catOpts.map(c=>'<option value="'+c.v+'"'+(r.category===c.v?' selected':'')+'>'+c.n+'</option>').join('');
   openM(id?(isEN?'Edit Event':'Editare Eveniment'):(isEN?'New Event':'Eveniment Nou'),
-    '<div class="fr"><div class="fg"><label>'+(isEN?'Title':'Titlu')+' *</label><input id="f-evt-title" value="'+((r.title||'').replace(/"/g,'&quot;'))+'"></div>'+
+    '<div class="fr"><div class="fg"><label>'+(isEN?'Title':'Titlu')+' *</label><input id="f-evt-title" value="'+esc(r.title||'')+'"></div>'+
     '<div class="fg"><label>'+(isEN?'Category':'Categorie')+'</label><select id="f-evt-cat">'+catSel+'</select></div></div>'+
-    '<div class="fr"><div class="fg"><label>'+(isEN?'Start date':'Data inceput')+' *</label><input type="date" id="f-evt-date" value="'+(r.date||'')+'"></div>'+
-    '<div class="fg"><label>'+(isEN?'End date':'Data sfarsit')+' <span class="cald-ctxtL-fs11">(optional)</span></label><input type="date" id="f-evt-date-end" value="'+(r.date_end||'')+'"></div></div>'+
-    '<div class="fg"><label>'+(isEN?'Description':'Descriere')+'</label><textarea id="f-evt-desc" rows="3">'+((r.description||'').replace(/</g,'&lt;'))+'</textarea></div>'+
-    '<div class="fg"><label>'+(isEN?'Notes':'Observatii')+'</label><textarea id="f-evt-notes" rows="2">'+((r.notes||'').replace(/</g,'&lt;'))+'</textarea></div>',
+    '<div class="fr"><div class="fg"><label>'+(isEN?'Start date':'Data inceput')+' *</label><input type="date" id="f-evt-date" value="'+esc(r.date||'')+'"></div>'+
+    '<div class="fg"><label>'+(isEN?'End date':'Data sfarsit')+' <span class="cald-ctxtL-fs11">(optional)</span></label><input type="date" id="f-evt-date-end" value="'+esc(r.date_end||'')+'"></div></div>'+
+    '<div class="fg"><label>'+(isEN?'Description':'Descriere')+'</label><textarea id="f-evt-desc" rows="3">'+esc(r.description||'')+'</textarea></div>'+
+    '<div class="fg"><label>'+(isEN?'Notes':'Observatii')+'</label><textarea id="f-evt-notes" rows="2">'+esc(r.notes||'')+'</textarea></div>',
     '<button class="btn bo" onclick="safeCloseM()">'+(isEN?'Cancel':'Anuleaza')+'</button>'+
     (id?'<button class="btn btn-danger" onclick="deleteCalEvent('+_jsArg(id)+');closeM()">'+(isEN?'Delete':'Sterge')+'</button>':'')+
     '<button class="btn bp" onclick="saveCalEvent('+_jsArg(id||null)+')">'+(isEN?'Save':'Salveaza')+'</button>');
@@ -901,7 +902,7 @@ async function renderDashCalendar(){
     if(!items.length&&_dashCalPeriod==='azi'&&allUpcoming.length){
       var nx=allUpcoming[0],dn=parseDate(nx.date)||todayStart,nxNav=nx._dlId!=null?'_calNavToEvent('+_jsArg(nx.link)+','+_jsArg(nx._dlId)+')':'nav('+_jsArg(nx.link)+')';
       return '<div class="dash-up-next">'+(isEN?'Nothing scheduled today · next: ':'Nimic programat azi · următorul: ')+
-        '<a href="#" onclick="'+nxNav+';return false">'+dn.getDate()+' '+mNames[dn.getMonth()]+', '+nx.label+'</a></div>';
+        '<a href="#" onclick="'+nxNav+';return false">'+dn.getDate()+' '+mNames[dn.getMonth()]+', '+esc(nx.label)+'</a></div>';
     }
     if(!items.length)return '<div style="padding:12px;text-align:center;color:var(--txtL);font-size:12px">'+T('cal_no_upcoming')+'</div>';
     var h='',lastGrp='';
@@ -917,9 +918,9 @@ async function renderDashCalendar(){
       var isToday=ev.date===todayStr;
       var dashNav=ev._dlId!=null?'_calNavToEvent('+_jsArg(ev.link)+','+_jsArg(ev._dlId)+')':'nav('+_jsArg(ev.link)+')';
       h+='<div class="dash-up-item" onclick="'+dashNav+'" style="'+(isToday?'font-weight:600':'')+'">'+
-        '<div class="cal-dot '+ev.color+'" style="width:8px;height:8px;border-radius:50%;flex-shrink:0" title="'+(dotTitles[ev.color]||'')+'"></div>'+
+        '<div class="cal-dot '+esc(ev.color)+'" style="width:8px;height:8px;border-radius:50%;flex-shrink:0" title="'+(dotTitles[ev.color]||'')+'"></div>'+
         '<span style="color:var(--txtL);min-width:50px">'+dayStr+'</span>'+
-        '<span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+ev.label+'</span></div>';
+        '<span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(ev.label)+'</span></div>';
     });
     return h;
   }

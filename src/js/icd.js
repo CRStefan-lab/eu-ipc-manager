@@ -336,6 +336,35 @@ async function icdUnitSheet(year){
 var _icdFilters={q:'',cls:'',src:''};
 function _icdSetFilter(k,v){_icdFilters[k]=v;render()}
 
+// 1.3 (3, cererea userului, 23.12.2026) - povestea paginii (stBox), in locul cardurilor. Cu incadrarea ECDC originea si recidivele sunt cele din
+// Form H (spitalizatii, fara recidive la origine), altfel cele din registru; totalul ramane registrul intreg. Anul trecut: aceleasi luni cu
+// zile-pacient introduse (haPeriod), dupa data debutului.
+function _icdStF(k,v){_icdFilters={q:'',cls:'',src:''};_icdFilters[k]=v;render()}
+async function _icdStoryHTML(all,fisa,isEN){
+  var E=isEN,y=A.year,fh=fisa.formH,K=fh?{ha:fh.ha,ca:fh.ca,ua:fh.ua,rec:fh.rec,of:fh.total}:{ha:fisa.nosocomiale,ca:fisa.comunitare,ua:fisa.nedeterminate,rec:fisa.recurente,of:fisa.total};
+  var cs=function(n){return E?n+' CDI '+enPl(n,'case','cases'):roNum(n,'cazuri ICD','caz ICD')},P=[];
+  var hp=await haPeriod(y),inM=function(l){return hp.none?l:l.filter(function(r){return hp.months.indexOf(+String(r.date_onset||'').slice(5,7))>=0})};
+  var prevAll=(await ga('icd_cases')).filter(function(r){return r.kind==='case'&&r.year===y-1}),cur=inM(all).length,prev=inM(prevAll).length,perP=hp.label+' '+(y-1);
+  var title=stW('b',cs(all.length))+' in '+y+', '+(E?'of which '+K.ha+' healthcare-associated':'din care '+K.ha+(fh?' asociate ingrijirilor medicale':(K.ha===1?' nosocomial':' nosocomiale')));
+  if(prevAll.length&&!hp.none)P.push(E?'In '+hp.label+' '+y+', <b>'+cur+'</b> '+enPl(cur,'case was','cases were')+' recorded, against '+prev+' in the same months of '+(y-1)+'.'
+    :'In '+hp.label+' '+y+(cur===1?' s-a inregistrat <b>1 caz</b>':' s-au inregistrat <b>'+roNum(cur,'cazuri')+'</b>')+', fata de '+prev+' in aceleasi luni din '+(y-1)+'.');
+  // originea, fara zerouri; neincadratele doar la ECDC (cele din registru au caseta lor, mai jos)
+  var or=[[K.ha,E?'healthcare-associated':fh?'asociate ingrijirilor medicale':'nosocomiale'],[K.ca,E?'community':'comunitare'],[K.ua,fh?(E?'of unknown association':'cu asociere necunoscuta'):(E?'indeterminate':'nedeterminate')],
+    [fh?fh.unk:0,E?'not classified':'neincadrate'],[K.rec,E?enPl(K.rec,'recurrence','recurrences'):K.rec===1?'recidiva':'recidive']].filter(function(x){return x[0]>0}).map(function(x){return x[0]+' '+x[1]}).join(', ');
+  if(fh)P.push(E?'<b>'+fh.total+'</b> '+enPl(fh.total,'patient was','patients were')+' hospitalised (ECDC numerator)'+(or?': '+or:'')+'.'
+    :'<b>'+fh.total+'</b> '+(fh.total===1?'pacient era spitalizat':(_roDe(fh.total)?'de ':'')+'pacienti erau spitalizati')+' (numaratorul ECDC)'+(or?': '+or:'')+'.');
+  else if(or)P.push((E?'Origin: ':'Originea: ')+or+'.');
+  var sec=stTop(all.filter(function(r){return r.section}),function(r){return r.section});
+  if(sec.length)P.push((E?'By ward: ':'Pe sectii: ')+stList(sec.map(function(s){return [rSec(s[0]),s[1]]}),'b',E,E?['wards','ward']:['sectii','sectie'])+'.');
+  if(fisa.pozitivitate!==null)P.push((E?'Of '+fn(fisa.probeTestate)+' stool samples tested, ':'Din '+roNum(fisa.probeTestate,'probe de scaun testate','proba de scaun testata')+', ')+
+    '<b>'+fisa.probePozitive+'</b> '+(E?enPl(fisa.probePozitive,'was','were')+' positive':(fisa.probePozitive===1?'a fost pozitiva':'au fost pozitive'))+' ('+stPct(fisa.probePozitive,fisa.probeTestate)+').');
+  else P.push((E?'The stool samples tested are not entered: ':'Probele de scaun testate nu sunt introduse: ')+stA('icdEditLab()',E?'enter them':'introdu-le')+'.');
+  return stBox({title:title,paras:P,figs:[
+    {v:all.length,l:E?'CDI cases':'cazuri ICD',sub:prevAll.length?(prevAll.length+(E?' in all of ':' in tot anul ')+(y-1)):'',on:"_icdStF('cls','')"},
+    {v:K.ha,l:fh?(E?'healthcare-associated':'asociate ingrijirilor'):(E?'healthcare-associated':'nosocomiale'),sub:fisa.incidentaNoso!==null?indFmt(fisa.incidentaNoso)+(E?' / 10,000 patient-days':' / 10.000 zile-pacient'):(E?'no patient-days':'fara om-zile')},
+    {v:K.ca,l:E?'community':'comunitare',sub:K.ua+(fh?(E?' of unknown association':' cu asociere necunoscuta'):(E?' indeterminate':' nedeterminate'))},
+    {v:K.rec,l:E?enPl(K.rec,'recurrence','recurrences'):K.rec===1?'recidiva':'recidive',sub:(E?'of '+K.of:'din '+K.of)}]});
+}
 // 1.0+ J7d (sistemul J) - Registrul ICD pe clase icd-* (styles.css, „J7d”), aceleasi valori; cardul plin „Total cazuri ICD” (aprobat de user la
 // 04.12.2026). Dialogul cazului (editICD, _icdPreview) si cel al laboratorului raman pentru trecerea prin dialoguri.
 async function rICD(el){
@@ -345,14 +374,8 @@ async function rICD(el){
 
   // 0.36 (C14-3) - editia EU: cardurile de origine si recidivele dupa Form H (spitalizatii, fara recidive la origine); totalul ramane
   // registrul intreg, cu numarul cazurilor din numaratorul ECDC dedesubt
-  const fh=fisa.formH,K=fh?{ha:fh.ha,ca:fh.ca,ua:fh.ua,rec:fh.rec}:{ha:fisa.nosocomiale,ca:fisa.comunitare,ua:fisa.nedeterminate,rec:fisa.recurente};
-  let h='<div class="kg">'+
-    '<div class="kc'+kcState('n')+' k-main">'+kcIco('hash')+'<div class="kl">'+(isEN?'TOTAL CDI CASES':'TOTAL CAZURI ICD')+'</div><div class="kv">'+fisa.total+'</div><div class="ks">'+(fh?(isEN?fh.total+' hospitalised (ECDC numerator)':fh.total+' spitalizate (numaratorul ECDC)'):A.year)+'</div></div>'+
-    '<div class="kc'+kcState('n')+'">'+kcIco('hash')+'<div class="kl">'+(isEN?'HEALTHCARE-ASSOCIATED':'NOSOCOMIALE')+'</div><div class="kv">'+K.ha+'</div><div class="ks">'+(fisa.incidentaNoso!==null?indFmt(fisa.incidentaNoso)+(isEN?' / 10,000 patient-days':' / 10.000 zile-pacient'):(isEN?'no patient-days':'fara om-zile'))+'</div></div>'+
-    '<div class="kc'+kcState('n')+'">'+kcIco('hash')+'<div class="kl">'+(isEN?'COMMUNITY':'COMUNITARE')+'</div><div class="kv">'+K.ca+'</div></div>'+
-    '<div class="kc'+kcState('n')+'">'+kcIco('hash')+'<div class="kl">'+(_icdEcdc()?(isEN?'UNKNOWN ASSOCIATION':'ASOCIERE NECUNOSCUTA'):(isEN?'INDETERMINATE':'NEDETERMINATE'))+'</div><div class="kv">'+K.ua+'</div></div>'+
-    '<div class="kc'+kcState('n')+'">'+kcIco('hash')+'<div class="kl">'+(isEN?'RECURRENCES':'RECURENTE')+'</div><div class="kv">'+K.rec+'</div></div>'+
-  '</div>';
+  const fh=fisa.formH;
+  let h=all.length?await _icdStoryHTML(all,fisa,isEN):'';
 
   // Cazuri care nu se pot incadra automat — semnalate explicit, nu ascunse
   if(fisa.neincadrate>0){
@@ -480,7 +503,7 @@ function _icdTableHTML(all){
     var rec=icdRecOf(r);
     var t=ICD_TESTS.find(function(x){return x.v===r.test_type});
     h+='<tr><td>'+(i+1)+'</td>'+
-      '<td class="icd-fs11">'+fmtDate(r.date_onset)+'</td>'+
+      '<td class="icd-fs11">'+esc(fmtDate(r.date_onset))+'</td>'+
       '<td><strong>'+esc(r.patient_initials||'—')+'</strong>'+(r.age?'<br><span class="icd-fs11-ctxtL">'+esc(String(r.age))+(r.sex?' · '+esc(r.sex):'')+'</span>':'')+'</td>'+
       '<td class="icd-fs11">'+esc(icdSourceName(r.source))+(r.section?'<br><span class="icd-fs11-ctxtL">'+esc(rSec(r.section))+'</span>':'')+(r.reg_number?'<br><span class="icd-fs11-ctxtL">'+esc(icdRegLabel(r.source))+': '+esc(r.reg_number)+'</span>':'')+'</td>'+
       '<td><span class="bdg '+icdClassCls(c)+'">'+(c?esc(icdClassName(c)):(isEN?'not classified':'neincadrat'))+'</span>'+
@@ -742,12 +765,12 @@ async function genICDUnitSheetWord(){
 
     if(f.neincadrate>0){
       children.push(wSp(120));
-      children.push(wP((isEN?'Note: ':'Nota: ')+f.neincadrate+(_icdEcdc()?(isEN
+      children.push(wP((isEN?'Note: '+f.neincadrate:'Nota: '+(f.neincadrate===1?'1 caz nu a putut fi incadrat':roNum(f.neincadrate,'cazuri')+' nu au putut fi incadrate'))+(_icdEcdc()?(isEN
         ?' '+enPl(f.neincadrate,'case','cases')+' could not be classified (missing onset place or admission date, last discharge after the onset, or, without a discharge date, the overnight stay in the previous 12 weeks not answered “No”). Those of hospitalised patients are counted above with unknown origin (ECDC Form H).'
-        :' caz(uri) nu au putut fi incadrate (lipseste locul debutului sau data internarii, ultima externare e dupa debut sau, fara data externarii, la internarea cu innoptare in ultimele 12 saptamani raspunsul nu e „Nu”). Cele ale pacientilor spitalizati sunt numarate mai sus la origine necunoscuta (Form H ECDC).')
+        :' (lipseste locul debutului sau data internarii, ultima externare e dupa debut sau, fara data externarii, la internarea cu innoptare in ultimele 12 saptamani raspunsul nu e „Nu”). Cele ale pacientilor spitalizati sunt numarate mai sus la origine necunoscuta (Form H ECDC).')
         :(isEN
-        ?' '+enPl(f.neincadrate,'case','cases')+' could not be classified (missing onset place, admission date or last discharge date). They are included in the total but in none of the categories above.'
-        :' caz(uri) nu au putut fi incadrate (lipseste locul debutului, data internarii sau data ultimei externari). Sunt incluse in total, dar in niciuna dintre rubricile de mai sus.')),
+        ?' '+enPl(f.neincadrate,'case','cases')+' could not be classified (missing onset place, admission date or last discharge date). '+(f.neincadrate===1?'It is':'They are')+' included in the total but in none of the categories above.'
+        :' (lipseste locul debutului, data internarii sau data ultimei externari). '+(f.neincadrate===1?'Este inclus':'Sunt incluse')+' in total, dar in niciuna dintre rubricile de mai sus.')),
         {size:18,bold:true}));
     }
 
@@ -765,7 +788,7 @@ async function genICDUnitSheetWord(){
     children.push(new Table({width:{size:9000,type:WidthType.DXA},columnWidths:W3,rows:rows3}));
     if(f.formH&&f.formH.outside>0){children.push(wSp(80));children.push(wP(isEN
       ?f.formH.outside+' '+enPl(f.formH.outside,'case','cases')+' outside the ECDC numerator: the ECDC CDI surveillance protocol counts only hospitalised patients (day cases, emergency department patients and outpatient dialysis are excluded), so these cases are in the register and in this breakdown, not in the hospital summary.'
-      :f.formH.outside+' caz(uri) in afara numaratorului ECDC: protocolul ECDC de supraveghere a ICD numara doar pacientii spitalizati (spitalizarea de zi, pacientii din urgenta si dializa din ambulatoriu nu intra), deci aceste cazuri sunt in registru si in aceasta defalcare, nu in sinteza spitalului.',
+      :roNum(f.formH.outside,'cazuri','caz')+' in afara numaratorului ECDC: protocolul ECDC de supraveghere a ICD numara doar pacientii spitalizati (spitalizarea de zi, pacientii din urgenta si dializa din ambulatoriu nu intra), deci aceste cazuri sunt in registru si in aceasta defalcare, nu in sinteza spitalului.',
       {size:18,italics:true}))}
 
     children.push(wPB());

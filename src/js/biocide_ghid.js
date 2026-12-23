@@ -49,10 +49,10 @@ function genGhidBiocideOpenWizard(){
     (isEN?'<div class="bgwd-dflex-g6-mt6"><button class="btn bo bsm" onclick="document.querySelectorAll(\'[data-ghid-tpl]\').forEach(function(c){c.checked=true})">Select all</button><button class="btn bo bsm" onclick="document.querySelectorAll(\'[data-ghid-tpl]\').forEach(function(c){c.checked=false})">Deselect all</button></div>':'<div class="bgwd-dflex-g6-mt6"><button class="btn bo bsm" onclick="document.querySelectorAll(\'[data-ghid-tpl]\').forEach(function(c){c.checked=true})">Bifeaza tot</button><button class="btn bo bsm" onclick="document.querySelectorAll(\'[data-ghid-tpl]\').forEach(function(c){c.checked=false})">Debifeaza tot</button></div>')+
     (isEN?'<h4 class="bgwd-fs13-cneutral-m14_0_6">Fixed sections</h4>':'<h4 class="bgwd-fs13-cneutral-m14_0_6">Sectiuni fixe</h4>')+
     '<div class="bgwd-dgrid-grid1fr_1fr-g6">'+
-      (isEN?'<label class="bgwd-dflex-aicenter-g6-p6-bd1_solid_varb"><input type="checkbox" id="ghid-opt-risk" checked> Risk score ('+cpv('termsEn.disinfectionOrder')+') - PC + FA + S</label>':'<label class="bgwd-dflex-aicenter-g6-p6-bd1_solid_varb"><input type="checkbox" id="ghid-opt-risk" checked> Risk Score (Ord. 1761/2021) - PC + FA + S</label>')+
+      (isEN?'<label class="bgwd-dflex-aicenter-g6-p6-bd1_solid_varb"><input type="checkbox" id="ghid-opt-risk" checked> Risk score ('+esc(cpv('termsEn.disinfectionOrder'))+') - PC + FA + S</label>':'<label class="bgwd-dflex-aicenter-g6-p6-bd1_solid_varb"><input type="checkbox" id="ghid-opt-risk" checked> Risk Score (Ord. 1761/2021) - PC + FA + S</label>')+
       (isEN?'<label class="bgwd-dflex-aicenter-g6-p6-bd1_solid_varb"><input type="checkbox" id="ghid-opt-legend" checked> Disinfection levels legend</label>':'<label class="bgwd-dflex-aicenter-g6-p6-bd1_solid_varb"><input type="checkbox" id="ghid-opt-legend" checked> Legenda niveluri dezinfectie</label>')+
       (isEN?'<label class="bgwd-dflex-aicenter-g6-p6-bd1_solid_varb"><input type="checkbox" id="ghid-opt-precautii" checked> Mandatory general precautions</label>':'<label class="bgwd-dflex-aicenter-g6-p6-bd1_solid_varb"><input type="checkbox" id="ghid-opt-precautii" checked> Precautii generale obligatorii</label>')+
-      (isEN?'<label class="bgwd-dflex-aicenter-g6-p6-bd1_solid_varb"><input type="checkbox" id="ghid-opt-referinte" checked> Legal references ('+cpv('termsEn.disinfectionOrder')+', BPR)</label>':'<label class="bgwd-dflex-aicenter-g6-p6-bd1_solid_varb"><input type="checkbox" id="ghid-opt-referinte" checked> Referinte legale (Ord. 1761, BPR)</label>')+
+      (isEN?'<label class="bgwd-dflex-aicenter-g6-p6-bd1_solid_varb"><input type="checkbox" id="ghid-opt-referinte" checked> Legal references ('+esc(cpv('termsEn.disinfectionOrder'))+', BPR)</label>':'<label class="bgwd-dflex-aicenter-g6-p6-bd1_solid_varb"><input type="checkbox" id="ghid-opt-referinte" checked> Referinte legale (Ord. 1761, BPR)</label>')+
     '</div>'+
     (isEN?'<h4 class="bgwd-fs13-cneutral-m14_0_6">Custom header</h4>':'<h4 class="bgwd-fs13-cneutral-m14_0_6">Header personalizat</h4>')+
     (isEN?'<div class="fr"><div class="fg"><label>Facility name</label><input id="ghid-hosp" value="':'<div class="fr"><div class="fg"><label>Nume unitate</label><input id="ghid-hosp" value="')+esc(hospitalName)+'" class="bgwd-w100p-p6_10-bd1_solid_varbrd-r6"></div>'+
@@ -321,7 +321,7 @@ function genGhidBiocideHTML(opts){
     '</div></div>';
   };
   var footerHtml=function(){
-    return '<div class="footer"><div><strong>'+_ghidEsc(opts.hospital)+(isEN?'</strong> - IPC team':'</strong> - C.P.I.A.A.M.')+(opts.head?' - '+_ghidEsc(opts.head):'')+(opts.incRef?(isEN?' - '+cpv('termsEn.disinfectionOrder')+' - BPR EU 528/2012':' - Ord. MS 1761/2021 - BPR EU 528/2012'):'')+'</div>'+
+    return '<div class="footer"><div><strong>'+_ghidEsc(opts.hospital)+(isEN?'</strong> - IPC team':'</strong> - C.P.I.A.A.M.')+(opts.head?' - '+_ghidEsc(opts.head):'')+(opts.incRef?(isEN?' - '+esc(cpv('termsEn.disinfectionOrder'))+' - BPR EU 528/2012':' - Ord. MS 1761/2021 - BPR EU 528/2012'):'')+'</div>'+
       (isEN?'<div>Page __PN__ of __PT__ - A4 Landscape - Internal use</div></div>':'<div>Pagina __PN__ din __PT__ - A4 Landscape - Uz intern</div></div>');
   };
 
@@ -404,7 +404,7 @@ function genGhidBiocideHTML(opts){
   if(opts.incLegend||opts.incRisk){
     var p='<div class="page">'+hdrHtml((isEN?'General framework - disinfection levels + risk score':'Cadru general - niveluri dezinfectie + scor de risc'))+
       (opts.incLegend?
-        (isEN?'<div class="section-title">DISINFECTION LEVELS LEGEND - '+cpv('termsEn.disinfectionOrder')+'</div>':'<div class="section-title">LEGENDA NIVELURI DEZINFECTIE - ORD. MS 1761/2021</div>')+
+        (isEN?'<div class="section-title">DISINFECTION LEVELS LEGEND - '+esc(cpv('termsEn.disinfectionOrder'))+'</div>':'<div class="section-title">LEGENDA NIVELURI DEZINFECTIE - ORD. MS 1761/2021</div>')+
         '<div class="legend">'+
           (isEN?'<span class="lchip l-inalt">HIGH LEVEL</span><span style="font-size:7.5pt">veg. bacteria + fungi + viruses + mycobacteria + spores</span>':'<span class="lchip l-inalt">NIVEL INALT</span><span style="font-size:7.5pt">bacterii veg. + fungi + virusuri + micobacterii + spori</span>')+
           '<span style="color:#bbb">|</span>'+
@@ -414,7 +414,7 @@ function genGhidBiocideHTML(opts){
         '</div>'
       :'')+
       (opts.incRisk?
-        (isEN?'<div class="section-title">RISK SCORE CALCULATION AND DISINFECTION LEVEL - '+cpv('termsEn.disinfectionOrder')+'</div>':'<div class="section-title">CALCULUL SCORULUI DE RISC SI NIVELUL DE DEZINFECTIE - ORD. MS 1761/2021</div>')+
+        (isEN?'<div class="section-title">RISK SCORE CALCULATION AND DISINFECTION LEVEL - '+esc(cpv('termsEn.disinfectionOrder'))+'</div>':'<div class="section-title">CALCULUL SCORULUI DE RISC SI NIVELUL DE DEZINFECTIE - ORD. MS 1761/2021</div>')+
         '<div style="border:0.5px solid #D0D5E0;border-top:none;padding:8px 10px">'+
         '<div class="formula-box">'+
           (isEN?'<div class="formula-title">Total score =</div>':'<div class="formula-title">Scor total =</div>')+
@@ -461,10 +461,10 @@ function genGhidBiocideHTML(opts){
       '<div style="border:0.5px solid #D0D5E0;border-top:none;padding:10px;font-size:9pt;line-height:1.7">'+
         (isEN?'<p><strong>National regulations:</strong></p>':'<p><strong>Reglementare nationala:</strong></p>')+
         '<ul style="padding-left:20px;margin:6px 0">'+
-          (isEN?'<li><strong>'+cpv('termsEn.disinfectionOrder')+'</strong> - Technical rules on disinfection, sterilisation and medical waste management (disinfection levels, risk score, frequencies)</li>':'<li><strong>Ord. MS 1761/2021</strong> - Norme tehnice privind dezinfectia, sterilizarea si gestionarea deseurilor medicale (niveluri dezinfectie, scor risc, frecvente)</li>')+
-          (isEN?'<li><strong>'+cpv('regulations.wasteOrder')+'</strong> - Technical rules on medical waste management (categories, containers, labelling)</li>':'<li><strong>Ord. MS 1226/2012</strong> - Norme tehnice privind gestionarea deseurilor medicale (categorii, recipiente, marcare)</li>')+
+          (isEN?'<li><strong>'+esc(cpv('termsEn.disinfectionOrder'))+'</strong> - Technical rules on disinfection, sterilisation and medical waste management (disinfection levels, risk score, frequencies)</li>':'<li><strong>Ord. MS 1761/2021</strong> - Norme tehnice privind dezinfectia, sterilizarea si gestionarea deseurilor medicale (niveluri dezinfectie, scor risc, frecvente)</li>')+
+          (isEN?'<li><strong>'+esc(cpv('regulations.wasteOrder'))+'</strong> - Technical rules on medical waste management (categories, containers, labelling)</li>':'<li><strong>Ord. MS 1226/2012</strong> - Norme tehnice privind gestionarea deseurilor medicale (categorii, recipiente, marcare)</li>')+
           (isEN?'<li><strong>HG 856/2002</strong> - List of waste (HEW coding - 18 01 xx)</li>':'<li><strong>HG 856/2002</strong> - Lista deseurilor (codificare HEW - 18 01 xx)</li>')+
-          (isEN?'<li><strong>'+cpv('regulations.mainOrder')+'</strong> - Approval of the rules for the surveillance, prevention and control of HAI</li>':'<li><strong>Ord. MS 1101/2016</strong> - Aprobarea normelor de supraveghere, prevenire si control IAAM</li>')+
+          (isEN?'<li><strong>'+esc(cpv('regulations.mainOrder'))+'</strong> - Approval of the rules for the surveillance, prevention and control of HAI</li>':'<li><strong>Ord. MS 1101/2016</strong> - Aprobarea normelor de supraveghere, prevenire si control IAAM</li>')+
         '</ul>'+
         (isEN?'<p style="margin-top:8px"><strong>European regulations:</strong></p>':'<p style="margin-top:8px"><strong>Reglementare europeana:</strong></p>')+
         '<ul style="padding-left:20px;margin:6px 0">'+

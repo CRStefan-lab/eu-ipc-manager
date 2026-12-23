@@ -846,11 +846,11 @@ async function genRaportMicroWord(q){
       // nasterii si sex), langa indicatori: cititorul vede cat de mult depinde primul izolat de aproximare.
       if(ea.rezerva||ea.rezervaInv)children.push(wP(isEN
         ?(ea.rezerva+' '+enPl(ea.rezerva,'isolate was','isolates were')+' counted as repeats of an earlier isolate on initials alone (no date of birth and sex from the laboratory)'+(ea.rezervaInv?', of which '+ea.rezervaInv+' invasive':'')+'.')
-        :(ea.rezerva+' izolat(e) au fost socotite repetari ale unui izolat anterior doar dupa initiale (fara data nasterii si sex de la laborator)'+(ea.rezervaInv?', dintre care '+ea.rezervaInv+' invazive':'')+'.'),
+        :((ea.rezerva===1?'1 izolat a fost socotit repetare':roNum(ea.rezerva,'izolate au fost socotite repetari'))+(ea.rezerva===1?' a unui izolat anterior':' ale unui izolat anterior')+' doar dupa initiale (fara data nasterii si sex de la laborator)'+(ea.rezervaInv?', dintre care '+ea.rezervaInv+' invazive':'')+'.'),
         {size:16,italics:true}));
       if(ea.exclDoarR)children.push(wP(isEN
         ?ea.exclDoarR+' '+enPl(ea.exclDoarR,'isolate','isolates')+' of these organisms '+enPl(ea.exclDoarR,'comes','come')+' from import batches that record only resistances: they are not in the indicators, because it is not known what they were tested for.'
-        :ea.exclDoarR+' izolat(e) din acesti germeni vin din loturi de import care contin doar rezistentele: nu intra in indicatori, pentru ca nu se stie la ce au fost testate.',
+        :(ea.exclDoarR===1?'1 izolat din acesti germeni vine':roNum(ea.exclDoarR,'izolate')+' din acesti germeni vin')+' din loturi de import care contin doar rezistentele: nu intra in indicatori, pentru ca nu se stie la ce au fost testate.',
         {size:16,italics:true,color:WC.amber}));
       children.push(wSp(140));
     }

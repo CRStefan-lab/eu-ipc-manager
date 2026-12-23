@@ -42,7 +42,8 @@ function appCtx(opts) {
   vm.runInContext(`var __RealDate=Date;
     function __at(iso,fn){var f=new __RealDate(iso).getTime();
       Date=class extends __RealDate{constructor(...a){super(...(a.length?a:[f]))}static now(){return f}};
-      try{return fn()}finally{Date=__RealDate}}`, c);
+      var r,w=false;try{r=fn();if(r&&typeof r.then==='function'){w=true;return r.then(function(v){Date=__RealDate;return v},function(e){Date=__RealDate;throw e})}
+      return r}finally{if(!w)Date=__RealDate}}`, c);
   c.at = (iso, fn) => c.__at(iso, fn);
   c.$('CFG.lang=' + JSON.stringify(opts.lang || 'en'));
   if (opts.profile) {

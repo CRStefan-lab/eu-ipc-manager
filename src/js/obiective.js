@@ -85,18 +85,15 @@ function _statusBadge(status){
   };
   var c=colors[status]||colors.neinregistrat;
   var label=T('obj_status_'+status);
-  return '<span class="bdg obj-badge" style="background:'+c.bg+';color:'+c.text+'">'+label+'</span>';
+  return '<span class="bdg obj-badge" style="background:'+esc(c.bg)+';color:'+c.text+'">'+label+'</span>';
 }
-function _progressBar(value,target,operator,status){
+function _progressBar(value,target,operator,status,unit){
   if(value===null||value===undefined||value==='')return '<div class="obj-h8-bgbrd-r4-w100p"></div>';
   var v=+value,t=+target;if(isNaN(v)||!t)return '';
-  var pct;
-  if(operator==='gte'){pct=Math.min(100,Math.round(v/t*100))}
-  // v0.7 - la „cel mult” bara e plina si culoarea spune verdictul; inainte, peste 2× tinta bara iesea goala,
-  // adica exact ca „fara date”, deci cel mai prost rezultat arata ca lipsa de inregistrare
-  else{pct=100}
-  var barColor={conform:'var(--c-ok)',atentie:'var(--c-warn)',neconform:'var(--c-alarm)',neinregistrat:'var(--c-nodata)'}[status]||'var(--c-nodata)';
-  return '<div class="obj-h8-bgbrd-r4-w100p-ohidden"><div class="obj-barfill" style="width:'+pct+'%;background:'+barColor+'"></div></div>';
+  // 1.2+ (graficele): bara valorii cu tinta marcata pe aceeasi scara, deci se vede si cat s-a depasit o tinta de tip „cel mult” (pana la 1.2 bara
+  // era mereu plina la „cel mult”, deci 3,66 peste tinta 2 arata ca 0,97 sub ea, in afara de culoare); culoarea spune starea, ca insigna
+  var c={conform:'okf',atentie:'warnf',neconform:'alarm'}[status]||'past';
+  return '<div>'+bullet(v,t,c,unit==='%'?100:0)+'</div>';
 }
 
 // Rata infectiei asociate unui dispozitiv, la 1000 zile-dispozitiv.
@@ -298,7 +295,7 @@ function _objStoryHTML(act,isEN){
   var E=isEN,y=A.year,by=function(k){return act.filter(function(o){return o._status===k})};
   var ok=by('conform'),at=by('atentie'),nc=by('neconform'),nr=by('neinregistrat'),ev=act.length-nr.length;
   var nm=function(o){return (o.code?o.code+' ':'')+(E?(o.title_en||o.title_ro):o.title_ro)};
-  var val=function(o){var u=_objUnitLabel(_objUnit(o));return o._currentValue!=null?fn(o._currentValue)+(u?' '+u:'')+' / '+(o.operator==='gte'?'≥ ':'≤ ')+fn(o.target)+(u?' '+u:''):''};
+  var val=function(o){var u=esc(_objUnitLabel(_objUnit(o)));return o._currentValue!=null?fn(o._currentValue)+(u?' '+u:'')+' / '+(o.operator==='gte'?'≥ ':'≤ ')+fn(o.target)+(u?' '+u:''):''};
   var lst=function(l,cls,f){return stList(l.map(function(o){return [nm(o),val(o)]}),cls,E,E?['objectives','objective']:['obiective','obiectiv'],'_objSetFilter(\''+f+'\')')};
   var title=ev?(E?'Objectives '+y+': ':'Obiectivele '+y+': ')+stW(ok.length?'ok':'b',E?ok.length+' of '+ev+' evaluated are met':ok.length+' din '+ev+' evaluate sunt atinse')+' ('+stPct(ok.length,ev)+')'
     :(E?'Objectives '+y+': none has a value yet':'Obiectivele '+y+': niciunul nu are inca o valoare');
@@ -393,9 +390,9 @@ async function rObiective(el){
       var filteredObjs=activeFilter?g.objs.filter(function(o){return o._status===activeFilter}):g.objs;
       if(!filteredObjs.length)return;
 
-      h+='<div class="pn obj-catpn" style="border-left:4px solid '+(cat.color||'var(--c-nodata)')+'">'+
+      h+='<div class="pn obj-catpn" style="border-left:4px solid '+esc(cat.color||'var(--c-nodata)')+'">'+
         '<div class="ph obj-curpointer" onclick="var c=this.nextElementSibling;c.style.display=c.style.display===\'none\'?\'block\':\'none\'">'+
-          '<h3 class="obj-dflex-aicenter-g8"><span class="obj-catdot" style="background:'+(cat.color||'var(--c-nodata)')+'"></span>'+esc(catName)+' <span class="bdg bdg-b obj-fs11">'+filteredObjs.length+'</span></h3>'+
+          '<h3 class="obj-dflex-aicenter-g8"><span class="obj-catdot" style="background:'+esc(cat.color||'var(--c-nodata)')+'"></span>'+esc(catName)+' <span class="bdg bdg-b obj-fs11">'+filteredObjs.length+'</span></h3>'+
         '</div>'+
         '<div class="pb obj-p0">';
 
@@ -403,16 +400,16 @@ async function rObiective(el){
         var title=isEN?(o.title_en||o.title_ro):o.title_ro;
         var indicator=isEN?(o.indicator_en||o.indicator_ro):o.indicator_ro;
         var curVal=o._currentValue;
-        var valStr=curVal!==null&&curVal!==undefined?fn(curVal)+' '+_objUnitLabel(_objUnit(o)):'\u2014';
-        var targetStr=fn(o.target)+' '+_objUnitLabel(_objUnit(o));
+        var valStr=curVal!==null&&curVal!==undefined?fn(curVal)+' '+esc(_objUnitLabel(_objUnit(o))):'\u2014';
+        var targetStr=fn(o.target)+' '+esc(_objUnitLabel(_objUnit(o)));
         var opSymbol=o.operator==='gte'?'\u2265':'\u2264';
         var isExpanded=_objExpanded[o.id];
 
-        h+='<div class="obj-p12_16-bb1_solid_varbrd-curpointer" onclick="_objExpanded['+_jsArg(o.id)+']=!_objExpanded['+_jsArg(o.id)+'];render()">'+
+        h+='<div class="obj-p12_16-bb1_solid_varbrd-curpointer"'+svRid([o])+' onclick="_objExpanded['+_jsArg(o.id)+']=!_objExpanded['+_jsArg(o.id)+'];render()">'+
           '<div class="obj-dgrid-grid1fr_200_auto-g12-aicenter">'+
             '<div><span class="obj-b700-cneutral-mr6">'+esc(o.code)+'</span>'+esc(title)+'<div class="obj-fs11-ctxtL-mt2">'+esc(indicator)+'</div></div>'+
-            '<div class="obj-tacenter"><div class="obj-fs13-mb4">'+valStr+' / '+opSymbol+' '+targetStr+'</div>'+_progressBar(curVal,o.target,o.operator,o._status)+'</div>'+
-            '<div class="obj-dflex-g6-aicenter">'+_statusBadge(o._status)+
+            '<div class="obj-tacenter"><div class="obj-fs13-mb4">'+valStr+' / '+opSymbol+' '+targetStr+'</div>'+_progressBar(curVal,o.target,o.operator,o._status,o.unit)+'</div>'+
+            '<div class="obj-dflex-g6-aicenter obj-bdgs">'+_statusBadge(o._status)+
               '<span class="bdg obj-fs11-bgbrd-p2_6-r8">'+esc(_objFreqLabel(o.frequency))+'</span>'+
               '<span class="bdg obj-srcbdg" style="background:'+(o.source_type==='auto'?'var(--c-info-bg)':'var(--c-neutral-bg)')+';color:'+(o.source_type==='auto'?'var(--c-info)':'var(--c-neutral)')+'">'+(o.source_type==='auto'?T('obj_auto'):T('obj_manual'))+'</span>'+
             '</div>'+
@@ -426,7 +423,7 @@ async function rObiective(el){
           if(rv.length){
             h+='<h4 class="obj-fs12-mb6">'+T('obj_istoric')+'</h4>'+
               '<table class="dt obj-fs11-mb12"><thead><tr><th>'+T('obj_perioada')+'</th><th>'+T('obj_valoare')+'</th><th>'+T('data')+'</th><th>'+T('obj_nota')+'</th></tr></thead><tbody>'+
-              rv.slice(-6).reverse().map(function(v){return '<tr><td>'+esc(v.period||'')+'</td><td><strong>'+fn(v.value)+' '+_objUnitLabel(_objUnit(o))+'</strong></td><td>'+fmtDate(v.date)+'</td><td>'+esc(v.note||'')+'</td></tr>'}).join('')+
+              rv.slice(-6).reverse().map(function(v){return '<tr><td>'+esc(v.period||'')+'</td><td><strong>'+fn(v.value)+' '+esc(_objUnitLabel(_objUnit(o)))+'</strong></td><td>'+esc(fmtDate(v.date))+'</td><td>'+esc(v.note||'')+'</td></tr>'}).join('')+
               '</tbody></table>';
           }
           // Manual recording form
@@ -437,10 +434,10 @@ async function rObiective(el){
             h+='<div class="obj-bgcolorbackgroundsecondary-p10-r8">'+
               '<h4 class="obj-fs12-mb6">'+T('obj_inregistreaza')+'</h4>'+
               '<div class="obj-dflex-g8-fwwrap-aiflexend">'+
-                '<div class="fg obj-f1-mw100"><label>'+T('obj_perioada')+'</label><input id="obj-rv-per-'+o.id+(isEN?'" placeholder="e.g. Q1 2025, Jan 2025"></div>':'" placeholder="ex: T1 2025, Ian 2025"></div>')+
-                '<div class="fg obj-w100"><label>'+T('obj_valoare')+' ('+_objUnitLabel(_objUnit(o))+')</label><input type="number" id="obj-rv-val-'+o.id+'" step="0.1"></div>'+
-                '<div class="fg obj-f1-mw100"><label>'+T('obj_nota')+'</label><input id="obj-rv-note-'+o.id+'"></div>'+
-                '<button class="btn bp bsm" onclick="var p=document.getElementById(\'obj-rv-per-'+o.id+'\').value.trim(),v=document.getElementById(\'obj-rv-val-'+o.id+'\').value;if(p&&v!==\'\'){_recordManualValue('+_jsArg(o.id)+',p,v,document.getElementById(\'obj-rv-note-'+o.id+(isEN?'\').value)}else{alert(\'Fill in the period and the value\')}">':'\').value)}else{alert(\'Completeaza perioada si valoarea\')}">')+T('btn_save')+'</button>'+
+                '<div class="fg obj-f1-mw100"><label>'+T('obj_perioada')+'</label><input id="obj-rv-per-'+esc(o.id)+(isEN?'" placeholder="e.g. Q1 2025, Jan 2025"></div>':'" placeholder="ex: T1 2025, Ian 2025"></div>')+
+                '<div class="fg obj-w100"><label>'+T('obj_valoare')+' ('+esc(_objUnitLabel(_objUnit(o)))+')</label><input type="number" id="obj-rv-val-'+esc(o.id)+'" step="0.1"></div>'+
+                '<div class="fg obj-f1-mw100"><label>'+T('obj_nota')+'</label><input id="obj-rv-note-'+esc(o.id)+'"></div>'+
+                '<button class="btn bp bsm" onclick="var p=document.getElementById('+_jsArg('obj-rv-per-'+o.id)+').value.trim(),v=document.getElementById('+_jsArg('obj-rv-val-'+o.id)+').value;if(p&&v!==\'\'){_recordManualValue('+_jsArg(o.id)+',p,v,document.getElementById('+_jsArg('obj-rv-note-'+o.id)+(isEN?').value)}else{alert(\'Fill in the period and the value\')}">':').value)}else{alert(\'Completeaza perioada si valoarea\')}">')+T('btn_save')+'</button>'+
               '</div></div>';
           }
           h+='</div>';
@@ -467,26 +464,26 @@ async function rObiective(el){
       var cat=g.cat||{name_ro:'?',name_en:'?',color:'var(--c-nodata)'};
       var catName=isEN?(cat.name_en||cat.name_ro):cat.name_ro;
 
-      h+='<div class="pn obj-catpn" style="border-left:4px solid '+(cat.color||'var(--c-nodata)')+'">'+
-        '<div class="ph"><h3><span class="obj-catdot" style="background:'+(cat.color||'var(--c-nodata)')+'"></span> '+esc(catName)+'</h3></div>'+
+      h+='<div class="pn obj-catpn" style="border-left:4px solid '+esc(cat.color||'var(--c-nodata)')+'">'+
+        '<div class="ph"><h3><span class="obj-catdot" style="background:'+esc(cat.color||'var(--c-nodata)')+'"></span> '+esc(catName)+'</h3></div>'+
         '<div class="pb obj-p0">';
 
       g.objs.forEach(function(o){
         var title=isEN?(o.title_en||o.title_ro):o.title_ro;
         var diffTarget=o.target!==o.target_default;
-        h+='<div class="obj-p10_16-bb1_solid_varbrd-dflex-aicent">'+
+        h+='<div class="obj-p10_16-bb1_solid_varbrd-dflex-aicent"'+svRid([o])+'>'+
           '<div class="obj-w60"><input value="'+esc(o.code)+'" onchange="_updateObj('+_jsArg(o.id)+',\'code\',this.value)" class="obj-w50-tacenter-bd1_solid_varbrd-r4-p3"></div>'+
           '<div class="obj-f1-mw200"><strong>'+esc(title)+'</strong>'+
             '<div class="obj-fs11-ctxtL">'+esc(isEN?(o.indicator_en||o.indicator_ro):o.indicator_ro)+'</div></div>'+
           '<div class="obj-w120-tacenter">'+
-            '<label class="obj-fs11-ctxtL">'+T('obj_tinta')+' ('+(o.operator==='gte'?'\u2265':o.operator==='lte'?'\u2264':'=')+') '+(_objUnitLabel(_objUnit(o))||'')+'</label>'+
-            '<input type="number" value="'+(o.target||0)+'" onchange="_updateObj('+_jsArg(o.id)+',\'target\',+this.value)" class="obj-w80-tacenter-bd1_solid_varbrd-r4-p3">'+
-            (diffTarget?'<div class="obj-fs11-ctxtL">Standard: '+(o.target_default||'—')+' '+(_objUnitLabel(_objUnit(o))||'')+'</div>':'')+
+            '<label class="obj-fs11-ctxtL">'+T('obj_tinta')+' ('+(o.operator==='gte'?'\u2265':o.operator==='lte'?'\u2264':'=')+') '+(esc(_objUnitLabel(_objUnit(o)))||'')+'</label>'+
+            '<input type="number" value="'+esc(o.target||0)+'" onchange="_updateObj('+_jsArg(o.id)+',\'target\',+this.value)" class="obj-w80-tacenter-bd1_solid_varbrd-r4-p3">'+
+            (diffTarget?'<div class="obj-fs11-ctxtL">Standard: '+esc(o.target_default||'—')+' '+(esc(_objUnitLabel(_objUnit(o)))||'')+'</div>':'')+
           '</div>'+
           '<div class="obj-dflex-g6-aicenter">'+
             '<span class="bdg '+(o.standard?'bdg-b':'bdg-g')+' obj-fs11">'+(o.standard?T('obj_standard'):T('obj_personalizat'))+'</span>'+
             '<label class="obj-fs11-curpointer"><input type="checkbox" '+(o.active?'checked':'')+' onchange="_updateObj('+_jsArg(o.id)+',\'active\',this.checked)" class="obj-acceneutral"> '+T('obj_activ')+'</label>'+
-            (diffTarget?'<button class="btn bo bsm" onclick="_updateObj('+_jsArg(o.id)+',\'target\','+o.target_default+')" title="'+T('obj_reseteaza_obj')+'">\u21BA</button>':'')+
+            (diffTarget?'<button class="btn bo bsm" onclick="_updateObj('+_jsArg(o.id)+',\'target\','+_jsArg(o.target_default)+')" title="'+T('obj_reseteaza_obj')+'">\u21BA</button>':'')+
             (!o.standard?'<button class="btn btn-danger bsm" onclick="_deleteObj('+_jsArg(o.id)+')" title="'+T('btn_delete')+'">'+ico('trash-2','solo')+'</button>':'')+
           '</div>'+
         '</div>';
@@ -531,7 +528,7 @@ async function _resetAllTargets(year){
 function _showAddObjModal(year){
   var isEN=CFG.lang==='en';
   var cats=activeIpcCats();
-  var catOpts=cats.map(function(c){var nm=CFG.lang==='en'?(c.name_en||c.name_ro):c.name_ro;return '<option value="'+c.id+'">'+esc(nm)+'</option>'}).join('');
+  var catOpts=cats.map(function(c){var nm=CFG.lang==='en'?(c.name_en||c.name_ro):c.name_ro;return '<option value="'+esc(c.id)+'">'+esc(nm)+'</option>'}).join('');
   openM(T('obj_adauga'),
     '<div class="fr"><div class="fg"><label>'+T('obj_ipc_categorii')+'</label><select id="obj-new-cat">'+catOpts+'</select></div></div>'+
     '<div class="fr"><div class="fg"><label>'+T('obj_titlu')+' RO</label><input id="obj-new-tro"></div>'+
@@ -602,9 +599,9 @@ async function genObiectiveWord(){
 
     // Summary table
     children.push(wH1(T('obj_word_sumar')));
-    var sumWidths=[3000,1500,1500,1500,1500];
-    children.push(wTblHead([isEN?'Indicator':'Indicator',isEN?'Total':'Total',isEN?'Compliant':'Conforme',isEN?'Warning/Non-c.':'Atentie/Neconf.',isEN?'Rate':'Grad'],sumWidths));
-    children.push(wTblRow([isEN?'Active objectives':'Obiective active',''+activeObjs.length,''+conforme,''+(atentie+neconf),gradConf===null?'—':gradConf+' %'],sumWidths));
+    var sumWidths=[3000,1500,1500,1500,1526];
+    // randurile stau in Table: puse direct in corpul documentului, Word nu deschide fisierul
+    children.push(_rpT(sumWidths,[isEN?'Indicator':'Indicator',isEN?'Total':'Total',isEN?'Compliant':'Conforme',isEN?'Warning/Non-c.':'Atentie/Neconf.',isEN?'Rate':'Grad'],[wTblRow([isEN?'Active objectives':'Obiective active',''+activeObjs.length,''+conforme,''+(atentie+neconf),gradConf===null?'—':fnr(gradConf,1)+' %'],sumWidths)]));
     children.push(wSp(100));
 
     // Group by category
@@ -618,12 +615,12 @@ async function genObiectiveWord(){
     var catIds=Object.keys(groups);
     catIds.forEach(function(cid){
       var g=groups[cid];
-      var cat=g.cat||{name_ro:'?',name_en:'?',color:'999'};
+      var cat=g.cat||{name_ro:'?',name_en:'?',color:''};
       var catName=isEN?(cat.name_en||cat.name_ro):cat.name_ro;
 
       children.push(wH2(catName,cat.color?cat.color.replace('#',''):WC.navy));
-      var colWidths=[600,2400,2000,1000,1000,1000];
-      children.push(wTblHead([T('obj_cod'),T('obj_titlu'),T('obj_indicator'),T('obj_tinta'),T('obj_valoare'),T('obj_status')],colWidths));
+      var colWidths=[600,2550,2250,1126,1200,1300],rows=[];
+      var head=[T('obj_cod'),T('obj_titlu'),T('obj_indicator'),T('obj_tinta'),T('obj_valoare'),T('obj_status')];
 
       g.objs.forEach(function(o,idx){
         var title2=isEN?(o.title_en||o.title_ro):o.title_ro;
@@ -632,8 +629,9 @@ async function genObiectiveWord(){
         var valStr=o._currentValue!==null&&o._currentValue!==undefined?fn(o._currentValue)+' '+_objUnitLabel(_objUnit(o)):'\u2014';
         var statusLabel=T('obj_status_'+o._status);
         var isWarn=o._status==='atentie'||o._status==='neconform';
-        children.push(wTblRow([o.code,title2,ind,op+' '+fn(o.target)+' '+_objUnitLabel(_objUnit(o)),valStr,statusLabel],colWidths,idx%2===1,isWarn));
+        rows.push(wTblRow([o.code,title2,ind,op+' '+fn(o.target)+' '+_objUnitLabel(_objUnit(o)),valStr,statusLabel],colWidths,idx%2===1,isWarn));
       });
+      children.push(_rpT(colWidths,head,rows));
 
       children.push(wSp(80));
     });

@@ -38,6 +38,8 @@ const counts = p => p.evaluate(async () => { const o = {}; for (const s of ST) {
 
   // 2. IPC Manager, instalare noua, importul din wizard
   const A = await boot(DIST, +PORT + 1, OUT); const p = A.p;
+  // 1.3: dupa importul unui backup CPIAAM aplicatia arata pasii ramasi (showMigGuide); testul lor e in mig_guide_click.js
+  await p.evaluate(() => closeM());
   const after = await counts(p);
   ok('2. dupa importul din wizard: aceleasi inregistrari pe store (total/sterse), ca in CPIAAM',
     Object.keys(before).filter(s => before[s] !== after[s]).map(s => s + ' ' + before[s] + ' -> ' + after[s]).join(', ') || 'toate', 'toate');
@@ -54,6 +56,7 @@ const counts = p => p.evaluate(async () => { const o = {}; for (const s of ST) {
   await p.waitForTimeout(3000);
   try { await p.waitForFunction(() => typeof nav === 'function' && document.getElementById('app-mn') && document.getElementById('app-mn').style.display !== 'none', null, { timeout: 20000 }) } catch (e) {}
   await p.waitForTimeout(1200);
+  await p.evaluate(() => closeM());
   const msg = A.dialogs.find(d => /Backup-ul este din versiunea|Backup is from version/.test(d)) || '(niciun mesaj de versiune)';
   ok('3. restaurarea: „Backup-ul este din versiunea ' + ver + ' din CPIAAM Management (actuala: v…)”', new RegExp('versiunea ' + ver.replace('.', '\\.') + ' din CPIAAM Management \\(actuala: v').test(msg), true);
   const after2 = await counts(p);

@@ -69,10 +69,12 @@ function parseDate(s){
 function parseDateISO(s){var dt=parseDate(s);if(!dt)return null;return dt.getFullYear()+'-'+String(dt.getMonth()+1).padStart(2,'0')+'-'+String(dt.getDate()).padStart(2,'0')}
 
 // Toast notification
-function showToast(msg){
+function showToast(msg,ms){
   const t=document.createElement('div');
   t.className='hlp-toast';   // D5a: regula body>div.hlp-toast din styles.css
-  t.textContent=msg;document.body.appendChild(t);setTimeout(()=>t.remove(),3000);
+  t.setAttribute('role','status');
+  t.textContent=msg;document.body.appendChild(t);t._tm=setTimeout(()=>t.remove(),ms||3000);
+  return t;
 }
 
 // A2-02 - confirmare vizibila dupa o salvare reusita. 27 de cai de salvare se terminau cu
@@ -80,7 +82,9 @@ function showToast(msg){
 // chiar a intrat. Se vedea doar daca randul aparea in tabelul de dedesubt — dar nu apare cand
 // inregistrarea cade sub un filtru activ, intr-o sectiune pliata sau in alt an.
 // `saveHA` din Statistici facea deja asta corect; acum e la fel peste tot.
-function toastSaved(){showToast(CFG.lang==='en'?'Saved':'Salvat')}
+// 1.3 (2): bifa desenata in mesaj, iar dupa redesenare randul salvat se lumineaza in lista (svMark, ui.js). more = „Salveaza + Noua”: dialogul se
+// redeschide peste lista, deci randurile seriei se arata toate la inchiderea lui.
+function toastSaved(more){const t=showToast(CFG.lang==='en'?'Saved':'Salvat');t.classList.add('sv');t.insertAdjacentHTML('afterbegin',ico('check'));svMark(t,more)}
 
 // A2-05 - mesaj de eroare lizibil, in locul textului brut al exceptiei.
 // 45 de locuri afisau `alert('Eroare: '+e.message)`, adica lucruri de tipul
@@ -196,7 +200,7 @@ const ROLE_MAP={get coordinator(){return 'Coordonator '+_team('s')},medic_bi:'Me
 const ROLE_MAP_EN={coordinator:'IPC lead',medic_bi:'Infectious diseases physician',asistent_igiena:'IPC nurse',director_medical:'Medical director',manager:'Hospital manager',sef_sectie:'Head of ward',asistent_sef:'Head nurse',administrator:'Administrator',responsabil_deseuri:'Waste manager',other:'Other'};
 function _roleMap(){return CFG&&CFG.lang==='en'?ROLE_MAP_EN:ROLE_MAP}
 const ROLE_HIDDEN_FROM_USER_MENU=['director_medical','manager'];
-function roleOpts(sel){return Object.entries(_roleMap()).map(([v,n])=>'<option value="'+v+'"'+(sel===v?' selected':'')+'>'+n+'</option>').join('')}
+function roleOpts(sel){return Object.entries(_roleMap()).map(([v,n])=>'<option value="'+v+'"'+(sel===v?' selected':'')+'>'+esc(n)+'</option>').join('')}
 function roleName(role){return _roleMap()[role]||role||(CFG&&CFG.lang==='en'?'Other':'Altul')}
 function rProbe(id){if(!id)return '—';const a=CFG.probe_types||[];const p=a.find(x=>x.id===id)||a.find(x=>x.name===id);return p?(p.name||p.id):_orphanLabel()}
 function rInf(id){if(!id)return '—';return iaamCatLabel(id)}
@@ -246,7 +250,7 @@ function _secDisplayName(s){var n=sn(s);
     return n;
   }
   if(s.type==='cabinet'&&!/^cab/i.test(n))return 'Cab. '+n;if(s.type==='spitalizare_zi'&&!/^(spzi|spitalizare de zi|day hospital|day care)/i.test(n))return 'SpZi '+n;return n}
-function secOpts(selId){return CFG.sections.slice().sort(function(a,b){return _secDisplayName(a).localeCompare(_secDisplayName(b))}).map(s=>'<option value="'+s.id+'" '+(s.id===selId?'selected':'')+'>'+esc(_secDisplayName(s))+'</option>').join('')}
+function secOpts(selId){return CFG.sections.slice().sort(function(a,b){return _secDisplayName(a).localeCompare(_secDisplayName(b))}).map(s=>'<option value="'+esc(s.id)+'" '+(s.id===selId?'selected':'')+'>'+esc(_secDisplayName(s))+'</option>').join('')}
 // v13.23 - 3 grupuri: Spital sectii/structuri, Spitalizare de Zi, Ambulatoriu cabinete
 // 0.37 (B) - grupa unei structuri, aceeasi impartire ca secOptsGrouped: 'ambul' (cabinet), 'spzi' (spitalizare de zi), 'spital' (restul)
 function secGroupOf(s){return s&&s.type==='cabinet'?'ambul':s&&s.type==='spitalizare_zi'?'spzi':'spital'}
@@ -261,14 +265,14 @@ function secOptsGrouped(selId){
   sz.sort(function(a,b){return sn(a).localeCompare(sn(b))});
   am.sort(function(a,b){return sn(a).localeCompare(sn(b))});
   var isEN=CFG.lang==='en';   // v0.18 - etichetele grupurilor erau doar in romana
-  var h='<optgroup label="'+(isEN?'Hospital - Wards / Units':'Spital - Sectii / Structuri')+'">'+sp.map(function(s){return '<option value="'+s.id+'"'+(s.id===selId?' selected':'')+'>'+esc(sn(s))+'</option>'}).join('')+'</optgroup>';
-  if(sz.length)h+='<optgroup label="'+(isEN?'Day Hospital':'Spitalizare de Zi')+'">'+sz.map(function(s){return '<option value="'+s.id+'"'+(s.id===selId?' selected':'')+'>'+esc(_secDisplayName(s))+'</option>'}).join('')+'</optgroup>';
-  if(am.length)h+='<optgroup label="'+(isEN?'Outpatient - Clinics':'Ambulatoriu - Cabinete')+'">'+am.map(function(s){return '<option value="'+s.id+'"'+(s.id===selId?' selected':'')+'>'+esc(_secDisplayName(s))+'</option>'}).join('')+'</optgroup>';
+  var h='<optgroup label="'+(isEN?'Hospital - Wards / Units':'Spital - Sectii / Structuri')+'">'+sp.map(function(s){return '<option value="'+esc(s.id)+'"'+(s.id===selId?' selected':'')+'>'+esc(sn(s))+'</option>'}).join('')+'</optgroup>';
+  if(sz.length)h+='<optgroup label="'+(isEN?'Day Hospital':'Spitalizare de Zi')+'">'+sz.map(function(s){return '<option value="'+esc(s.id)+'"'+(s.id===selId?' selected':'')+'>'+esc(_secDisplayName(s))+'</option>'}).join('')+'</optgroup>';
+  if(am.length)h+='<optgroup label="'+(isEN?'Outpatient - Clinics':'Ambulatoriu - Cabinete')+'">'+am.map(function(s){return '<option value="'+esc(s.id)+'"'+(s.id===selId?' selected':'')+'>'+esc(_secDisplayName(s))+'</option>'}).join('')+'</optgroup>';
   return h;
 }
 
 // Generic opts from array of {id,name}
-function optsId(arr,selId){return (arr||[]).slice().sort(function(a,b){var na=typeof a==='string'?a:(a.name||a.id||'');var nb=typeof b==='string'?b:(b.name||b.id||'');return na.localeCompare(nb)}).map(v=>{const id=v.id||v.name||v;const nm=v.name||v.id||v;const sel=id===selId||nm===selId;return '<option value="'+id+'" '+(sel?'selected':'')+'>'+nm+'</option>'}).join('')}
+function optsId(arr,selId){return (arr||[]).slice().sort(function(a,b){var na=typeof a==='string'?a:(a.name||a.id||'');var nb=typeof b==='string'?b:(b.name||b.id||'');return na.localeCompare(nb)}).map(v=>{const id=v.id||v.name||v;const nm=v.name||v.id||v;const sel=id===selId||nm===selId;return '<option value="'+esc(id)+'" '+(sel?'selected':'')+'>'+esc(nm)+'</option>'}).join('')}
 
 // v13.62 - parser numeric pentru valori venite din fisiere externe (Excel, CSV, LIS).
 // Importurile faceau `parseFloat(String(v).replace(/\s/g,'').replace(',','.'))`, care merge pe
@@ -334,7 +338,8 @@ function _csvSplit(line,sep){
 }
 
 // v0.2 EU - in engleza: 55,297 si 85.6 % (separatoare englezesti); in romana ramane 55.297 si 85,6 %.
-function fn(n){return n!=null?n.toLocaleString(CFG.lang==='en'?'en-GB':'ro-RO'):'—'}
+// 1.3: un text care nu e numar (camp stricat) da „—”, ca fnd; un numar scris ca text ramane cum era
+function fn(n){if(typeof n==='string'&&isNaN(+n))return '—';return n!=null?n.toLocaleString(CFG.lang==='en'?'en-GB':'ro-RO'):'—'}
 function fp(n,d){return d>0?(CFG.lang==='en'?(n/d*100).toFixed(1):(n/d*100).toFixed(1).replace('.',','))+' %':'—'}
 // 0.34 (53) - zero nu e alarma. Un procent fara numitor nu e „0 %”: e o masuratoare care lipseste („—” gri, ca ratele din 0.7).
 // pctOrDash(n,d,txt): d>0 → txt (textul de azi al locului, ca demo-ul si editia RO sa ramana identice) sau, fara txt, procentul
@@ -423,20 +428,8 @@ function yearLastMonth(y){var t=new Date(),cy=t.getFullYear();return y<cy?12:(y=
 // monthInProgress(serie,an): ultima luna completa e ultima desenata normal; luna in curs (doar in anul in curs) ramane doar
 // daca are deja date (> 0), altfel null, ca sa nu para o prabusire la 0; lunile de dupa ea sunt null (regula v0.7). cur =
 // indexul lunii in curs desenate (-1 = nu se deseneaza); graficul o arata mai deschis / punctat, cu eticheta din
-// monthInProgressLabels. Aceeasi functie in cele 4 grafice: IAAM si deseuri pe dashboard, IAAM si deseuri in multian.
+// monthInProgressLabels. Aceeasi functie in graficele IAAM (dashboard, multian) si deseuri (multian).
 function monthsComplete(y){var t=new Date(),cy=t.getFullYear();return y<cy?12:(y===cy?t.getMonth():0)}
-// 0.34 (52, decizia D9; regula verificata de Fable in KPI_CARDS_0.32.md, „Sparkline”) - tendinta unui sparkline: media ultimelor 3
-// luni INCHEIATE fata de media celor 3 dinainte. 'bad' doar in directia rea (dir = 'up' | 'down'), cu cel putin 25 % fata de fereastra
-// veche SI cel putin o unitate intreaga (unit: un caz, un punct procentual) — un 0 -> 1 nu e alarma. Fara 6 luni incheiate: ''.
-// Lunile fara valoare (null) ies din medie; fiecare fereastra cere minWin luni cu valoare (2 la QC, unde o luna fara probe n-are procent).
-function sparkTrend(serie,nIncheiate,dir,unit,minWin){
-  if(!dir||!(nIncheiate>=6)||!serie)return '';
-  var win=function(a,b){var v=serie.slice(a,b).filter(function(x){return x!=null&&!isNaN(+x)}).map(Number);return v.length>=(minWin||3)?v.reduce(function(s,x){return s+x},0)/v.length:null};
-  var vechi=win(nIncheiate-6,nIncheiate-3),nou=win(nIncheiate-3,nIncheiate);
-  if(vechi==null||nou==null)return '';
-  var d=dir==='up'?nou-vechi:vechi-nou,eps=1e-9;
-  return (d>0&&d+eps>=(unit||1)&&d+eps>=0.25*vechi)?'bad':'';
-}
 function monthInProgress(arr,y){
   var done=monthsComplete(y),started=yearLastMonth(y),cur=started>done?started-1:-1;
   var data=(arr||[]).map(function(v,i){if(i>=started)return null;if(i===cur&&!(+v>0))return null;return v});
@@ -450,6 +443,13 @@ function explOpen(k,def){try{var v=localStorage.getItem(LSP+'expl_'+k);return v=
 function explToggle(el){try{localStorage.setItem(LSP+'expl_'+el.getAttribute('data-k'),el.open?'1':'0')}catch(e){}}
 // v0.7 - cazurile care intra in rata IAAM: fara cele infirmate (aceeasi definitie ca Statistici Spital si Obiective).
 function iaamRateCases(list){return (list||[]).filter(function(r){return r.classification!=='infirmat'})}
+// are cazul un germen identificat? Grupa „Special” din lista (neidentificat, fara examinare, steril, indisponibil) se salveaza tot ca germen, cu
+// numele in limba din ziua aceea, deci se recunoaste dupa cod sau dupa nume
+var GERM_NONE_RE=/^\s*(microorganism(ul)? neidentificat|unidentified microorganism|fara examinare microbiologica|no microbiological examination|rezultat steril|sterile result|rezultat indisponibil|result not available)/i;
+function iaamHasOrganism(r){
+  var L=(r.germeni&&r.germeni.length)?r.germeni:[{name:r.organism}];
+  return L.some(function(g){var n=g&&g.name;return !!n&&String((g&&g.code)||'').charAt(0)!=='_'&&!GERM_NONE_RE.test(n)});
+}
 // Garda pe null/undefined/'' — NU pe falsy: esc(0) intorcea '' si zeroul disparea de pe ecran.
 function esc(s){if(s===null||s===undefined||s==='')return '';return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')}
 // v13.62 - argument de tip string pentru un handler inline (onclick="f(...)").
@@ -540,11 +540,23 @@ function dataLastMonth(recs,y,has){
   (recs||[]).forEach(function(r){if(+r.year!==y||(has&&!has(r)))return;var m=+r.month||(+r.quarter?+r.quarter*3:0);if(m>lm)m=+r.month?0:lm;if(m>mx)mx=m});
   return mx;
 }
+// 1.3 - o luna in care nu s-a introdus nimic nu e un 0 pe un grafic lunar (null: linia se opreste, bara lipseste, media si limitele de control
+// nu o numara). Pana la 1.2 regula 0.7 oprea graficul la luna de azi, deci in decembrie, cu date pana in septembrie, oct si nov cadeau la 0.
+// monthsEntered(serie, has): o luna ramane cand are o valoare > 0 sau cand has(luna 1..12) spune ca s-a introdus ceva.
+// iaamMonthsEntered(serie, hp): cazurile IAAM; o luna cu zile-pacient introduse si fara cazuri e o masuratoare (0, decizia D8). hp = haPeriod(an);
+// fara nicio luna cu zile-pacient (hp.none) nu se poate deosebi, deci seria ramane cum e.
+function monthsEntered(arr,has){return (arr||[]).map(function(v,i){return +v>0||has(i+1)?v:null})}
+// fara nicio luna cu zile-pacient nu se stie ce s-a introdus: seria se opreste la ultima luna cu cazuri
+function iaamMonthsEntered(arr,hp){
+  if(!hp)return (arr||[]).slice();
+  if(hp.none){var e=(arr||[]).reduce(function(m,v,i){return +v>0?i+1:m},0);return monthsEntered(arr,function(m){return m<=e})}
+  return monthsEntered(arr,function(m){return hp.months.indexOf(m)>=0})
+}
 // stBox: caseta intreaga. o = {title (HTML), paras: [HTML, ...] (cele goale nu se scriu, cel mult cinci), figs: [{v, l, sub, st ('ok' / 'wn' /
 // 'al' / ''), on (onclick; fara = cifra simpla)}], id (optional, pentru o actualizare pe loc)}
 function stBox(o){
   var CF={ok:' ac-st-f-ok',wn:' ac-st-f-wn',al:' ac-st-f-al'};
-  var h='<div class="ac-st"'+(o.id?' id="'+o.id+'"':'')+'><div class="ac-st-txt"><h3>'+o.title+'</h3>'+
+  var h='<div class="ac-st"'+(o.id?' id="'+esc(o.id)+'"':'')+'><div class="ac-st-txt"><h3>'+o.title+'</h3>'+
     (o.paras||[]).filter(Boolean).slice(0,5).map(function(p){return '<p>'+p+'</p>'}).join('')+'</div><div class="ac-st-big">';
   (o.figs||[]).forEach(function(f){
     var c='ac-st-f'+(CF[f.st]||''),in_='<b>'+f.v+'</b><span>'+f.l+'</span>'+(f.sub?'<i>'+f.sub+'</i>':'');
@@ -574,6 +586,8 @@ function tabKey(e){
   all[j].focus();e.preventDefault();
 }
 function todayStart(){var t=new Date();t.setHours(0,0,0,0);return t}
+// numarul zilei (zile intregi in UTC, fara schimbarea orei): cronologia IAAM (_tlPos, iaam.js) si focarul zi cu zi (foc_derulat.js); null fara data
+function _tlDayN(d){var x=d instanceof Date?d:(d?parseDate(d):null);return x&&!isNaN(x.getTime())?Math.round(Date.UTC(x.getFullYear(),x.getMonth(),x.getDate())/864e5):null}
 // 0.43 (T3) - anul unei instruiri: al datei ei, cand exista si se citeste (regula „Anul unei inregistrari vine din data ei proprie”); altfel
 // anul salvat. Salvarea foloseste deja yearOfDate (instruire.js); cititorii (collectAllData, pagina Instruire, trainingCoverage) trec pe aici,
 // ca o inregistrare veche, salvata cu anul din bara de sus, sa apara in anul datei ei. Fara migrare: se repara la prima editare.
@@ -628,8 +642,8 @@ function iaamCatLabel(code){if(!code)return '—';for(const g of IAAM_CATS)for(c
 function ipcCatById(id){if(!id)return null;return (CFG.ipc_categories||[]).find(function(x){return x.id===id})||(CFG.ipc_categories||[]).find(function(x){return x.name_ro===id||x.name_en===id||x.audit_type===id})}
 function activeIpcCats(){return (CFG.ipc_categories||[]).filter(function(c){return c.active!==false})}
 
-function iaamCatOpts(sel){let h='<option value="">—</option>';IAAM_CATS.forEach(g=>{h+='<optgroup label="'+g.g+'">';g.items.forEach(it=>{h+='<option value="'+it.c+'"'+(it.c===sel?' selected':'')+'>'+iaamCodeShow(it.c)+' — '+it.n+'</option>'});h+='</optgroup>'});const cust=CFG.iaam_custom_cats||[];if(cust.length){h+=(CFG.lang==='en'?'<optgroup label="Custom">':'<optgroup label="Personalizate">');cust.forEach(c=>{h+='<option value="'+c.id+'"'+(c.id===sel?' selected':'')+'>'+esc(c.name)+'</option>'});h+='</optgroup>'}return h}
-function germeniOpts(){let h=(CFG.lang==='en'?'<option value="">— Select organism —</option>':'<option value="">— Selecteaza germen —</option>');GERMENI_LIST.forEach(g=>{h+='<optgroup label="'+g.g+'">';g.items.forEach(it=>{h+='<option value="'+it.c+'">'+it.n+' ('+it.c+')</option>'});h+='</optgroup>'});return h}
+function iaamCatOpts(sel){let h='<option value="">—</option>';IAAM_CATS.forEach(g=>{h+='<optgroup label="'+esc(g.g)+'">';g.items.forEach(it=>{h+='<option value="'+esc(it.c)+'"'+(it.c===sel?' selected':'')+'>'+esc(iaamCodeShow(it.c))+' — '+esc(it.n)+'</option>'});h+='</optgroup>'});const cust=CFG.iaam_custom_cats||[];if(cust.length){h+=(CFG.lang==='en'?'<optgroup label="Custom">':'<optgroup label="Personalizate">');cust.forEach(c=>{h+='<option value="'+esc(c.id)+'"'+(c.id===sel?' selected':'')+'>'+esc(c.name)+'</option>'});h+='</optgroup>'}return h}
+function germeniOpts(){let h=(CFG.lang==='en'?'<option value="">— Select organism —</option>':'<option value="">— Selecteaza germen —</option>');GERMENI_LIST.forEach(g=>{h+='<optgroup label="'+esc(g.g)+'">';g.items.forEach(it=>{h+='<option value="'+esc(it.c)+'">'+esc(it.n)+' ('+esc(it.c)+')</option>'});h+='</optgroup>'});return h}
 function needsMDRo(code){if(!code)return false;if(code.startsWith('VIR'))return false;if(code.startsWith('CAN')||code.startsWith('ASP')||code.startsWith('YEA')||code.startsWith('FUN')||code.startsWith('FIL'))return false;if(code==='PAROTH'||code.startsWith('_'))return false;return true}
 function needsCustomName(code){if(!code)return false;const item=germenName(code);return/Alt[eiă]|alt[eiă]|Other|spp\.,? ?alt|nespecificat|neidentificat/i.test(item)||code.startsWith('_')}
 function _allGermeniFlat(){const arr=[];GERMENI_LIST.forEach(g=>g.items.forEach(it=>arr.push({c:it.c,n:it.n,g:g.g})));return arr}
@@ -665,7 +679,7 @@ function atbLabel(atc,fallback){
   }
   return fallback||(typeof atbName==='function'?atbName(atc):atc);
 }
-function atbOpts(){let h=(CFG.lang==='en'?'<option value="">— Select antibiotic —</option>':'<option value="">— Selecteaza antibiotic —</option>');(typeof getAtbList==='function'?getAtbList():ATB_LIST).forEach(g=>{h+='<optgroup label="'+g.g+'">';g.items.forEach(it=>{h+='<option value="'+it.a+'">'+atbLabel(it.a,it.n)+' ('+it.a+')</option>'});h+='</optgroup>'});return h}
+function atbOpts(){let h=(CFG.lang==='en'?'<option value="">— Select antibiotic —</option>':'<option value="">— Selecteaza antibiotic —</option>');(typeof getAtbList==='function'?getAtbList():ATB_LIST).forEach(g=>{h+='<optgroup label="'+esc(g.g)+'">';g.items.forEach(it=>{h+='<option value="'+esc(it.a)+'">'+esc(atbLabel(it.a,it.n))+' ('+esc(it.a)+')</option>'});h+='</optgroup>'});return h}
 
 function detLabel(v){return DET_LABELS[v]||v||'—'}
 function moOpts(s){return MO.map((m,i)=>'<option value="'+(i+1)+'" '+(i+1===s?'selected':'')+'>'+m+'</option>').join('')}

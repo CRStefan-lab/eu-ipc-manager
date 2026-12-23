@@ -15,7 +15,7 @@ function _maMonth(r){return +r.month||(r.date?+String(r.date).slice(5,7):0)}
 function _maAcStat(k,src,y,lm){
   var list=k==='micro'?src.auto:(k==='uv'?src.uv:src.atp);
   var c=acFamCount(k,list.filter(function(r){return r.year===y&&(!lm||_maMonth(r)<=lm)}));
-  return {n:c.n,pct:c.n?Math.round(c.conf/c.n*100):null};
+  return {n:c.n,p:c.n?c.conf/c.n*100:null};   // p = nerotunjit
 }
 // 1.2: ultima luna din an cu teste ale unei metode (0 = niciuna): pana acolo se compara cu anul dinainte
 function _maAcLast(k,src,y){
@@ -44,6 +44,25 @@ function _yearColor(y,years){var mx=Math.max.apply(null,years);if(y===mx)return 
   return palA(pal('nodata'),Math.max(.35,.9-i*.2))}
 // 1.0+ J7g (sistemul J) - Analiza multianuala pe clase ma-* (styles.css, „J7g”), aceleasi valori; fara carduri KPI. Raman pe element culorile
 // calculate (anul ales, sensul tendintei).
+// 1.2+ (graficele, 23.12.2026) - titlul fiecarui grafic spune constatarea: ultimul an fata de cel dinainte, pe ACELEASI luni (cele cu date);
+// anii stau in antet cu culoarea lor, fara caseta de legenda. _maCut: lunile de dupa ultima luna cu date raman goale, nu 0.
+function _maCut(ds,years,lastOf){ds.forEach((d,i)=>{const e=lastOf(years[i]);d.data=d.data.map((v,m)=>m>=e?null:v)})}
+function _maLines(id,ds,o){const n=ds.length;return chLines(id,ds.map((d,i)=>({label:d.label,data:d.data,c:d.borderColor,w:i===n-1?3:2,dash:-1})),o)}
+async function _maHeads(years,D,isEN){
+  const y=years[years.length-1],p=years[years.length-2],set=(i,t,sub)=>{const el=document.getElementById('ma-h'+i);if(!el)return;
+    el.innerHTML=chHead(t,sub)+'<div class="chk ma-key">'+years.slice().reverse().map(x=>'<span><i class="chk-i '+(x===years[years.length-1]?'chk-now':'chk-past')+'" style="background:'+_yearColor(x,years)+'"></i>'+x+'</span>').join('')+'</div>'};
+  const per=e=>e<12?periodLabel(1,e)+' ':'',vs=isEN?', against ':', fata de ',pct=(c,b)=>b>0&&Math.abs(c-b)/b>=.005?(isEN?' ('+(c>b?'up ':'down ')+fnd(Math.abs(c-b)/b*100,0)+'%)':' (cu '+fnd(Math.abs(c-b)/b*100,0)+'% mai '+(c>b?'mult':'putin')+')'):'';
+  const upTo=(L,yy,e)=>L.filter(r=>+r.year===yy&&_maMonth(r)<=e);
+  let e=dataLastMonth(D.ia,y),a=upTo(D.ia,y,e).length,b=upTo(D.ia,p,e).length;
+  set(1,e?(isEN?a+' HAI cases':roNum(a,'cazuri IAAM','caz IAAM'))+' in '+per(e)+y+vs+b+' in '+p:(isEN?'No HAI cases in ':'Niciun caz IAAM in ')+y,isEN?'HAI cases by month':'Cazuri IAAM pe luni');
+  e=_maAcLast('micro',D.ac,y);a=_maAcStat('micro',D.ac,y,e).p;b=_maAcStat('micro',D.ac,p,e).p;
+  set(2,a==null?(isEN?'No samples in ':'Nicio proba in ')+y:(isEN?'Compliance ':'Conformitate ')+fnd(a,1)+'% in '+per(e)+y+(b==null?'':vs+fnd(b,1)+'% in '+p),isEN?'Compliant microbiological samples, by quarter':'Probe microbiologice conforme, pe trimestre');
+  const kg=L=>L.reduce((s,r)=>s+(CFG.waste_codes||[]).reduce((q,w)=>q+(+r[w.id]||0),0),0),has=r=>(CFG.waste_codes||[]).some(w=>+r[w.id]>0);
+  e=dataLastMonth(D.de,y,has);a=kg(upTo(D.de,y,e));b=kg(upTo(D.de,p,e));
+  set(3,e?fn(Math.round(a))+' kg in '+per(e)+y+vs+fn(Math.round(b))+pct(a,b):(isEN?'No quantities in ':'Nicio cantitate in ')+y,isEN?'Waste by month':'Deseuri pe luni');
+  const P=await dddPeriod(D.atb,y),Y=await dddYoY(D.atb,y,'',P);
+  set(4,Y.cur==null?(isEN?'No rate for ':'Fara rata pentru ')+y:fnd(Y.cur,2)+' DDD in '+monthsYearLabel(Y.months,y)+vs+fnd(Y.prev,2)+pct(Y.cur,Y.prev),isEN?'Antibiotics, DDD per 100 patient-days, by month':'Antibiotice, DDD la 100 zile-pacient, pe luni');
+}
 async function rMultiAn(el){
   const isEN=CFG.lang==='en';const allAvail=await getAvailableYears();
   Object.values(_multiAnCharts).forEach(c=>{try{c.destroy()}catch(e){}});_multiAnCharts={};
@@ -72,28 +91,24 @@ async function rMultiAn(el){
   // cu ACEEASI perioada din anul dinainte (altfel ian–sep fata de un an intreg iese „Scadere”).
   const _lmOf=y=>yearLastMonth(y),_inM=(r,m2)=>!(r.month>m2),_future=(a,y)=>{for(let i=_lmOf(y);i<12;i++)if(!a[i])a[i]=null;return a};
   el.innerHTML=ySelExp+'<div class="ib inf">'+(isEN?'Comparative analysis across '+years.length+' years ('+years.join(', ')+')':'Analiza comparativa pe '+years.length+' ani ('+years.join(', ')+')')+'</div>'+
-    '<div class="ma-dgrid-grid1fr_1fr-g16-mb20">'+
-      '<div class="pn"><div class="ph"><h3>'+T('multian_iaam')+'</h3></div><div class="pb ma-h280"><canvas id="ma-c1"></canvas></div></div>'+
-      '<div class="pn"><div class="ph"><h3>'+T('multian_auto')+'</h3></div><div class="pb ma-h280"><canvas id="ma-c2"></canvas></div></div>'+
-      '<div class="pn"><div class="ph"><h3>'+T('multian_deseuri')+'</h3></div><div class="pb ma-h280"><canvas id="ma-c3"></canvas></div></div>'+
-      '<div class="pn"><div class="ph"><h3>'+T('multian_ddd')+'</h3></div><div class="pb ma-h280"><canvas id="ma-c4"></canvas></div></div>'+
-    '</div>'+
+    '<div class="ch-grid">'+[1,2,3,4].map(i=>'<div class="ch-card"><div id="ma-h'+i+'"></div><div class="ch-h220"><canvas id="ma-c'+i+'"></canvas></div></div>').join('')+'</div>'+
     '<div class="pn"><div class="ph"><h3>'+(isEN?'Comparative Summary':'Sumar Comparativ')+'</h3></div><div class="pb" id="ma-table"></div></div>';
-  const tc=pal('chart-text');
   // 0.32 (41) - luna in curs (monthInProgress): segmentul spre ea punctat, numele ei in legenda anului
   const _maCurLbl=(y,mi)=>String(y)+(mi.cur>=0?' ('+MO[mi.cur]+' '+(isEN?'in progress':'în curs')+')':'');
   // Chart 1: IAAM monthly per year
-  const ds1=years.map((y,yi)=>{const yd=allIAAM.filter(r=>r.year===y);const ibm=Array(12).fill(0);yd.forEach(r=>{if(r.month>=1&&r.month<=12)ibm[r.month-1]++});const mi=monthInProgress(ibm,y);
+  const _hpY={};for(const y of years)_hpY[y]=await haPeriod(y,1,12);   // 1.3: lunile fara zile-pacient si fara cazuri nu sunt 0
+  const ds1=years.map((y,yi)=>{const yd=allIAAM.filter(r=>r.year===y);const ibm=Array(12).fill(0);yd.forEach(r=>{if(r.month>=1&&r.month<=12)ibm[r.month-1]++});const mi=monthInProgress(iaamMonthsEntered(ibm,_hpY[y]),y);
     return{label:_maCurLbl(y,mi),data:mi.data,borderColor:_yearColor(y,years),backgroundColor:palA(_yearColor(y,years),.2),fill:false,tension:0,segment:{borderDash:c=>c.p1DataIndex===mi.cur?[5,4]:undefined}}});
-  _multiAnCharts.c1=new Chart(document.getElementById('ma-c1'),{type:'line',data:{labels:MO,datasets:ds1},options:{responsive:true,maintainAspectRatio:false,scales:{y:{beginAtZero:true,title:palAxis(isEN?'Cases':'Cazuri'),ticks:{precision:0,color:tc}},x:{ticks:{color:tc}}},plugins:{legend:{labels:{color:tc}}}}});
+  _maCut(ds1,years,y=>dataLastMonth(allIAAM,y));_multiAnCharts.c1=_maLines('ma-c1',ds1,{unit:isEN?'Cases':'Cazuri',count:true});
   // Chart 2: Autocontrol quarterly conformity per year
   const ds2=years.map((y,yi)=>{const yd=allAuto.filter(r=>r.year===y);const qd=[1,2,3,4].map(q=>{const qr=yd.filter(r=>r.quarter===q);return qr.length>0?Math.round(qr.filter(r=>r.result==='conform').length/qr.length*100):null});
     return{label:String(y),data:qd,borderColor:_yearColor(y,years),backgroundColor:palA(_yearColor(y,years),.2),fill:false,tension:0,spanGaps:true}});
-  _multiAnCharts.c2=new Chart(document.getElementById('ma-c2'),{type:'line',data:{labels:['T1','T2','T3','T4'],datasets:ds2},options:{responsive:true,maintainAspectRatio:false,scales:{y:{beginAtZero:true,max:100,title:palAxis(isEN?'Compliant samples (%)':'Probe conforme (%)'),ticks:{callback:v=>v+'%',color:tc}},x:{ticks:{color:tc}}},plugins:{legend:{labels:{color:tc}}}}});
+  _multiAnCharts.c2=_maLines('ma-c2',ds2,{unit:isEN?'Compliant samples (%)':'Probe conforme (%)',min:Math.max(0,Math.floor((Math.min.apply(null,[].concat.apply([],ds2.map(d=>d.data)).filter(v=>v!=null).concat(100))-5)/10)*10),max:100,pct:true,spanGaps:true,labels:isEN?['Q1','Q2','Q3','Q4']:['T1','T2','T3','T4']});
   // Chart 3: Deseuri monthly total per year
-  const ds3=years.map((y,yi)=>{const yd=allDes.filter(r=>r.year===y);const dbm=Array(12).fill(0);yd.forEach(r=>{if(r.month>=1&&r.month<=12){let tot=0;CFG.waste_codes.forEach(w=>{tot+=(+r[w.id]||0)});dbm[r.month-1]=Math.round(tot*10)/10}});const mi=monthInProgress(dbm,y);
+  const ds3=years.map((y,yi)=>{const yd=allDes.filter(r=>r.year===y);const dbm=Array(12).fill(0);yd.forEach(r=>{if(r.month>=1&&r.month<=12){let tot=0;CFG.waste_codes.forEach(w=>{tot+=(+r[w.id]||0)});dbm[r.month-1]=Math.round(tot*10)/10}});const mi=monthInProgress(monthsEntered(dbm,()=>false),y);   // 1.3: o luna fara nicio cantitate nu e 0 kg
+    
     return{label:_maCurLbl(y,mi),data:mi.data,borderColor:_yearColor(y,years),backgroundColor:palA(_yearColor(y,years),.2),fill:false,tension:0,segment:{borderDash:c=>c.p1DataIndex===mi.cur?[5,4]:undefined}}});
-  _multiAnCharts.c3=new Chart(document.getElementById('ma-c3'),{type:'line',data:{labels:MO,datasets:ds3},options:{responsive:true,maintainAspectRatio:false,scales:{y:{beginAtZero:true,title:palAxis('kg'),ticks:{color:tc}},x:{ticks:{color:tc}}},plugins:{legend:{labels:{color:tc}}}}});
+  _maCut(ds3,years,y=>dataLastMonth(allDes,y,r=>(CFG.waste_codes||[]).some(w=>+r[w.id]>0)));_multiAnCharts.c3=_maLines('ma-c3',ds3,{unit:'kg'});
   // Chart 4: DDD/100 patient-days monthly per year
   // v13.94 (G-16) - DDD-ul se DEDUCE din ATC + grame (`r.ddd_value` nu exista; graficul era 0 in fiecare
   // an), iar numitorul sunt om-zilele reale din Statistici Spital, ca in Raportul Anual, nu paturi×365/12.
@@ -102,63 +117,60 @@ async function rMultiAn(el){
     yd.forEach(r=>{if(r.month>=1&&r.month<=12)dddm[r.month-1]+=_dddRec(r)});
     const normalized=dddm.map((v,i)=>_omz[y][i]>0?Math.round(v/_omz[y][i]*100*100)/100:null);
     return{label:String(y),data:normalized,borderColor:_yearColor(y,years),backgroundColor:palA(_yearColor(y,years),.2),fill:false,tension:0}});
-  _multiAnCharts.c4=new Chart(document.getElementById('ma-c4'),{type:'line',data:{labels:MO,datasets:ds4},options:{responsive:true,maintainAspectRatio:false,scales:{y:{beginAtZero:true,title:palAxis(isEN?'DDD/100 patient-days':'DDD/100 zile-pacient'),ticks:{color:tc}},x:{ticks:{color:tc}}},plugins:{legend:{labels:{color:tc}}}}});
+  _multiAnCharts.c4=_maLines('ma-c4',ds4,{unit:isEN?'DDD/100 patient-days':'DDD/100 zile-pacient'});
+  await _maHeads(years,{ia:allIAAM,ac:_acSrc,de:allDes,atb:allATB},isEN);
   // Comparative table
   const tbl=document.getElementById('ma-table');
-  // v0.7 - ultimul an incomplet: antetul arata perioada, iar tendinta se calculeaza pe aceleasi luni in ambii ani
-  const _yL=years[years.length-1],_lmL=Math.max(_lmOf(_yL),1),_part=_lmL<12;
+  const M=await maTableRows(years,{ia:allIAAM,ac:_acSrc,de:allDes},isEN),_yL=years[years.length-1],_lmL=M.lm,_part=_lmL<12;
   const _yLbl=y=>y+(_part&&y===_yL?' ('+periodLabel(1,_lmL)+')':'');
-  // valoarea unui indicator pe an: (an, ultima luna) → numar sau null; tendinta = [anul dinainte pe aceleasi luni, ultimul an]
-  // pe an incomplet, langa sageata se scriu si cele doua valori comparate (altfel „92% 92% ↑ Crestere” pare o greseala)
+  let th='<table class="dt"><thead><tr><th>'+(isEN?'Indicator':'Indicator')+'</th>';years.forEach(y=>{th+='<th>'+_yLbl(y)+'</th>'});th+='<th>'+(isEN?'Change':'Schimbare')+(_part?'<br><span class="ma-b400-fs11">'+periodLabel(1,_lmL)+' '+years[years.length-2]+' / '+_yL+'</span>':'')+'<br><span class="ma-b400-fs11">'+(isEN?'pp = percentage points':'p.p. = puncte procentuale')+'</span></th></tr></thead><tbody>';
+  // pe luni incomplete, langa sageata se scriu si cele doua valori comparate (altfel „92% 92% ↑ Crestere” pare o greseala)
+  M.rows.forEach(r=>{th+='<tr><td><strong>'+r.lab+'</strong></td>'+r.v.map(v=>'<td class="num">'+v+'</td>').join('')+'<td>'+maChange(r.t,r.up,r.fmt)+(r.cmp?' <span class="ma-fs11-ctxtL-wsnowrap">('+r.cmp+')</span>':'')+'</td></tr>'});
+  th+='</tbody></table>';tbl.innerHTML=th;
+}
+// Tabelul comparativ, o singura data pentru pagina si pentru Word: {lm, rows:[{lab, v (textele pe ani), t (cele doua valori comparate), up, fmt,
+// cmp ('ian–sep: 37 → 38'; gol cand anii sunt intregi)}]}. Valorile pe an sunt totalul anului; schimbarea compara aceleasi luni in ambii ani.
+async function maTableRows(years,src,isEN){
+  const allIAAM=src.ia,allDes=src.de,_yL=years[years.length-1],_lmL=Math.max(yearLastMonth(_yL),1),_inM=(r,m2)=>!(r.month>m2),_p=years[years.length-2],two=years.length>1,rows=[];
   // 1.2 (verificarea de ansamblu): e = ultima luna cu date a indicatorului in ultimul an (dataLastMonth); fara el, luna de azi. Un an cu cantitati
   // pana in septembrie se compara cu ian–sep, nu cu anul intreg; perioada se scrie cand difera de cea din antet.
-  const _row=(f,upIsGood,fmt,e)=>{const E=Math.min(_lmL,e||_lmL),pt=E<12,v=years.map(y=>f(y,12));const t=pt&&years.length>1?[f(years[years.length-2],E),v[v.length-1]]:v;
-    const cmp=pt&&t.length===2&&t[0]!=null&&t[1]!=null?' <span class="ma-fs11-ctxtL-wsnowrap">('+(E<_lmL?periodLabel(1,E)+': ':'')+(fmt||String)(t[0])+' → '+(fmt||String)(t[1])+')</span>':'';
-    return{v,tr:trendArrow(t,upIsGood)+cmp}};
-  const _pc=v=>v+'%';
+  const _cmp=(t,per,fmt)=>t[0]!=null&&t[1]!=null?(per?per+': ':'')+(fmt||String)(t[0])+' → '+(fmt||String)(t[1]):'';
+  // e=0: nimic introdus in ultimul an, deci nu e o scadere cu 100 %: schimbarea ramane „—”
+  const _row=(f,up,fmt,e)=>{const E=Math.min(_lmL,e||_lmL),pt=E<12,v=years.map(y=>f(y,12)),t=two&&e===0?[null,null]:pt&&two?[f(_p,E),v[v.length-1]]:v;
+    return{v,t,up,fmt,cmp:pt&&t.length===2?_cmp(t,E<_lmL?periodLabel(1,E):'',fmt):''}};
+  const _pc=v=>fnd(v,1)+'%';_pc.pp=true;const _kg=v=>fn(Math.round(v));_kg.rel=true;
   // 1.0 G3 (N2 ii): randurile IAAM compara pe lunile cu zile-pacient ale ultimului an (haPeriod), aceleasi in ambii ani, cand lipseste vreo luna;
   // valorile pe an raman totalul (§9.1). Fara luni lipsa, ca pana acum (_row).
   const _hpL=(typeof haPeriod==='function')?await haPeriod(_yL,1,12):null,_hmM=(_hpL&&!_hpL.none&&_hpL.missing.length)?_hpL.months:null;
-  const _rowIa=(fM,upIsGood,fmt)=>{const r=_row((y,m2)=>fM(y,null,m2),upIsGood,fmt);if(!_hmM||years.length<2)return r;
-    const t=[fM(years[years.length-2],_hmM),fM(_yL,_hmM)];
-    const cmp=t[0]!=null&&t[1]!=null?' <span class="ma-fs11-ctxtL-wsnowrap">('+_hpL.label+': '+(fmt||String)(t[0])+' → '+(fmt||String)(t[1])+')</span>':'';
-    return {v:r.v,tr:trendArrow(t,upIsGood)+cmp}};
+  // fara nicio zi-pacient in ultimul an: pana la ultima luna cu cazuri (ca iaamMonthsEntered), nu anul intreg fata de un an neterminat
+  const _rowIa=(fM,up,fmt)=>{const r=_row((y,m2)=>fM(y,null,m2),up,fmt,_hpL&&_hpL.none?dataLastMonth(allIAAM,_yL):undefined);if(!_hmM||!two)return r;
+    const t=[fM(_p,_hmM),fM(_yL,_hmM)];return{v:r.v,t,up,fmt,cmp:_cmp(t,_hpL.label,fmt)}};
   const _iaOf=(y,ms,m2)=>{const yd=allIAAM.filter(r=>r.year===y&&(ms?true:_inM(r,m2)));return ms?haInMonths(yd,ms):yd};
-  let th='<table class="dt"><thead><tr><th>'+(isEN?'Indicator':'Indicator')+'</th>';years.forEach(y=>{th+='<th>'+_yLbl(y)+'</th>'});th+='<th>'+(isEN?'Trend':'Tendinta')+(_part?'<br><span class="ma-b400-fs11">'+periodLabel(1,_lmL)+' '+years[years.length-2]+' / '+_yL+'</span>':'')+'</th></tr></thead><tbody>';
-  // Row: Total IAAM
-  th+='<tr><td><strong>'+(isEN?'Total HAI cases':'Total cazuri IAAM')+'</strong></td>';
-  const iaamR=_rowIa((y,ms,m2)=>_iaOf(y,ms,m2).length);
-  iaamR.v.forEach(v=>{th+='<td>'+v+'</td>'});th+='<td>'+iaamR.tr+'</td></tr>';
-  // Row: MDR %
-  th+='<tr><td><strong>'+(isEN?'% MDR (of cases that can be MDR)':'% MDR (din cazurile care pot fi MDR)')+'</strong></td>';
+  const add=(lab,r,txt)=>rows.push({lab,v:r.v.map(txt),t:r.t,up:r.up,fmt:r.fmt,cmp:r.cmp}),pcT=v=>v===null?'—':_pc(v);
+  add(isEN?'Total HAI cases':'Total cazuri IAAM',_rowIa((y,ms,m2)=>_iaOf(y,ms,m2).length),String);
   // v13.94 (G-16) - fara cazuri procentul e „—", nu 0% (regula „Rate si numitori").
-  const mdrR=_rowIa((y,ms,m2)=>{const yd=_iaOf(y,ms,m2);const p=iaamMdrStats(yd).pct;return p===null?null:Math.round(p)},false,_pc);
-  mdrR.v.forEach(v=>{th+='<td>'+(v===null?'—':v+'%')+'</td>'});th+='<td>'+mdrR.tr+'</td></tr>';
+  add(isEN?'% MDR (of cases that can be MDR)':'% MDR (din cazurile care pot fi MDR)',_rowIa((y,ms,m2)=>iaamMdrStats(_iaOf(y,ms,m2)).pct,false,_pc),pcT);
   // Rows: conformitatea fiecarei metode de autocontrol (v14.27, 0.39 R; fara rand total intre metode). O metoda fara date: „—”, iar
-  // tendinta doar „—” (trendArrow pe null), fara „(— → —)”.
-  MA_AC_METHODS.forEach(function(m){
-    th+='<tr><td><strong>'+(isEN?'QC compliance — '+m.en:'Conformitate autocontrol — '+m.ro)+'</strong></td>';
-    const R=_row((y,m2)=>_maAcStat(m.k,_acSrc,y,m2).pct,true,_pc,_maAcLast(m.k,_acSrc,_yL));
-    R.v.forEach(v=>{th+='<td>'+(v===null?'—':v+'%')+'</td>'});th+='<td>'+R.tr+'</td></tr>';
-  });
-  // Row: Total waste
-  th+='<tr><td><strong>'+(isEN?'Total waste (kg)':'Total deseuri (kg)')+'</strong></td>';
-  const desR=_row((y,m2)=>{const yd=allDes.filter(r=>r.year===y&&_inM(r,m2));return Math.round(yd.reduce((s,r)=>s+CFG.waste_codes.reduce((a,w)=>a+(+r[w.id]||0),0),0)*10)/10},false,v=>fn(Math.round(v)),dataLastMonth(allDes,_yL,r=>(CFG.waste_codes||[]).some(w=>+r[w.id]>0)));
-  desR.v.forEach(v=>{th+='<td>'+fn(v)+'</td>'});th+='<td>'+desR.tr+'</td></tr>';
+  // tendinta doar „—” (maChange pe null), fara „(— → —)”.
+  MA_AC_METHODS.forEach(m=>add(isEN?'QC compliance — '+m.en:'Conformitate autocontrol — '+m.ro,_row((y,m2)=>_maAcStat(m.k,src.ac,y,m2).p,true,_pc,_maAcLast(m.k,src.ac,_yL)),pcT));
+  add(isEN?'Total waste (kg)':'Total deseuri (kg)',_row((y,m2)=>{const yd=allDes.filter(r=>r.year===y&&_inM(r,m2));return Math.round(yd.reduce((s,r)=>s+CFG.waste_codes.reduce((a,w)=>a+(+r[w.id]||0),0),0)*10)/10},null,_kg,dataLastMonth(allDes,_yL,r=>(CFG.waste_codes||[]).some(w=>+r[w.id]>0))),v=>fn(Math.round(v)));
   // Rows: totalul de teste al fiecarei metode (v14.27, 0.39 R; fara rand total intre metode)
-  MA_AC_METHODS.forEach(function(m){
-    th+='<tr><td><strong>'+(isEN?'Total tests — '+m.en:'Total teste — '+m.ro)+'</strong></td>';
-    const R=_row((y,m2)=>_maAcStat(m.k,_acSrc,y,m2).n,true,null,_maAcLast(m.k,_acSrc,_yL));
-    R.v.forEach(v=>{th+='<td>'+v+'</td>'});th+='<td>'+R.tr+'</td></tr>';
-  });
-  th+='</tbody></table>';tbl.innerHTML=th;
+  MA_AC_METHODS.forEach(m=>add(isEN?'Total tests — '+m.en:'Total teste — '+m.ro,_row((y,m2)=>_maAcStat(m.k,src.ac,y,m2).n,null,null,_maAcLast(m.k,src.ac,_yL)),String));
+  return{lm:_lmL,rows};
 }
-function trendArrow(vals,upIsGood){
-  if(vals.length<2)return'—';const last=vals[vals.length-1],prev=vals[vals.length-2];
-  if(last==null||prev==null)return'—';
-  if(last===prev)return'<span class="ma-ctxtL">→ '+T('multian_trend_stable')+'</span>';
-  const up=last>prev;const good=upIsGood?up:!up;
-  return'<span class="ma-b6" style="color:'+(good?'var(--c-ok)':'var(--c-alarm)')+'">'+(up?'↑':'↓')+' '+(up?T('multian_trend_up'):T('multian_trend_down'))+'</span>';
+// 1.2+ - schimbarea in cifre (pana la 1.2 un cuvant: „Crestere” rosu si la 37 -> 38 de cazuri). upIsGood: true / false; null = fara sens bun sau
+// rau (kilograme, numar de teste), deci fara culoare. Culoarea apare doar cand schimbarea conteaza (stTrend: 10 % sau 2 puncte).
+function maChange(vals,upIsGood,fmt){
+  const r=maChangeOf(vals,upIsGood,fmt);if(!r)return nd();
+  return r.same?'<span class="ma-ctxtL">'+r.x+'</span>':stW(r.cls,r.x);
+}
+// schimbarea ca text simplu (Word) si culoarea ei (pagina); null = nu se poate compara
+function maChangeOf(vals,upIsGood,fmt){
+  if(vals.length<2)return null;const c=vals[vals.length-1],p=vals[vals.length-2];if(c==null||p==null)return null;
+  const pp=!!(fmt&&fmt.pp),r1=v=>Math.round(v*10)/10,d=pp?r1(c)-r1(p):c-p,E=CFG.lang==='en',t=stTrend(c,p,pp?'pp':'rel',upIsGood?'up':'down',E,pp?1:0);
+  if(!t||!t.d)return {same:true,cls:'b',x:E?'no change':'la fel'};
+  const x=(d>0?'↑ ':'↓ ')+(pp?fnd(Math.abs(d),1)+(E?' pp':' p.p.'):fmt&&fmt.rel&&p>0?fnd(Math.abs(d)/p*100,1)+'%':fn(Math.abs(d)));
+  return {cls:upIsGood==null?'b':t.cls,x:x};
 }
 async function exportMultiAnWord(){
   showGen(CFG.lang==='en'?'Generating the multi-year report...':'Se genereaza raportul multi-an...');
@@ -167,31 +179,23 @@ async function exportMultiAnWord(){
     const isEN=CFG.lang==='en';const _allAv=await getAvailableYears();const years=_maSelectedYears?[..._allAv].filter(y=>_maSelectedYears.has(y)).sort():_allAv;
     const allIAAM=iaamRateCases(await ga('iaam')),allAuto=await ga('autocontrol'),allDes=await ga('deseuri');
     const _acSrc={auto:allAuto,atp:await ga('atp'),uv:await ga('uvcheck')};   // v14.27 (0.39 R)
-    // v0.7 - ultimul an incomplet: antetul spune perioada (ex. „2026 (ian–sep)”), ca pe ecran
-    const _yL=years[years.length-1],_lmL=Math.max(yearLastMonth(_yL),1),_yLbl=y=>String(y)+(_lmL<12&&y===_yL?' ('+periodLabel(1,_lmL)+')':'');
+    // tabelul paginii (maTableRows): totalul fiecarui an si schimbarea pe aceleasi luni in ambii ani; antetul ultimului an spune pana unde sunt date
+    const _yL=years[years.length-1],_p=years[years.length-2],M=await maTableRows(years,{ia:allIAAM,ac:_acSrc,de:allDes},isEN);
+    const _dl=Math.max(dataLastMonth(allIAAM,_yL),dataLastMonth(allDes,_yL),...MA_AC_METHODS.map(m=>_maAcLast(m.k,_acSrc,_yL))),_yLbl=y=>String(y)+(y===_yL&&_dl>0&&_dl<12?' ('+periodLabel(1,_dl)+')':'');
     const children=[...wCover(isEN?'Multi-Year Comparative Analysis':'Analiza Comparativa Multi-An',CFG.cpiaam_name+' — '+years.join(', '))];
     children.push(wH1(isEN?'1. Summary':'1. Sumar'));children.push(wSp(40));
     // Summary table
-    const cols=[3000,...years.map(()=>Math.floor(6026/years.length))];
-    const hdr=[isEN?'Indicator':'Indicator',...years.map(_yLbl)];
-    const iaamRow=[isEN?'Total HAI':'Total IAAM',...years.map(y=>String(allIAAM.filter(r=>r.year===y).length))];
-    const mdrRow=[isEN?'% MDR (of cases that can be MDR)':'% MDR (din cazurile care pot fi MDR)',...years.map(y=>{const yd=allIAAM.filter(r=>r.year===y);const p=iaamMdrStats(yd).pct;return p===null?'—':Math.round(p)+'%'})];
-    // v14.27 (0.39 R) - cate un rand pe metoda (conformitate, apoi total teste), ca in tabelul din pagina; fara rand total intre metode
-    const acConfRows=MA_AC_METHODS.map(m=>[isEN?'QC compliance — '+m.en:'Conformitate AC — '+m.ro,...years.map(y=>{const v=_maAcStat(m.k,_acSrc,y).pct;return v===null?'—':v+'%'})]);
-    const acTotRows=MA_AC_METHODS.map(m=>[isEN?'Total tests — '+m.en:'Total teste — '+m.ro,...years.map(y=>String(_maAcStat(m.k,_acSrc,y).n))]);
-    const desRow=[isEN?'Total waste (kg)':'Total deseuri (kg)',...years.map(y=>{const yd=allDes.filter(r=>r.year===y);return String(Math.round(yd.reduce((s,r)=>s+CFG.waste_codes.reduce((a,w)=>a+(+r[w.id]||0),0),0)*10)/10)})];
-    const _maRows=[iaamRow,mdrRow,...acConfRows,desRow,...acTotRows];
-    children.push(new Table({width:{size:9026,type:WidthType.DXA},rows:[wTblHead(hdr,cols),..._maRows.map((r,i)=>wTblRow(r,cols,i%2===1))]}));
+    const cw=years.length>1?(years.length>5?1500:years.length>4?2300:3100):0,yw=Math.floor((9026-cw-(years.length>5?1500:years.length>4?2100:years.length>1?2700:3000))/years.length),cols=[9026-yw*years.length-cw,...years.map(()=>yw),...(cw?[cw]:[])];
+    const _cmpM=M.rows.some(r=>r.cmp),_chg=r=>{const c=maChangeOf(r.t,r.up,r.fmt);return c?c.x+(r.cmp?' ('+r.cmp+')':''):'—'};
+    children.push(_rpT(cols,[isEN?'Indicator':'Indicator',...years.map(_yLbl),...(years.length>1?[(isEN?'Change ':'Schimbare ')+_p+' / '+_yL]:[])],M.rows.map((r,i)=>wTblRow([r.lab,...r.v,...(years.length>1?[_chg(r)]:[])],cols,i%2===1))));
+    if(years.length>1)children.push(wP(isEN?'The figure for each year is the total recorded in that year. '+(_cmpM?'The change compares the same months in both years, the months with data in '+_yL+', written in brackets or next to the year in the header.':'The change compares the two full years.')+' pp = percentage points.':'Cifra fiecarui an este totalul inregistrat in acel an. '+(_cmpM?'Schimbarea compara aceleasi luni in ambii ani, lunile cu date din '+_yL+', scrise in paranteza sau langa an, in antet.':'Schimbarea compara cei doi ani intregi.')+' p.p. = puncte procentuale.',{size:18,italics:true,before:80}));
     children.push(wSp(80));
     // IAAM per year per month
     children.push(wH1(isEN?'2. HAI Cases by Month':'2. Cazuri IAAM pe Luna'));children.push(wSp(40));
-    const mcols=[1200,...years.map(()=>Math.floor(7826/years.length))];
-    const mhdr=[isEN?'Month':'Luna',...years.map(String)];
-    const mrows=[wTblHead(mhdr,mcols)];
-    MO.forEach((m,mi)=>{const cells=[m,...years.map(y=>mi+1>yearLastMonth(y)&&!allIAAM.some(r=>r.year===y&&r.month===mi+1)?'—':String(allIAAM.filter(r=>r.year===y&&r.month===mi+1).length))];mrows.push(wTblRow(cells,mcols,mi%2===1))});
-    children.push(new Table({width:{size:9026,type:WidthType.DXA},rows:mrows}));
-    children.push(wSp(40));
-    children.push(wP(isEN?'Note: Charts are available in the interactive application.':'Nota: Graficele sunt disponibile in aplicatia interactiva.'));
+    const mw=Math.floor(7826/years.length),mcols=[9026-mw*years.length,...years.map(()=>mw)],mv={};
+    for(const y of years){const a=Array(12).fill(0);allIAAM.forEach(r=>{if(r.year===y&&r.month>=1&&r.month<=12)a[r.month-1]++});mv[y]=iaamMonthsEntered(a,await haPeriod(y,1,12))}   // o luna fara date introduse e „—”, nu 0
+    children.push(_rpT(mcols,[isEN?'Month':'Luna',...years.map(String)],MO.map((m,mi)=>wTblRow([m,...years.map(y=>mv[y][mi]===null?'—':String(mv[y][mi]))],mcols,mi%2===1))));
+    if(years.some(y=>mv[y].includes(null)))children.push(wP(isEN?'— = month with no patient-days and no cases entered.':'— = luna fara zile-pacient si fara cazuri introduse.',{size:18,before:80,italics:true,color:WC.gray}));
     children.push(...wSigBlock());
     await saveDocx(makeDoc(children,(isEN?'Multi-Year Analysis':'Analiza Multi-An'),'MultiAn'),(isEN?'Multi_Year_Analysis_':'Analiza_MultiAn_')+years.join('-')+'.docx');
     logActivity(isEN?'Generated Multi-Year Analysis':'Generat Analiza Multi-An');

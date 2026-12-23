@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: EUPL-1.2
 // SPDX-FileCopyrightText: 2025-2026 Dr. Chitu Robert Stefan
 // G0 (13.12.2026) - imaginile pentru user, inainte / dupa: pagina Securitate (sectiunea 5, sincronizarea), capitolul de sincronizare din manual,
-// previzualizarea unui fisier de sincronizare (dialogul „Doar vizualizare”) si, doar dupa G0, refuzul la alegerea unui fisier CPIAAM (mesajul e un
-// alert() al browserului, deci se scrie intr-o caseta a paginii ca sa se vada in imagine; textul e exact cel din alert).
+// previzualizarea unui fisier de sincronizare (dialogul „Doar vizualizare”) si, doar dupa G0, refuzul la alegerea unui fisier CPIAAM (de la 1.3 o fereastra a
+// aplicatiei, syncRefuseShow; pana atunci era un alert() al browserului).
 //   node dev-tools/eu-tools/g0_shots.js <dist> <dir-iesire> <port> [ro|en]
 const path=require('path'),fs=require('fs'),boot=require('./sync2/boot.js');
 const [DIST,OUT,PORT,LANG]=process.argv.slice(2);
@@ -26,9 +26,8 @@ const DEMO=path.join(__dirname,'..','demo_data.json');
     // 4. dupa G0: alegerea unui fisier CPIAAM (versiunea 14.27) -> refuzul, ca text
     const has=await p.evaluate(()=>typeof syncRefuseText==='function');
     if(has){
-      await p.evaluate(()=>{const t=syncRefuseText({version:'14.27'},'CPIAAM_Spital.json','other',CFG.lang==='en',false);
-        openM(CFG.lang==='en'?'Message shown (browser dialog)':'Mesajul afisat (fereastra browserului)','<div class="ib wrn"><span>'+esc(t)+'</span></div>','<button class="btn bp" onclick="closeM()">OK</button>')});
-      await p.waitForTimeout(500);const md2=await p.$('#mdc');if(md2)await md2.screenshot({path:path.join(OUT,'4_refuz_fisier_cpiaam.png')});
+      await p.evaluate(()=>syncRefuseShow(syncRefuseText({version:'14.27'},'CPIAAM_Spital.json','other',CFG.lang==='en',false),CFG.lang==='en'));
+      await p.waitForTimeout(500);const md2=await p.$('#go-notice .gon-box');if(md2)await md2.screenshot({path:path.join(OUT,'4_refuz_fisier_cpiaam.png')});
     }
     console.log('imagini in '+OUT+(A.errors.length?' | erori de pagina: '+A.errors.join(' / '):''));
   }finally{await A.close()}

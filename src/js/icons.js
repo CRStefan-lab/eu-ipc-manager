@@ -20,13 +20,15 @@ const ICO_LIST=[
   'pin','plus','printer','refresh-cw','save','search','settings','sparkles','sun','trash-2','trending-up','triangle-alert','unlink',
   'upload','user','wrench','zap','bell','chart-column',
   // cardurile KPI (47g, decizia D2: glifa dupa notiune, KPI_CARDS_0.32.md)
-  'hash','percent','banknote','weight','clock','users','bed','gauge',
+  'hash','percent','clock','users','gauge',
   // categoriile de audit (punctul 49), dupa audit_type; o categorie adaugata de spital primeste clipboard-list
   'activity','bandage','biohazard','building','clipboard-check','door-open','droplets','file-search','flame','iv-bag','landmark',
   'layers','pipette','repeat','route','scissors','shield-check','shield-plus','shirt','soap-dispenser-droplet','spray-can',
   'stethoscope','syringe','target','wind',
   // butoanele de inchidere / scoatere a unui rand (punctul 58, fostul .btn-x)
-  'x'
+  'x',
+  // derularea in timp (play.js, 1.3)
+  'play','pause'
 ];
 function ico(n,cls){
   var d=(typeof LUCIDE!=='undefined')&&LUCIDE[n];

@@ -41,8 +41,9 @@ const rec = (p, ini) => p.evaluate(async i => { const r = (await ga('icd_cases')
     console.log('\n── ' + lang.toUpperCase() + ' ──');
     const page = await p.evaluate(() => document.getElementById('app-mn').innerText);
     if (eu) {
-      has('carduri: „asociere necunoscuta”, nu „nedeterminate”', page, E ? /UNKNOWN ASSOCIATION/ : /ASOCIERE NECUNOSCUTA/);
-      has('carduri: fara „nedeterminate”', page, E ? /INDETERMINATE/ : /NEDETERMINATE/, false);
+      const story = await p.evaluate(() => (document.querySelector('#app-mn .ac-st') || { innerText: '' }).innerText); // 1.3 (3): povestea, in locul cardurilor
+      has('povestea: „asociere necunoscuta”, nu „nedeterminate”', story, E ? /of unknown association/ : /cu asociere necunoscuta/);
+      has('povestea: fara „nedeterminate”', story, E ? /indeterminate/i : /nedeterminate/i, false);
       // ── sinteza Form H (C14-3): randurile paginii = icdFormH pe cazurile din baza, cardurile la fel ──
       const fh = await p.evaluate(async () => icdFormH((await ga('icd_cases')).filter(r => r.kind === 'case' && r.year === 2026)));
       const rows = await p.evaluate(() => [...document.querySelectorAll('#app-mn .pn table.dt tbody tr')].filter(tr => tr.cells.length === 2).map(tr => [tr.cells[0].innerText.trim(), tr.cells[1].innerText.trim()]));
@@ -53,15 +54,15 @@ const rec = (p, ini) => p.evaluate(async i => { const r = (await ga('icd_cases')
          row(E ? /^Recurrent CDI cases/ : /^Cazuri ICD recurente/), row(E ? /^Total CDI cases/ : /^Total cazuri ICD/),
          row(E ? /^Cases outside the ECDC numerator/ : /^Cazuri in afara numaratorului ECDC/)], [fh.ha, fh.caUnk, fh.rec, fh.sum, fh.outside].map(String));
       ok('sinteza (pagina): totalul de control = cazurile spitalizate, fara avertisment', [fh.sum === fh.total, /Consistency check failed|Controlul nu iese/.test(page)], [true, false]);
-      const kv = await p.evaluate(() => [...document.querySelectorAll('#app-mn .kg .kc .kv')].map(x => x.innerText.trim()));
-      ok('carduri: HA / comunitare / asociere necunoscuta / recidive dupa Form H', kv.slice(1, 5), [fh.ha, fh.ca, fh.ua, fh.rec].map(String));
-      has('cardul total: numarul cazurilor spitalizate (numaratorul ECDC)', page, new RegExp(fh.total + (E ? ' hospitalised \\(ECDC numerator\\)' : ' spitalizate \\(numaratorul ECDC\\)')));
+      const kv = await p.evaluate(() => [...document.querySelectorAll('#app-mn .ac-st-f')].map(x => [x.querySelector('b').innerText.trim(), (x.querySelector('i') || { innerText: '' }).innerText]));
+      ok('povestea: HA / comunitare / asociere necunoscuta / recidive dupa Form H', [kv[1][0], kv[2][0], kv[2][1].split(' ')[0], kv[3][0]], [fh.ha, fh.ca, fh.ua, fh.rec].map(String));
+      has('povestea: numarul pacientilor spitalizati (numaratorul ECDC)', story, new RegExp(fh.total + (E ? ' patients? (was|were) hospitalised \\(ECDC numerator\\)' : ' (de )?pacient(i)? (era|erau) spitaliza(t|ti) \\(numaratorul ECDC\\)')));
       // fraza A2 pe un an fara cazuri
       await p.evaluate(() => { A.year = 2024; nav('icd') }); await p.waitForTimeout(700);
       const empty = await p.evaluate(() => document.getElementById('icd-tbl').innerText);
       has('ecranul gol (A2): doar pacientii spitalizati, cu excluderile protocolului', empty, E ? /counts the CDI cases of hospitalised patients[\s\S]*day cases, emergency department patients and outpatient dialysis are excluded/ : /numara cazurile de ICD ale pacientilor spitalizati[\s\S]*spitalizarea de zi, pacientii din urgenta si dializa din ambulatoriu nu intra/);
       await p.evaluate(() => { A.year = 2026; nav('icd') }); await p.waitForTimeout(800);
-    } else has('editia RO: cardul „nedeterminate” ramane', page, E ? /INDETERMINATE/ : /NEDETERMINATE/);
+    } else has('metodologia nationala: „nedeterminate” ramane', page, E ? /indeterminate/i : /nedeterminate/i);
 
     // ── caz nou: sursa UPU, debut la domiciliu, fara externare ──
     const INI = 'Z.' + (E ? 'E' : 'R') + '.';
@@ -143,7 +144,7 @@ const rec = (p, ini) => p.evaluate(async i => { const r = (await ga('icd_cases')
     has('sinteza Word: randurile Form H cu valorile (HA, CA+necunoscut, recidive, total, in afara)', d2.text, new RegExp(E
       ? 'Healthcare-associated CDI cases \\(recurrences excluded\\)\\s*' + fh2.ha + '[\\s\\S]*cases of unknown origin \\(recurrences excluded\\)\\s*' + fh2.caUnk + '[\\s\\S]*Recurrent CDI cases\\s*' + fh2.rec + '[\\s\\S]*Form H consistency check\\)\\s*' + fh2.sum + '[\\s\\S]*outpatient clinic, external laboratory\\)\\s*' + fh2.outside
       : 'Cazuri ICD asociate asistentei medicale \\(fara recidive\\)\\s*' + fh2.ha + '[\\s\\S]*de origine necunoscuta \\(fara recidive\\)\\s*' + fh2.caUnk + '[\\s\\S]*Cazuri ICD recurente\\s*' + fh2.rec + '[\\s\\S]*controlul Form H\\)\\s*' + fh2.sum + '[\\s\\S]*ambulatoriu, laborator extern\\)\\s*' + fh2.outside));
-    has('sinteza Word: nota despre cazurile din afara numaratorului ECDC', d2.text, E ? /cases? outside the ECDC numerator: the ECDC CDI surveillance protocol counts only hospitalised patients/   /* 1.0 G0-e (C26): singular / plural */ : /caz\(uri\) in afara numaratorului ECDC: protocolul ECDC de supraveghere a ICD numara doar pacientii spitalizati/);
+    has('sinteza Word: nota despre cazurile din afara numaratorului ECDC', d2.text, E ? /cases? outside the ECDC numerator: the ECDC CDI surveillance protocol counts only hospitalised patients/   /* 1.0 G0-e (C26): singular / plural */ : /(1 caz|cazuri) in afara numaratorului ECDC: protocolul ECDC de supraveghere a ICD numara doar pacientii spitalizati/);
   }
   // ── FAQ (Ajutor): cele doua intrebari ICD, deschise prin click pe <summary> ──
   for (const lang of ['en', 'ro']) {

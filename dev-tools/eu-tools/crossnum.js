@@ -45,7 +45,8 @@ const RAW = {
 };
 // ── extractoarele: [indicator, unitate, regex (grupul 1 = valoarea)] ──
 const X = [
-  ['hai_cases', 'dashboard', unit('dashboard'), /HAI CASES\n(\d+)\n/],
+  // 1.3: randurile „dashboard” se citesc din povestea si din tabelul vederii „Situatia” (dash_situatia.js); numarul instruirilor nu mai e acolo
+  ['hai_cases', 'dashboard', unit('dashboard'), /(\d+) cases of HAI recorded/],
   ['hai_cases', 'statistici KPI', unit('statistici'), /HAI CASES \d{4}\n(\d+)/],
   ['hai_cases', 'statistici ANNUAL', unit('statistici'), /\nANNUAL\t(\d+)\t/],
   ['hai_cases', 'DOC Raport Anual', doc('genRaportAnualWord'), /In \d{4}(?: \([^)]*\))?, ([\d,]+) healthcare-associated infection/],   // 1.0 F3: cu sau fara „(Jan–Nov)”
@@ -71,7 +72,7 @@ const X = [
   ['trainings_n', 'DOC Raport Anual', doc('genRaportAnualWord'), /(\d+) training sessions/],
   ['waste_per1000', 'DOC Analiza Deseuri', doc('genAnalizaDesWord'), /Indicator: ([\d,.]+) kg waste\/1000 patient-days/],   // 1.0 G0-c: aceeasi unitate ca restul
   ['waste_q_kg', 'DOC Trimestrial', doc('genTrimestrial'), /\n([\d,.]+) kg \(/],
-  ['hai_rate', 'dashboard', unit('dashboard'), /HAI\/1000 PATIENT-DAYS\n([\d.]+)/],
+  ['hai_rate', 'dashboard', unit('dashboard'), /HAI per 1000 patient-days\s+([\d.]+)/],
   ['hai_rate', 'statistici KPI', unit('statistici'), /HAI \/ 1000 PATIENT-DAYS\n([\d.]+)/],
   ['hai_rate', 'statistici rata', unit('statistici'), /RATE \/ 1000 PATIENT-DAYS\n([\d.]+)/],
   ['hai_rate', 'statistici ANNUAL', unit('statistici'), /\nANNUAL\t\d+\t[\d,]+\t[\d.]+\t([\d.]+)/],
@@ -94,31 +95,30 @@ const X = [
   ['pd_q', 'DOC Trimestrial', doc('genTrimestrial'), /In Q\d \d{4}: ([\d,]+) patient-days/],
   ['disch_q', 'statistici Q', unit('statistici'), new RegExp('\\nQ' + Q + '\\t\\d+\\t([\\d,]+)\\t')],
   ['disch_q', 'DOC Trimestrial', doc('genTrimestrial'), /patient-days, ([\d,]+) discharges/],
-  ['qc_n', 'dashboard', unit('dashboard'), /QC SAMPLES\n([\d,]+)/],
+  ['qc_n', 'dashboard', unit('dashboard'), /Microbiological samples, compliant\s+([\d,]+) samples/],
   ['qc_n', 'autocontrol home', unit('autocontrol', 'home'), /MICROBIOLOGICAL SAMPLES\n[\d.]+%\n([\d,]+) samples/],
   ['qc_n', 'autocontrol micro', unit('autocontrol', 'micro'), /TOTAL SAMPLES \(FULL YEAR\)\n([\d,]+)/],
   ['qc_n', 'DOC Raport Anual', doc('genRaportAnualWord'), /In \d{4}, ([\d,]+) microbiological samples/],
   ['qc_n', 'DOC Analiza Auto', doc('genAnalizaAutoWord'), /In \d{4}, ([\d,]+) microbiological samples/],
-  ['qc_pct', 'dashboard', unit('dashboard'), /QC SAMPLES\n[\d,]+\nCompl\.: ([\d.]+) %/],
+  ['qc_pct', 'dashboard', unit('dashboard'), /Microbiological samples, compliant\s+[\d,]+ samples(?:, \d+ non-compliant)?\s+([\d.]+)%/],
   ['qc_pct', 'autocontrol home', unit('autocontrol', 'home'), /MICROBIOLOGICAL SAMPLES\n([\d.]+)%/],
   ['qc_pct', 'autocontrol micro', unit('autocontrol', 'micro'), /COMPLIANCE\n([\d.]+)%/],   // 1.0 F3: eticheta de la G5-a
   ['qc_pct', 'DOC Raport Anual', doc('genRaportAnualWord'), /Overall compliance rate: ([\d.]+)%/],
   ['qc_pct', 'DOC Analiza Auto', doc('genAnalizaAutoWord'), /Overall compliance rate: ([\d.]+)%/],
-  ['waste_kg', 'dashboard', unit('dashboard'), /WASTE\n([\d,.]+) kg/],
+  ['waste_kg', 'dashboard', unit('dashboard'), /Waste, kg\s+([\d,.]+)/],
   ['waste_kg', 'deseuri', unit('deseuri'), /TOTAL WASTE\n([\d,.]+) kg/],
   ['waste_kg', 'DOC PV', doc('genPVCPIAAM'), /\n([\d,.]+) kg \(/],
   ['waste_kg', 'DOC Analiza Deseuri', doc('genAnalizaDesWord'), /Total medical waste \d{4}: ([\d,.]+) kg/],
-  ['waste_per1000', 'dashboard', unit('dashboard'), /KG WASTE\/1000 PATIENT-DAYS\n([\d,.]+)/],
+  ['waste_per1000', 'dashboard', unit('dashboard'), /Waste, kg per 1000 patient-days\s+([\d,.]+)/],
   ['waste_per1000', 'statistici', unit('statistici'), /KG WASTE \/ 1000 PATIENT-DAYS\n([\d,.]+)/],
   ['waste_per1000', 'DOC PV', doc('genPVCPIAAM'), /kg \(([\d,.]+)\/1000 patient-days\)/],
   ['waste_per1000', 'DOC Raport Anual', doc('genRaportAnualWord'), /Indicators: ([\d,.]+) kg waste\/1000 patient-days/],
-  ['audits_n', 'dashboard', unit('dashboard'), /AUDITS\n(\d+)\n/],
+  ['audits_n', 'dashboard', unit('dashboard'), /Average audit compliance\s+(\d+) audits/],
   ['audits_n', 'DOC Raport Anual tabel', doc('genRaportAnualWord'), /Total audits: (\d+)/],
   ['audits_n', 'DOC Raport Anual concluzie', doc('genRaportAnualWord'), /In \d{4}, (\d+) IPC audits/],
-  ['audits_pct', 'dashboard', unit('dashboard'), /AUDITS\n\d+\nAvg compliance: ([\d.]+)%/],
+  ['audits_pct', 'dashboard', unit('dashboard'), /Average audit compliance\s+\d+ audits\s+([\d.]+)%/],
   ['audits_pct', 'DOC Raport Anual tabel', doc('genRaportAnualWord'), /Total audits: \d+ \| Mean compliance: ([\d.]+)%/],
   ['audits_pct', 'DOC Raport Anual concluzie', doc('genRaportAnualWord'), /IPC audits were carried out\. Mean compliance: ([\d.]+)%/],
-  ['trainings_n', 'dashboard', unit('dashboard'), /TRAININGS\n(\d+)\n/],
   ['hai_mdr', 'DOC Raport Anual', doc('genRaportAnualWord'), /Multidrug-resistant organisms \(MDR\): (\d+) cases?/],
   ['hai_mdr', 'DOC Analiza IAAM', doc('genAnalizaIAAMWord'), /Multidrug-resistant organisms \(MDR\): (\d+) cases?/],
 ];

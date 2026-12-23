@@ -42,7 +42,7 @@ vm.createContext(ctx);
 // ating DOM-ul doar din functii, nu la incarcare. `withDate(iso, fn)` ruleaza fn cu ceasul contextului fixat la momentul dat
 // (ora locala a procesului; pentru teste pe ora se ruleaza cu TZ=Europe/Bucharest).
 ctx.window=ctx;ctx.document={getElementById(){return null},addEventListener(){},querySelector(){return null},querySelectorAll(){return []},readyState:'complete'};
-['profile.js','data_iaam_cats.js','helpers.js','lab_formats.js','antibiograma.js','deseuri.js','calendar.js','focare.js','obiective.js','ai.js','benchmarks.js','pps.js','../lib/lucide-1.48.0-icons.js','icons.js','manual.js','manual_eu.js'].forEach(f=>{
+['profile.js','data_iaam_cats.js','helpers.js','lab_formats.js','antibiograma.js','deseuri.js','calendar.js','foc_derulat.js','focare.js','obiective.js','ai.js','benchmarks.js','pps.js','../lib/lucide-1.48.0-icons.js','icons.js','manual.js','manual_eu.js'].forEach(f=>{
   try{vm.runInContext(fs.readFileSync(SRC+f,'utf8'),ctx,{filename:f})}
   catch(e){console.log('LOAD ERROR in '+f+': '+e.message);process.exit(1)}
 });
@@ -477,7 +477,8 @@ const _suspRo=ctx.xdrPdrNames(false).susp.crit,_pdrRo=_ab('PDR').full,_xdrSrc=fs
   t('editia EU, in romana: criteriul „suspiciune PDR” nu contine „DSP”', /DSP/.test(_suspRo), false);
   t('editia EU, in romana: intrarea PDR din glosar nu contine „DSP”', /DSP/.test(_pdrRo), false);
 }
-t('cardul „DE RAPORTAT LA …” ia autoritatea din profilul de tara, nu literalul „DSP”', /'DE RAPORTAT LA DSP'/.test(_xdrSrc)||!/'DE RAPORTAT LA '\+cpv\('authorities\.publicHealthDir'\)\.toUpperCase\(\)/.test(_xdrSrc), false);
+// povestea pe XDR (23.12.2026): cardul a devenit titlul povestii, cu aceeasi regula (asteptare schimbata, declarat)
+t('povestea XDR ia autoritatea din profilul de tara (phDir / cpv), nu literalul „DSP”', [/raportat la DSP/i.test(_xdrSrc),/auth=E\?esc\(cpv\('authorities\.publicHealthDir'\)\):esc\(phDir\('n'\)\)/.test(_xdrSrc)].join(), 'false,true');
 ctx.CFG.lang=_lang0;
 
 console.log('\n── Editia EU: grafiile romanesti scurte fara „-a” in motorul XDR (R4, punctul 7) — ce nu e in corpul RO ──');
@@ -548,7 +549,7 @@ var _irEn2=null;   // IR-ul demo-ului englezesc, recitit in sectiunea 0.42 H2 cu
   t('demo-ul englezesc: randurile 2026 din import au cifrele randurilor manuale din demo-ul romanesc', _sum(_dEn), _sum(_dRo));
   t('demo-ul romanesc nu are import HelicsWin (baza de regresie)', _dRo.pps.some(function(r){return r.type==='pps_ir'||r._fromIR}), false);
 }
-t('tabelul II.6 din Word si panoul „Detalii ECDC” citesc ppsMarkerCounts (nicio alta numaratoare de markeri pe „R”)', (_ppsSrc.match(/ppsMarkerCounts\(ir\)/g)||[]).length+' / '+((_ppsSrc.match(/marker[12]\?\.sir==='R'/g)||[]).length), '3 / 0');
+t('tabelul II.6 din Word, panoul „Detalii ECDC” si povestea paginii (23.12.2026) citesc ppsMarkerCounts (nicio alta numaratoare de markeri pe „R”)', (_ppsSrc.match(/ppsMarkerCounts\(ir\)/g)||[]).length+' / '+((_ppsSrc.match(/marker[12]\?\.sir==='R'/g)||[]).length), '4 / 0');
 t('raportul Word nu mai citeste numaratorile vechi (mrsaR, c3gR, carR): concluziile vin din aceleasi randuri', /\b(mrsaR|c3gR|carR|mrsaN|c3gN|carN)\b/.test(_ppsSrc), false);
 t('tabelul II.6 si panoul au cate un rand pe marker din PPS_MARKERS (nu randuri scrise de mana)', (_ppsSrc.match(/PPS_MARKERS\.map\(/g)||[]).length+' / '+/MRSA: <b>'\+mrsa/.test(_ppsSrc), '2 / false');
 
@@ -1055,6 +1056,7 @@ vm.runInContext('gaAll=async function(s){return (__fake24.db[s]||[]).map(functio
       {kind:'event',year:2026,cod:'A2',status_vacc:'completa'},{kind:'fig2',year:2026}];
     ctx.ga=async function(st){return st==='aes_events'?_aesEv:[]};
     var _gha0=ctx.getHospitalActivity,_goz0=ctx.getOmZileForPeriod;ctx.getHospitalActivity=async function(){return {months:[]}};ctx.getOmZileForPeriod=async function(){return null};
+    var _hap0=ctx.haPeriod;ctx.haPeriod=async function(){return {none:true,months:[],missing:[],label:''}};   // rata pe lunile cu zile-pacient (23.12.2026)
     ctx.dpHbv=function(){return true};
     var _uOn=await ctx.aesUnitSheet(2026),_cOn=ctx._aesConstatari(_uOn).map(function(x){return x.t+' '+x.f}).join(' | ');
     ctx.dpHbv=function(){return false};
@@ -1076,7 +1078,7 @@ vm.runInContext('gaAll=async function(s){return (__fake24.db[s]||[]).map(functio
       t('manual, HVB '+(on?'pornit':'oprit')+': AES si „Date personale” '+(on?'descriu':'nu mai descriu')+' statusul HVB', [/statusul vaccinal HVB|Statusul vaccinal HVB|neprotejat HVB/.test(ro),/HBV vaccination status|Hepatitis B vaccination status|against HBV/.test(en)].join(), [on,on].join());
       if(!on)t('manual, HVB oprit: spune ca nu se tine nicio data de sanatate despre angajati', /nicio data de sanatate despre angajati/.test(_mt4('ro','aes'))&&/no health data about employees/.test(_mt4('en','aes')), true);
     });
-    ctx.ga=_ga0;ctx.dpHbv=_dpH0;ctx.getHospitalActivity=_gha0;ctx.getOmZileForPeriod=_goz0;
+    ctx.ga=_ga0;ctx.dpHbv=_dpH0;ctx.getHospitalActivity=_gha0;ctx.getOmZileForPeriod=_goz0;ctx.haPeriod=_hap0;
   }
   console.log('\n── Pagina „Securitate si date” (0.26, punctul 5): scrisa la afisare din functii, in ambele limbi si in ambele stari ──');
   {
@@ -1641,7 +1643,7 @@ vm.runInContext('gaAll=async function(s){return (__fake24.db[s]||[]).map(functio
   {
     var _sy2=fs.readFileSync(SRC+'sync.js','utf8'),_ifh2=_sy2.slice(_sy2.indexOf('async function _importFromHandle('),_sy2.indexOf('function _mergeTrack('));
     var _mw2=_sy2.slice(_sy2.indexOf('async function _mergeWriteStore('),_sy2.indexOf('function _mergeTrack('));
-    t('merge-ul nu mai goleste store-urile (fara cl) si nu rescrie ce castiga localul', [/await cl\(/.test(_ifh2.slice(0,_ifh2.indexOf('async function _mergeWriteStore('))),/\bmerged\b/.test(_ifh2),/await _mergeWriteStore\(s,fromFile\)/.test(_ifh2)].join(), 'false,false,true');
+    t('merge-ul nu mai goleste store-urile (fara cl) si nu rescrie ce castiga localul', [/await cl\(/.test(_ifh2.slice(0,_ifh2.indexOf('async function _mergeWriteStore('))),/\bmerged\b/.test(_ifh2),/await _mergeWriteStore\(s,fromFile,_gen\)/.test(_ifh2)].join(), 'false,false,true');
     t('scrierea merge-ului: o tranzactie pe store, inregistrarea recitita in ea, pusa doar daca nu e una mai noua in baza', [/d\.transaction\(s,'readwrite'\)/.test(_mw2),/os\.get\(rec\.id\)/.test(_mw2),/if\(cur&&ct>ft\)return;/.test(_mw2),/\bpt\(/.test(_mw2)].join(), 'true,true,true,false');
   }
   console.log('\n── Scrierea fisierului (0.29, punctul 4): o singura scriere odata, recitirea, sondajul fara adoptare ──');
@@ -1914,6 +1916,17 @@ vm.runInContext('gaAll=async function(s){return (__fake24.db[s]||[]).map(functio
       _cfG4(_cfOut(_cfAllowed.map(function(c,i){return '.k7a'+i+'{color:'+c+'}'}).join('\n')+'\n.k7w{white-space:nowrap}')), 0);
     try{fs.rmSync(_cft,{recursive:true,force:true})}catch(e){}
     t('css_colors_limits.json: pragurile G1-G6 nu cresc peste numaratoarea de pornire a lui K0 (14 / 10 / 19 / 75 / 110 / 19)', ['G1','G2','G3','G4','G5','G6'].every(function(k,i){return _ccl[k]<=[14,10,19,75,110,19][i]}), true);
+    // 1.3 - un text din date pus in marcaj fara esc() (esc_static.js; dovada in pagina: esc_probe.js, in afara suitei)
+    var _eS=require(path.join(__dirname,'eu-tools','esc_static.js'));
+    t('textul din date (nume, date, note, setari, profilul de tara) trece prin esc() in fiecare sir HTML din src/js (esc_static.js)', _eS.run().join('; ')||'0', '0');
+    t('esc_static: prinde un camp, o functie de nume si o setare fara esc(); nu prinde textul scapat, textul fara marcaj si conditiile',
+      [_eS.scan("x='<td>'+r.notes+'</td>'").length,_eS.scan("x='<b>'+(a?rSec(r.section):'')+'</b>'").length,_eS.scan("x=`<i>${CFG.hospital_name}</i>`").length,
+       _eS.scan("x='<td>'+esc(r.notes)+'</td>'").length,_eS.scan("x='Sectia '+rSec(r.section)").length,_eS.scan("x='<td>'+(r.notes?'da':'')+'</td>'").length].join(), '1,1,1,0,0,0');
+    t('esc_static: urmareste si o functie din acelasi fisier care intoarce text din date',_eS.scan("function f(a){var due=function(x){return 'termen '+fmtDate(x.due)};return '<td>'+due(a)+'</td>'}").length,1);
+    t('esc_static: urmareste variabilele locale (map / join, push), esc() in codul unui handler si esc() intr-un mesaj care nu e marcaj',
+      [_eS.scan("function f(m){var g=m.germeni.map(function(x){return x.name}).join(', ');return '<b>'+g+'</b>'}").length,_eS.scan("function f(m){var h='<td>';h+=m.notes;return h}").length,
+       _eS.scan("x='<a onclick=\"f('+esc(r.name)+')\">'").length,_eS.scan("x='<a onclick=\"f('+_jsArg(r.name)+')\" title=\"'+esc(r.name)+'\">'").length,
+       _eS.scan("confirm('Stergi '+esc(r.name)+'?')").length,_eS.scan("showToast('Gata: '+r.name)").length].join(), '1,1,1,0,1,0');
     // D0 (trecerea prin dialoguri, 07.12.2026; conditiile 1, 7 si 8 ale lui Fable, nota f77fdfa): dialogurile din cod sunt toate in registrul uneltei
     // dlg_geo.js (deschise sau declarate cu motiv), style= pe fisier e egal cu pragul (pragurile doar scad), clasele generate si cele scrise in cod
     // se corespund; pe o copie temporara a lui src, un dialog nou nescris in registru, o clasa scrisa gresit si o regula fara loc in cod sunt prinse
@@ -2064,7 +2077,8 @@ vm.runInContext('gaAll=async function(s){return (__fake24.db[s]||[]).map(functio
     var _c8=_spc8.calcSPC(_sr8.slice(0,10),9),_cAll8=_spc8.calcSPC([5,11,8,3,3,0,0,0,5,2,4,1]);
     t('calcSPC (D8): lunile incheiate cu zerourile lor, fara luna in curs: n=9, media 35/9 = 3,89 (cu v>0, cum era, ieseau 7 luni si 5,29)', [_c8.n,_c8.mean].join(' '), '9 3.89');
     t('calcSPC: an incheiat (fara nComplete) = toate cele 12 luni; sub 3 luni -> null', [_cAll8.n,_spc8.calcSPC([1,2],2)].join(' '), '12 ');
-    t('cele 4 grafice lunare folosesc monthInProgress (dashboard IAAM + deseuri, multian IAAM + deseuri)', (_ds8.match(/monthInProgress\(d\.(ibm|dbm),d\.y\)/g)||[]).length+' + '+(fs.readFileSync(SRC+'multian.js','utf8').match(/const mi=monthInProgress\((ibm|dbm),y\)/g)||[]).length, '2 + 2');
+    // 1.3: graficul deseurilor de pe dashboard a iesit (randul din tabelul „Situatiei”); in multian seriile trec intai prin monthsEntered (luna fara date = null)
+    t('graficele lunare folosesc monthInProgress (dashboard IAAM, multian IAAM + deseuri), pe lunile cu date', (_ds8.match(/monthInProgress\(d\.ibm,d\.y\)/g)||[]).length+' + '+(fs.readFileSync(SRC+'multian.js','utf8').match(/monthInProgress\((iaamMonthsEntered\(ibm,_hpY\[y\]\)|monthsEntered\(dbm,\(\)=>false\)),y\)/g)||[]).length, '1 + 2');
     // 0.32 (42) - fara linii netezite: o curba Bezier intre luni sugereaza valori intre puncte si depaseste varfurile
     var _tn42=[];fs.readdirSync(SRC).filter(function(f){return /\.js$/.test(f)&&f!=='manual.js'}).forEach(function(f){(fs.readFileSync(SRC+f,'utf8').match(/tension\s*:\s*[0-9.]+/g)||[]).forEach(function(m){if(+m.split(':')[1]!==0)_tn42.push(f+': '+m)})});
     t('nicio serie netezita in src/js (tension 0 peste tot: ecran si Word)', _tn42.join(', '), '');
@@ -2077,8 +2091,10 @@ vm.runInContext('gaAll=async function(s){return (__fake24.db[s]||[]).map(functio
     var _js43=fs.readdirSync(SRC).filter(function(f){return /\.js$/.test(f)&&f!=='manual.js'}).map(function(f){return [f,fs.readFileSync(SRC+f,'utf8')]});
     var _bad43=[];_js43.forEach(function(x){(x[1].match(/position:'bottom'|stepSize:1|labels:\{font:\{size:(?:9|10)\}|font:\{size:(?:9|10)\}\}/g)||[]).forEach(function(m){_bad43.push(x[0]+': '+m)})});
     t('graficele nu-si mai pun legenda jos, marimi sub 11 px sau stepSize:1 (tick-urile intregi: precision:0)', _bad43.join(', '), '');
-    var _scr43={'dashboard.js':3,'multian.js':4,'pps.js':1,'autocontrol.js':1,'consum_atb.js':1};
-    t('fiecare grafic de pe ecran cu axa de valori are unitatea (palAxis): dashboard 3, multian 4, PPS 1, autocontrol 1, consum 1', Object.keys(_scr43).map(function(f){return f+' '+(fs.readFileSync(SRC+f,'utf8').match(/title:palAxis\(/g)||[]).length}).join(', '), Object.keys(_scr43).map(function(f){return f+' '+_scr43[f]}).join(', '));
+    // 1.2+ (graficele, 23.12.2026): multian si consum trec prin chLines (charts.js); PPS si autocontrolul au bare din HTML (barList), fara axa
+    var _scr43={'dashboard.js':1,'charts.js':1};
+    t('fiecare apel chLines are unitatea axei (unit:)',_js43.filter(function(x){return x[0]!=='charts.js'}).map(function(x){var a=x[1].split('\n').filter(function(l){return /\b(?:chLines|_maLines)\('/.test(l)});return a.length?x[0]+' '+a.length+'/'+a.filter(function(l){return /\bunit:/.test(l)}).length:''}).filter(Boolean).join(', '),'consum_atb.js 1/1, multian.js 4/4');
+    t('fiecare grafic de pe ecran cu axa de valori are unitatea (palAxis): dashboard 1 (1.3), chLines 1', Object.keys(_scr43).map(function(f){return f+' '+(fs.readFileSync(SRC+f,'utf8').match(/title:palAxis\(/g)||[]).length}).join(', '), Object.keys(_scr43).map(function(f){return f+' '+_scr43[f]}).join(', '));
     var _w43=[];_js43.forEach(function(x){var re=/wChartImage\('(bar|line)'[\s\S]*?\}\)\);/g,m;while((m=re.exec(x[1]))){if(!/\bunit:/.test(m[0]))_w43.push(x[0]+':'+x[1].slice(0,m.index).split('\n').length)}});
     t('fiecare grafic Word cu axe (bar, line) are unit:', _w43.join(', '), '');
     // wChartImage: optiunile construite (pluginurile se adauga peste titlu; unitatea pe axa valorilor, x la barele orizontale)
@@ -2094,25 +2110,25 @@ vm.runInContext('gaAll=async function(s){return (__fake24.db[s]||[]).map(functio
     t('wChartImage: titlul ramane cand chartOptions are pluginuri; bare orizontale -> unitatea si tick-urile intregi pe x', [_o1.plugins.title.text,_o1.plugins.legend.display,_o1.scales.x.title.text,_o1.scales.x.ticks.precision,_o1.scales.x.beginAtZero,!!(_o1.scales.y&&_o1.scales.y.title)].join('|'), 'T|false|Cases|0|true|false');
     t('wChartImage: grafic vertical -> unitatea pe y, fara precision cand nu e numarare', [_o2.plugins.title.text,_o2.scales.y.title.text,_o2.scales.y.ticks&&_o2.scales.y.ticks.precision].join('|'), 'T2|kg|');
     // 0.32 (44) - acelasi tip de grafic pentru aceeasi intrebare (decizia D6)
-    var _d44=fs.readFileSync(SRC+'dashboard.js','utf8'),_k44=fs.readFileSync(SRC+'consum_atb.js','utf8');
-    var _c3=(_d44.match(/A\.charts\.c3=new Chart\([^,]+,\{type:'(\w+)'/)||[])[1];
-    var _es=_k44.slice(_k44.indexOf('_dddChartEsac=new Chart('),_k44.indexOf('}}}});',_k44.indexOf('_dddChartEsac=new Chart(')));
-    t('deseurile lunare pe dashboard sunt bare (cantitate), luna in curs mai deschisa', _c3+' '+/i===_md\.cur\?\.3:\.75/.test(_d44), 'bar true');
+    var _k44=fs.readFileSync(SRC+'consum_atb.js','utf8');
     // 0.42 (E1, D6): marcajul „media UE/SEE” 65 / 30 / 5 a iesit (tinta UE, nu media; fara medie UE/SEE pe sectorul spitalicesc); ramane marcajul tarii
-    t('ESAC-Net: bare orizontale ale spitalului, referinta tarii (sector spitalicesc) ca marcaj (linie fara segmente, liniuta verticala); fara marcaj UE/SEE',
-      [/indexAxis:'y'/.test(_es),(_es.match(/_ref\(/g)||[]).length,/showLine:false,pointStyle:'line',pointRotation:90/.test(_k44),/type:'bar',label:\(CFG\.lang==='en'\?'Hospital'/.test(_es),/ctx\.parsed\.x/.test(_es),/\[65,30,5\]/.test(_k44)].join(), 'true,1,true,true,true,false');
+    // 1.2+ (graficele): AWaRe pe trei randuri (anul, aceleasi luni din anul trecut, tara), fiecare cu cifrele scrise; tara doar cu valoarea ei din profil
+    var _aw44=_k44.slice(_k44.indexOf('function _dddChartsHTML('),_k44.indexOf('\nfunction _dddBuildTable('));
+    t('AWaRe / ESAC-Net: randul tarii doar cu valori (ec.awr), numit sectorul spitalicesc, cu anul lui; fara marcaj UE/SEE',
+      [/if\(ec&&ec\.awr\)rows\.push\(/.test(_aw44),/', sector spitalicesc'/.test(_aw44),/'ESAC-Net'\+_esacYr\(ec\.awrYear\)/.test(_aw44),/\[65,30,5\]/.test(_k44)].join(), 'true,true,true,false');
     // 0.32 (45) - calendarul mic de pe dashboard are aceeasi legenda ca pagina Calendar
     var _cal45=fs.readFileSync(SRC+'calendar.js','utf8'),_rd45=_cal45.slice(_cal45.indexOf('async function renderDashCalendar('),_cal45.indexOf('\n}\n',_cal45.indexOf('async function renderDashCalendar(')));
     t('dashboard: calendarul mic se termina cu calLegendHTML(isEN,true); pagina Calendar cu calLegendHTML(isEN)', [/\+calLegendHTML\(isEN,true\);$/.test(_rd45.trim()),/var calLegend=calLegendHTML\(isEN\);/.test(_cal45)].join(), 'true,true');
     // 0.32 (38) - al doilea semn langa culoare: simbolul din CSS si cuvantul in title
     var _css38=fs.readFileSync(path.join(SRC,'..','styles.css'),'utf8'),_d38=fs.readFileSync(SRC+'dashboard.js','utf8'),_a38=fs.readFileSync(SRC+'autocontrol.js','utf8'),_p38=fs.readFileSync(SRC+'pps.js','utf8');
     t('CSS: ✓ / ! pe sageata de tendinta (bine / rau) si ✓ / ! / !! pe celulele matricei autocontrolului si in legenda ei',
-      [/\.kpi-trend\.up-good::before,\.kpi-trend\.down-good::before,\.sig-ok::before\{content:'\\2713'/.test(_css38),/\.kpi-trend\.up-bad::before,\.kpi-trend\.down-bad::before,\.sig-bad::before\{content:'!'/.test(_css38),
+      [/\.sig-ok::before\{content:'\\2713'/.test(_css38),/\.sig-bad::before\{content:'!'/.test(_css38),
        /\.ac-matrix td\.ac-cell-gn::before\{content:'\\2713/.test(_css38),/\.ac-matrix td\.ac-cell-yl::before\{content:'!/.test(_css38),/\.ac-matrix td\.ac-cell-rd::before\{content:'!!/.test(_css38),/\.ac-legend-sym \.ac-cell-rd::before\{content:'!!'\}/.test(_css38)].join(), 'true,true,true,true,true,true');
     // 0.41 (P1): celulele matricei au title-ul in _acMatrixBlock (scheletul); matricea filei Prezentare 14.24 a iesit
     // dashboard 14.12.2026 (PLAN_DASH): kpiTrendPct (sageata cardului „Probe autocontrol”, iesit) a plecat, deci o singura sageata cu title pe dashboard
-    t('title cu cuvantul: sagetile dashboard (1), sageata PPS, celulele matricei; legenda matricei are ac-legend-sym',
-      [(_d38.match(/title="'\+_trendTitle\(/g)||[]).length,/class="'\+\(good\?'sig-ok':'sig-bad'\)\+'" title=/.test(_p38),/\(c\.tt\?' title="'\+c\.tt\+'"':''\)/.test(_a38),/class="ac-legend ac-legend-sym"/.test(_a38)].join(), '1,true,true,true');
+    // 1.3: sagetile de pe dashboard au iesit cu cardurile „Situatiei”; tinta din tabel are title cu starea in cuvinte
+    t('title cu cuvantul: tinta din tabelul Situatiei, sageata PPS, celulele matricei; legenda matricei are ac-legend-sym',
+      [/title="'\+TC\[2\]\+'">/.test(fs.readFileSync(SRC+'dash_situatia.js','utf8')),/class="'\+\(good\?'sig-ok':'sig-bad'\)\+'" title=/.test(_p38),/\(c\.tt\?' title="'\+c\.tt\+'"':''\)/.test(_a38),/class="ac-legend ac-legend-sym"/.test(_a38)].join(), 'true,true,true,true');
     // 0.32 (verificare, corectia 1) - separatoarele numerelor de pe axe urmeaza limba aplicatiei, ca fn() de pe carduri
     var _lc={Chart:{defaults:{font:{},plugins:{legend:{},title:{}}}},CFG:{lang:'en'},document:{body:{}},getComputedStyle:function(){return {getPropertyValue:function(){return ''}}}};vm.createContext(_lc);
     vm.runInContext(fs.readFileSync(SRC+'palette.js','utf8'),_lc);
@@ -2122,7 +2138,7 @@ vm.runInContext('gaAll=async function(s){return (__fake24.db[s]||[]).map(functio
     t('Chart.defaults.locale urmeaza CFG.lang: en -> en-GB, ro -> ro-RO; si pentru graficele Word', [_lc1,_lc2,_lc3].join(' '), 'en-GB ro-RO en-GB');
     var _hl=fs.readFileSync(SRC+'helpers.js','utf8'),_cf=fs.readFileSync(SRC+'config.js','utf8');
     t('aceleasi separatoare ca fn() / fnd() (en-GB / ro-RO); _cfgRefresh pune limba la fiecare salvare a configurarii (deci la schimbarea limbii)',
-      [/function fn\(n\)\{return n!=null\?n\.toLocaleString\(CFG\.lang==='en'\?'en-GB':'ro-RO'\)/.test(_hl),/function _cfgRefresh\(\)\{[^}]*palChartLocale\(\)/.test(_cf),new Intl.NumberFormat('en-GB').format(7000)+' '+new Intl.NumberFormat('ro-RO').format(7000)].join(), 'true,true,7,000 7.000');
+      [/function fn\(n\)\{if\(typeof n==='string'&&isNaN\(\+n\)\)return '—';return n!=null\?n\.toLocaleString\(CFG\.lang==='en'\?'en-GB':'ro-RO'\)/.test(_hl),/function _cfgRefresh\(\)\{[^}]*palChartLocale\(\)/.test(_cf),new Intl.NumberFormat('en-GB').format(7000)+' '+new Intl.NumberFormat('ro-RO').format(7000)].join(), 'true,true,7,000 7.000');
     var _old1=['YEAR_COLORS','CHART_PALETTE'];
     t('cele trei palete vechi de grafice nu mai exista (YEAR_COLORS, CHART_PALETTE)', ['multian.js','rapoarte.js'].filter(function(f){var x=fs.readFileSync(SRC+f,'utf8').replace(/\/\/[^\n]*/g,'');return _old1.some(function(n){return x.indexOf(n)>=0})}).join(' ')||'niciuna', 'niciuna');
   }
@@ -2242,8 +2258,8 @@ vm.runInContext('gaAll=async function(s){return (__fake24.db[s]||[]).map(functio
       [/^<div class="tabbar tb-pill tb-inline" role="tablist">/.test(_tb60),(_tb60.match(/role="tab" /g)||[]).length,/class="tab" aria-selected="false" tabindex="-1" onclick="setXdrTab\('a'\)"/.test(_tb60),/class="tab act" aria-selected="true" tabindex="0" onclick="setXdrTab\('b'\)"[^>]*>B<span class="tab-n">3<\/span>/.test(_tb60),/class="tb[" ]/.test(_tb60)].join('|'), 'true|2|true|true|false');
     var _all60=fs.readdirSync(SRC).filter(function(f){return /\.js$/.test(f)&&f!=='manual.js'}).map(function(f){return fs.readFileSync(SRC+f,'utf8')}).join('\n'),_css60=fs.readFileSync(path.join(SRC,'..','styles.css'),'utf8').replace(/\/\*[\s\S]*?\*\//g,'');
     var _code60=_all60.replace(/\/\/[^\n]*/g,'').replace(/\{version:'[^']*',date:[^\n]*/g,'');
-    t('60: clasele vechi de taburi (.ac-ttab, .ac-mtab, .ac-type-tabs, .ac-main-tabs, .cal-view-btns, .dash-period-tab) nu mai exista in cod si in styles.css; tabBar e chemat in 24 de locuri (dashboard 14.12.2026: -1, fereastra 30/60/90 a iesit) (0.34: +1 comutatorul vederilor de pe dashboard, punctul 50; +1 pastilele „Upcoming”, R6; 0.41 P1: −1, randul de vederi al paginii Autocontrol 14.24; 1.0+ J2b: +1, filtrele rapide pe tip de pe pagina Biocide, W1; 1.0+ J4a: +1, grupurile Completare / MDR de pe lista IAAM, W2 — un apel, chemat pe grup; 1.2: +1, limba in primul pas al wizard-ului; +1, perioada ca pastile pe pagina Autocontrol; +1, perioada ca pastile pe pagina XDR; 1.2 (paginile incarcate): +2, filele paginilor Consum si Statistici; Probe P2: +1, vederile Situatia / Lista ale modulelor Autocontrolului, _acViewBar; 1.2 PLAN_TEME: +2, meniul si modul din cardul „Aspect”) — 24',
-      [/ac-ttab|ac-mtab|ac-type-tabs|ac-main-tabs|cal-view-btns|dash-period-tab[^s]|dpt-cnt/.test(_code60+_css60),(_code60.match(/\btabBar\(/g)||[]).length-1].join('|'), 'false|24');
+    t('60: clasele vechi de taburi (.ac-ttab, .ac-mtab, .ac-type-tabs, .ac-main-tabs, .cal-view-btns, .dash-period-tab) nu mai exista in cod si in styles.css; tabBar e chemat in 24 de locuri (dashboard 14.12.2026: -1, fereastra 30/60/90 a iesit) (0.34: +1 comutatorul vederilor de pe dashboard, punctul 50; +1 pastilele „Upcoming”, R6; 0.41 P1: −1, randul de vederi al paginii Autocontrol 14.24; 1.0+ J2b: +1, filtrele rapide pe tip de pe pagina Biocide, W1; 1.0+ J4a: +1, grupurile Completare / MDR de pe lista IAAM, W2 — un apel, chemat pe grup; 1.2: +1, limba in primul pas al wizard-ului; +1, perioada ca pastile pe pagina Autocontrol; +1, perioada ca pastile pe pagina XDR; 1.2 (paginile incarcate): +2, filele paginilor Consum si Statistici; Probe P2: +1, vederile Situatia / Lista ale modulelor Autocontrolului, _acViewBar; 1.2 PLAN_TEME: +2, meniul si modul din cardul „Aspect”; 1.2+ Play: +1, grupurile de pe Registrul de alerte XDR) — 25',
+      [/ac-ttab|ac-mtab|ac-type-tabs|ac-main-tabs|cal-view-btns|dash-period-tab[^s]|dpt-cnt/.test(_code60+_css60),(_code60.match(/\btabBar\(/g)||[]).length-1].join('|'), 'false|25');
     // 0.41 (P1): filele Autocontrolului trec prin _acFamTab (0.38 P6); setAutoType / setAutoTab erau pe randurile de file ale paginii 14.24, iesite
     // dashboard 14.12.2026 (PLAN_DASH): setDashPeriod a iesit odata cu fereastra 30/60/90 a panoului „Perioada aceasta”
     t('60: handlerele de azi ale taburilor raman (_acFamTab, setXdrTab, _cfgTab, _calTab, _calView, _objMode, _objFilter, _auditFilter, _tlMode, _tlSecField)',
@@ -2283,15 +2299,16 @@ vm.runInContext('gaAll=async function(s){return (__fake24.db[s]||[]).map(functio
     // nicio inregistrare; cele trei locuri sunt acum unul singur, citit de toate trei modulele (asteptare schimbata, declarat)
     // povestea pe pagini (19.12.2026): cardurile IAAM, Consum si Deseuri au devenit povestea paginii (stBox, helpers.js); „—” fara numitor tot prin nd()
     // (IAAM: rata si procentul MDR prin stPct; Consum: Access / Watch / Reserve doar cu DDD AWaRe, tinta doar cu ele; Deseuri: kg pe zi-pacient)
+    // povestea pe PPS (23.12.2026): procentele trec prin p1 (nd() fara numitor), iar pragul de 80 % se scrie doar cu prescriptii
     // (asteptare schimbata, declarat)
-    t('53: cele 13 locuri trec prin pctOrDash / nd (dashboard 4, HAI, autocontrol + ATP + UV prin povestea comuna, PPS 3, Consum 3, Deseuri 1 (1.2: cardurile pe cod au iesit), Biocide 4); insigna PPS si linia de referinta Consum doar cu numitor (1.2: randul scurt _accessTargetKs, referinta intreaga in title)',
+    t('53: cele 13 locuri trec prin pctOrDash / nd (dashboard 4, HAI, autocontrol + ATP + UV prin povestea comuna, PPS 3, Consum 3, Deseuri 1 (1.2: cardurile pe cod au iesit), Biocide 1 (1.3: povestea, doar cu date)); insigna PPS si linia de referinta Consum doar cu numitor (1.2: randul scurt _accessTargetKs, referinta intreaga in title)',
       [(_src34.dashboard.match(/pctOrDash\(|nd\(\)/g)||[]).length>=3,/rate!=null\?fnd\(rate,2\):nd\(\)/.test(_src34.iaam)&&/stPct\(mdr,ms_\.elig\)/.test(_src34.iaam),/\(c\.n\?_acStPct\(c\.pct\)\+'%':nd\(\)\)/.test(_src34.autocontrol),
-       /_acStoryHTML\(/.test(_src34.atp),/_acStoryHTML\(/.test(_src34.uvcheck),(_src34.pps.match(/pctOrDash\(/g)||[]).length,/!\(totRx>0\)\?'':docOk/.test(_src34.pps),
+       /_acStoryHTML\(/.test(_src34.atp),/_acStoryHTML\(/.test(_src34.uvcheck),/p1=function\(v\)\{return v==null\?nd\(\)/.test(_src34.pps),/if\(t\.rx\)\{\s*var low=/.test(_src34.pps)&&/st:doc==null\?''/.test(_src34.pps),
        (_src34.consum_atb.match(/c\.j01DDD>0\?pc\(/g)||[]).length,/if\(c\.j01DDD>0\)\{\s*var tg=_accessTargetShort\(E\)/.test(_src34.consum_atb),(_src34.deseuri.match(/kd!=null\?fnd\(kd,2\):nd\(\)/g)||[]).length,
-       (_src34.biocide.match(/allData\.length\?fn\(/g)||[]).length].join('|'), 'true|true|true|true|true|3|true|3|true|1|4');
-    // dashboard 14.12.2026 (PLAN_DASH): kpiTrendPct a iesit cu cardul „Probe autocontrol” (dublat de „Conformitate autocontrol — microbiologic”)
-    t('53: sagetile de pe dashboard nu compara un an fara date (kpiTrend la deseuri / biocide fara inregistrari)',
-      [!/function kpiTrendPct/.test(_src34.dashboard),/pDe\.length>0,de\.length>0,_vsD\)/.test(_src34.dashboard),/pBi\.length>0,bi\.length>0,_vsB\)/.test(_src34.dashboard)].join('|'),'true|true|true');
+       (_src34.biocide.match(/allData\.length\?await _bioStoryHTML\(/g)||[]).length].join('|'), 'true|true|true|true|true|true|true|3|true|1|1');
+    // 1.3: comparatiile „Situatiei” stau in tabel; o cifra de anul trecut apare doar cu date pe toate lunile comparate
+    t('53: randurile de deseuri si biocide nu compara un an fara date',
+      (function(x){return [/p:wSame\?wSum\(w0,wM\):null/.test(x),/p:bE&&bP\?bT\(y-1\):null/.test(x)].join('|')})(fs.readFileSync(SRC+'dash_situatia.js','utf8')),'true|true');
     // povestea pe pagini (19.12.2026): insigna a devenit propozitia din poveste, cu aceeasi regula (declarat)
     t('53 (D2): instruire — „minimul de 2 pe an” verde cand e atins, chihlimbar doar la an incheiat; anul in curs sub minim fara culoare',
       /minOk\?stW\('ok'[\s\S]{0,120}:stW\(yrDone\?'wn':'b'/.test(_src34.instruire)&&/yrDone=y<new Date\(\)\.getFullYear\(\)/.test(_src34.instruire), true);
@@ -2321,9 +2338,9 @@ vm.runInContext('gaAll=async function(s){return (__fake24.db[s]||[]).map(functio
     t('56: chartHasData — o serie doar cu 0 / null / goala nu are date; o singura valoare nenula are',
       [_c56.X([0,0,null]),_c56.X([]),_c56.X(null),_c56.X([0,null,2]),_c56.X(['0','1'])].join('|'),'false|false|false|true|true');
     var _d56=fs.readFileSync(SRC+'dashboard.js','utf8'),_k56=fs.readFileSync(SRC+'consum_atb.js','utf8'),_a56=fs.readFileSync(SRC+'autocontrol.js','utf8');
-    t('56: graficele dashboard-ului (c1-c4), AWaRe / ESAC si graficul pe tip de proba trec prin chartOrEmpty; c2 nu se recreeaza',
-      [['c1','c2','c3','c4'].filter(function(c){return _d56.indexOf("chartOrEmpty('"+c+"'")>=0}).length,/!A\.charts\.c2&&chartOrEmpty\('c2'/.test(_d56),
-       /chartOrEmpty\('ddd-chart-aware',t\.j01DDD>0\)/.test(_k56),/chartOrEmpty\('ddd-chart-esac',t\.j01DDD>0\)/.test(_k56),/chartOrEmpty\(canvas,chartHasData\(dConf\.concat/.test(_a56)].join('|'),'4|true|true|true|true');
+    t('56: graficul dashboard-ului (c1; 1.3) si chLines trec prin chartOrEmpty; AWaRe doar cu DDD J01; graficul pe tip de proba e barList',
+      [['c1','c2','c3','c4'].filter(function(c){return _d56.indexOf("chartOrEmpty('"+c+"'")>=0}).length,!/chartOrEmpty\('c[234]'/.test(_d56),
+       /chartOrEmpty\(canvas,series\.some\(/.test(fs.readFileSync(SRC+'charts.js','utf8')),/if\(t\.j01DDD>0\)\{/.test(_k56),/barList\(/.test(_a56)&&!/new Chart\(/.test(_a56)].join('|'),'1|true|true|true|true');
     // 55 - „Primii pasi”
     var _c55={CFG:{lang:'en'},ico:function(n){return '['+n+']'},_jsArg:function(v){return JSON.stringify(v)},_esTail:function(){return ''}};vm.createContext(_c55);
     vm.runInContext(_cutF(_d56,'dashStartDone')+_cutF(_d56,'dashStartHTML')+';globalThis.X={done:dashStartDone,html:dashStartHTML}',_c55);
@@ -2339,18 +2356,19 @@ vm.runInContext('gaAll=async function(s){return (__fake24.db[s]||[]).map(functio
     // 50 - doua vederi
     var _c50={CFG:{},ico:function(n){return n}};vm.createContext(_c50);vm.runInContext(_cutF(_d56,'dashView')+_cutF(_d56,'dashSectionOrder')+_cutF(_d56,'dashWidgetGroups')+';globalThis.X={v:dashView,o:dashSectionOrder,g:dashWidgetGroups}',_c50);
     // dashboard 14.12.2026 (PLAN_DASH): nicio sectiune in ambele vederi; „Astazi” = ce e de facut, „Situatia” = indicatorii si graficele (cererea userului)
-    t('50: ordinea sectiunilor — „Astazi”: alertele, calendarul, activitatea; „Situatia”: indicatorii-cheie, graficele, cardurile, audituri, panoul, deseurile; nicio sectiune in ambele; implicit „Astazi”',
+    t('50: ordinea sectiunilor — „Astazi”: alertele, calendarul, activitatea; „Situatia”: povestea, graficele si tabelul (1.3, o singura sectiune); nicio sectiune in ambele; implicit „Astazi”',
       [_c50.X.o('azi').join(','),_c50.X.o('situatia').join(','),_c50.X.o('azi').filter(function(k){return _c50.X.o('situatia').indexOf(k)>=0}).length,_c50.X.v(),(_c50.CFG.dash_view='situatia',_c50.X.v()),(_c50.CFG.dash_view='altceva',_c50.X.v()),
        _c50.X.o('sectie').join(','),(_c50.CFG.dash_view='sectie',_c50.X.v())].join('|'),
-      'alerts,todo,miniCal,activity|key,charts,kpi,audKpi,docsKpi,desChart|0|azi|situatia|azi|sectie|sectie');   // 15.12.2026: „De lucru” (todo) pe Astazi, a treia vedere „Pe sectie"
+      'azHero,alerts,todo,miniCal,activity|sit|0|azi|situatia|azi|sectie|sectie');   // 15.12.2026: „De lucru” (todo) pe Astazi, a treia vedere „Pe sectie"
     var _wk50=function(v){return [].concat.apply([],_c50.X.g(v,false).map(function(g){return g.items.map(function(i){return i[0]})})).join(',')};
     t('50 (dashboard 14.12.2026 (PLAN_DASH)): „Personalizeaza” arata doar cheile vederii deschise; nicio cheie in ambele; atpKpi a iesit',
-      [_wk50('azi'),_wk50('situatia'),_wk50('sectie'),/_dwGroups=dashWidgetGroups\(dashView\(\),isEN\)/.test(_d56),/\(!_totalWidgets\?'':'<button id="dash-cfg-btn"/.test(_d56)].join('|'),'todo,miniCal,activity|kpi,acMethods,audKpi,docsKpi,charts,desChart||true|true');   // 15.12.2026: „Pe sectie” fara chei, deci fara buton
+      [_wk50('azi'),_wk50('situatia'),_wk50('sectie'),/_dwGroups=dashWidgetGroups\(dashView\(\),isEN\)/.test(_d56),/\(!_totalWidgets\?'':'<button id="dash-cfg-btn"/.test(_d56)].join('|'),'azHero,todo,miniCal,activity|sitStory,kpi,acMethods,audKpi,docsKpi,charts,desChart||true|true');   // 1.3: cheile vechi raman (randurile tabelului), plus povestea
+        // 15.12.2026: „Pe sectie” fara chei, deci fara buton
     var _ui50=fs.readFileSync(SRC+'ui.js','utf8'),_cal50=fs.readFileSync(SRC+'calendar.js','utf8'),_pps50=fs.readFileSync(SRC+'pps.js','utf8');
-    t('50 (D5): comutatorul cheama dashOrder (captura apasa onclick-urile cu „tab” / „view”), vederea in protectedKeys; indicatorii se calculeaza doar in „Situatia”',
-      [/onclick:"dashOrder\('azi'\)"/.test(_d56)&&/onclick:"dashOrder\('situatia'\)"/.test(_d56)&&/onclick:"dashOrder\('sectie'\)"/.test(_d56),/dashView\(\)==='situatia'\)S\.key=await dashKeyIndicators/.test(_d56),/'dash_view'/.test(fs.readFileSync(SRC+'sync.js','utf8'))&&/'dash_sec'/.test(fs.readFileSync(SRC+'sync.js','utf8'))].join('|'),'true|true|true');
-    t('50: „Personalizeaza” — cheia veche „kpi” ascunde si indicatorii-cheie (toggleWidget pe toate sectiunile cu cheia)',
-      [/data-dw="kpi"><div class="dash-key-t">/.test(_d56),/querySelectorAll\('\[data-dw="'\+key\+'"\]'\)/.test(_ui50)].join('|'),'true|true');
+    t('50 (D5): comutatorul cheama dashOrder (captura apasa onclick-urile cu „tab” / „view”), vederea in protectedKeys; datele „Situatiei” se citesc doar in vederea ei',
+      [/onclick:"dashOrder\('azi'\)"/.test(_d56)&&/onclick:"dashOrder\('situatia'\)"/.test(_d56)&&/onclick:"dashOrder\('sectie'\)"/.test(_d56),/dashView\(\)==='situatia'\)S\.sit=await dashSitHTML/.test(_d56),/'dash_view'/.test(fs.readFileSync(SRC+'sync.js','utf8'))&&/'dash_sec'/.test(fs.readFileSync(SRC+'sync.js','utf8'))].join('|'),'true|true|true');
+    t('50: „Personalizeaza” — cheile vechi ascund randurile tabelului (toggleWidget pe toate elementele cu cheia)',
+      [/'<tr data-dw="'\+r\.dw\+'"/.test(fs.readFileSync(SRC+'dash_situatia.js','utf8')),/querySelectorAll\('\[data-dw="'\+key\+'"\]'\)/.test(_ui50)].join('|'),'true|true');
     t('50 (D6): „Upcoming” porneste pe Azi; fara nimic azi, linia „Nimic programat azi · următorul” cu legatura (RO si EN)',
       [/window\._dashCalPeriod\|\|'azi'/.test(_cal50),/Nimic programat azi · următorul: /.test(_cal50),/Nothing scheduled today · next: /.test(_cal50)].join('|'),'true|true|true');
     var _c50p={};vm.createContext(_c50p);vm.runInContext(_cutF(_pps50,'ppsTotals')+';globalThis.X=ppsTotals',_c50p);
@@ -2358,12 +2376,13 @@ vm.runInContext('gaAll=async function(s){return (__fake24.db[s]||[]).map(functio
       JSON.stringify(_c50p.X([{patients:10,iaam_found:1,patients_au:4},{patients:'5',iaam_found:'1'},{type:'study_meta',patients:99},{type:'pps_ir',patients:99}])),
       '{"pat":15,"au":4,"hai":2,"rx":0,"doc":0}');
     // 51 - gruparea
-    var _ui51=fs.readFileSync(SRC+'ui.js','utf8'),_d51=fs.readFileSync(SRC+'dashboard.js','utf8');
+    var _ui51=fs.readFileSync(SRC+'ui.js','utf8'),_d51=fs.readFileSync(SRC+'dashboard.js','utf8')+fs.readFileSync(SRC+'dash_situatia.js','utf8');
     // dashboard 14.12.2026 (PLAN_DASH): panoul „Documente si capacitate” pastreaza doua randuri (documentele valabile, docsKpi; paturile, kpi); fereastra, documentele expirate
     // si ATP / proteine / UV au iesit (aceleasi ca lista „Evenimente”, caseta de alerte si „Autocontrol pe metode”)
-    t('51 (D8): cardurile dashboard-ului fara paturi / ATP / UV / fereastra; randurile panoului cu cheile vechi (docsKpi x1, atpKpi x0, kpi x1)',
-      [/kcIco\('bed'\)/.test(_d51),/data-dw="atpKpi"><div class="kg">/.test(_d51),(_d51.match(/_row\(\{dw:'docsKpi'/g)||[]).length,(_d51.match(/_row\(\{dw:'atpKpi'/g)||[]).length,(_d51.match(/_row\(\{dw:'kpi'/g)||[]).length].join('|'),'false|false|1|0|1');
-    t('51: panoul se ascunde doar cu toate randurile ascunse (dashPanelRefresh, si dupa toggleWidget); setDashPeriod a iesit (dashboard 14.12.2026 (PLAN_DASH))',
+    // 1.3: panoul „Documente si capacitate” a devenit randuri in tabelul „Situatiei”, pe aceleasi chei
+    t('51 (D8): fara carduri de paturi / ATP / UV / fereastra; randurile tabelului cu cheile vechi (docsKpi x1, atpKpi x0, paturile pe kpi)',
+      [/kcIco\('bed'\)/.test(_d51),/data-dw="atpKpi"><div class="kg">/.test(_d51),(_d51.match(/R\.push\(\{dw:'docsKpi'/g)||[]).length,(_d51.match(/dw:'atpKpi'/g)||[]).length,(_d51.match(/R\.push\(\{dw:'kpi',k:'beds'/g)||[]).length].join('|'),'false|false|1|0|1');
+    t('51: tabelul se ascunde doar cu toate randurile ascunse (dashPanelRefresh, si dupa toggleWidget); setDashPeriod a iesit (dashboard 14.12.2026 (PLAN_DASH))',
       [/function dashPanelRefresh\(\)/.test(_d51),/dashPanelRefresh\(\)/.test(_ui51),/function setDashPeriod/.test(_ui51)].join('|'),'true|true|false');
     t('51: redzero vede si randurile panoului (shots.js le captureaza, un zero cu punct = defect)',
       [/\.dp-row/.test(fs.readFileSync(path.join(__dirname,'eu-tools','shots.js'),'utf8')),/dp-\(al\|av\)/.test(fs.readFileSync(path.join(__dirname,'eu-tools','redzero.js'),'utf8'))].join('|'),'true|true');
@@ -2382,7 +2401,7 @@ vm.runInContext('gaAll=async function(s){return (__fake24.db[s]||[]).map(functio
     var _ui3=fs.readFileSync(SRC+'ui.js','utf8');
     t('R3: dupa fiecare randare se distrug graficele al caror canvas nu mai e in document (Consum, Multi-an); destroy-urile modulelor tolereaza un grafic deja distrus',
       [/function render\(\)\{return Promise\.resolve\(renderPage\(A\.page\)\)\.then\(function\(r\)\{_chartsGc\(\)/.test(_ui3),/!c\.canvas\.isConnected\)c\.destroy\(\)/.test(_ui3),
-       /try\{_dddChartAware\.destroy\(\)\}catch/.test(fs.readFileSync(SRC+'consum_atb.js','utf8')),/try\{window\._acChart\.destroy\(\)\}catch/.test(fs.readFileSync(SRC+'autocontrol.js','utf8'))].join('|'),'true|true|true|true');
+       /try\{_dddChartMo\.destroy\(\)\}catch/.test(fs.readFileSync(SRC+'consum_atb.js','utf8')),/try\{c\.destroy\(\)\}catch/.test(fs.readFileSync(SRC+'multian.js','utf8'))].join('|'),'true|true|true|true');
     // R5 - defectul scapat la 0.33: glifa pusa doar in ramura engleza. Testul lexical vede AMBELE ramuri (isEN true / false):
     // fiecare eticheta .kl din src/js are glifa cardului chiar inaintea ei, in sursa
     t('R5: fiecare eticheta de card (<div class="kl") din src/js are glifa chiar inainte, in ambele ramuri de limba',
@@ -2392,19 +2411,7 @@ vm.runInContext('gaAll=async function(s){return (__fake24.db[s]||[]).map(functio
     var _cal6=fs.readFileSync(SRC+'calendar.js','utf8');
     t('R6: pastilele „Upcoming” trec prin tabBar (pill), handlerul dashCalPeriod; nicio pastila cu stil inline in renderDashCalendar',
       [/tabBar\(periods\.map\(/.test(_cal6),/onclick:'dashCalPeriod\('\+_jsArg\(p\.key\)\+'\)'/.test(_cal6),/border-radius:12px;border:1px solid '\+\(act\?/.test(_cal6)].join('|'),'true|true|false');
-    // 52 - sparkTrend, exemplele din KPI_CARDS_0.32.md („Sparkline”), verificate de Fable
-    var _c52={};vm.createContext(_c52);vm.runInContext(_cutF(fs.readFileSync(SRC+'helpers.js','utf8'),'sparkTrend')+';globalThis.X=sparkTrend',_c52);
-    var _s52=function(a,b,dir,minW){return _c52.X(a.concat(b),6,dir,1,minW)||'N'};
-    t('52: sparkTrend — HAI 2,2,2->3,3,3 rosu; 0,0,0->1,0,0 N (sub un caz); 8,8,8->9,9,9 N (12,5 %); QC 90->60 rosu; 4->2 rosu (ambele conditii); 100->99 N; 5 luni incheiate N',
-      [_s52([2,2,2],[3,3,3],'up'),_s52([0,0,0],[1,0,0],'up'),_s52([8,8,8],[9,9,9],'up'),_s52([90,90,90],[60,60,60],'down',2),_s52([4,4,4],[2,2,2],'down',2),
-       _s52([100,100,100],[99,99,99],'down',2),_c52.X([2,2,2,3,3],5,'up',1)||'N'].join('|'),'bad|N|N|bad|bad|N|N');
-    t('52: QC — luna fara probe iese din medie; o fereastra cu o singura luna cu probe nu se judeca; directia nula (deseuri, biocide) N',
-      [_s52([90,null,90],[60,null,60],'down',2),_s52([90,null,null],[60,60,60],'down',2),_c52.X([1,1,1,9,9,9],6,null,1)||'N'].join('|'),'bad|N|N');
-    var _d52=fs.readFileSync(SRC+'dashboard.js','utf8');
-    // dashboard 14.12.2026 (PLAN_DASH): sparkline-ul QC (qcm) a iesit cu cardul „Probe autocontrol”
-    t('52 (D9): sparkline-ul QC iesit cu cardul; HAI sus; deseuri si biocide neutre; fara title',
-      [!/sparkSVG\(qcm/.test(_d52),/sparkSVG\(ibm,50,16,_spk\(sparkTrend\(ibm,_mc,'up',1\)\)\)/.test(_d52),
-       /sparkSVG\(dbm,50,16,pal\('neutral'\)\)/.test(_d52)&&/sparkSVG\(bbm,50,16,pal\('neutral'\)\)/.test(_d52),/class="sparkline"[^>]*title=/.test(fs.readFileSync(SRC+'ui.js','utf8'))].join('|'),'true|true|true|false');
+    // 1.3: sparkTrend / sparkSVG (52, D9) au iesit cu cardurile „Situatiei”; barele pe luni ale tabelului sunt sitBars (test_pure.js)
     // R1 - Obiective in familia .kc (randurile din KPI_CARDS_0.32.md, verificate de Fable)
     var _o1=fs.readFileSync(SRC+'obiective.js','utf8');
     // povestea pe pagini (19.12.2026): cele patru carduri au devenit povestea (_objStoryHTML), cu aceleasi stari: atinse verde > 0, aproape de tinta
@@ -2415,7 +2422,7 @@ vm.runInContext('gaAll=async function(s){return (__fake24.db[s]||[]).map(functio
     // regula 0.9 pe ecranele goale
     var _ui09=fs.readFileSync(SRC+'ui.js','utf8');
     t('0.9 pe ecranele goale: dupa randare, cand pagina arata o actiune de ecran gol (.es .btn.bp), celelalte butoane pline ale paginii trec pe contur',
-      [/_chartsGc\(\);_esOneFilled\(\);return r/.test(_ui09),/var keep=mn\.querySelector\('\.es \.btn\.bp'\)/.test(_ui09),/b\.classList\.remove\('bp'\);b\.classList\.add\('bo'\)/.test(_ui09)].join('|'),'true|true|true');
+      [/_chartsGc\(\);_esOneFilled\(\);_svShow\(\);return r/.test(_ui09),/var keep=mn\.querySelector\('\.es \.btn\.bp'\)/.test(_ui09),/b\.classList\.remove\('bp'\);b\.classList\.add\('bo'\)/.test(_ui09)].join('|'),'true|true|true');
   }
   {
     console.log('\n── 0.35: textele si valorile nationale ramase in editia EU ──');
@@ -2490,8 +2497,8 @@ vm.runInContext('gaAll=async function(s){return (__fake24.db[s]||[]).map(functio
       'Referinta: 7,1% (ECDC PPS 2022-2023 — UE/SEE) | Referinta: 80% — tinta aplicatiei (OMS nu stabileste o cifra universala)');
     t('B5: editia EU cu profiles/RO.json — valorile nationale (MRSA, CRKP, prevalenta IAAM); media AU si tinta raman implicite', _b5('eu',1),
       'Reference: 3.1% — ECDC PPS 2022-2023, Romania country summary sheet (53 hospitals, 21 866 patients): HAI prevalence, % patients with HAI\nReference: 35.5% (ECDC PPS 2022-2023 — EU/EEA)\nReference: 34% — ECDC, EARS-Net AER 2025, country summaries — Romania, 2025: MRSA, % of invasive S. aureus isolates (n = 1 025)\nReference: 49.7% — ECDC, EARS-Net AER 2025, country summaries — Romania, 2025: carbapenem (imipenem/meropenem) resistance, % of invasive K. pneumoniae isolates (n = 1 216)\nReference: 80% — application target (WHO sets no universal figure)');   // 0.43 S (D2, D3)
-    t('B5: cititorii — cardurile PPS, tabelul EARS-Net invaziv, cele doua Word-uri IGM',
-      [(fs.readFileSync(SRC+'pps.js','utf8').match(/bmRefLine\('pps','(?:hai|amu)_prevalence',isEN\)/g)||[]).length,(fs.readFileSync(SRC+'raport_micro.js','utf8').match(/bmRefParas\('iaam','(?:mrsa_percent|car_ns_kpn_percent)'/g)||[]).length,/ea\.nInv,ea\.invazive,refEars\)/.test(fs.readFileSync(SRC+'raport_micro.js','utf8')),(fs.readFileSync(SRC+'audituri.js','utf8').match(/bmRefParas\('audituri','hand_hygiene_target',isEN\)/g)||[]).length].join(), '2,2,true,2');
+    t('B5: cititorii — povestea PPS (23.12.2026; pana atunci cardurile) si nota graficului AU, tabelul EARS-Net invaziv, cele doua Word-uri IGM',
+      [(fs.readFileSync(SRC+'pps.js','utf8').match(/bmRefText\('pps','(?:hai|amu)_prevalence',E\)/g)||[]).length,(fs.readFileSync(SRC+'raport_micro.js','utf8').match(/bmRefParas\('iaam','(?:mrsa_percent|car_ns_kpn_percent)'/g)||[]).length,/ea\.nInv,ea\.invazive,refEars\)/.test(fs.readFileSync(SRC+'raport_micro.js','utf8')),(fs.readFileSync(SRC+'audituri.js','utf8').match(/bmRefParas\('audituri','hand_hygiene_target',isEN\)/g)||[]).length].join(), '3,2,true,2');
     t('B5: editia EU scoate DDD/100, C3G, DDD/1000 si cele doua „tinte OMS” vechi; igm_compliance iese', (function(){var c={CFG:{lang:'en'},window:null};c.window=c;vm.createContext(c);vm.runInContext(fs.readFileSync(SRC+'country/eu.js','utf8')+';globalThis.COUNTRY=COUNTRY',c);vm.runInContext(fs.readFileSync(SRC+'benchmarks.js','utf8'),c);
       return [!!c.BENCHMARKS.atb.ddd_per_100,!!c.BENCHMARKS.atb.j01d_c3g,!!c.BENCHMARKS.atb.ddd_per_1000,!!c.BENCHMARKS.autocontrol.hand_hygiene_compliance,!!c.BENCHMARKS.audituri.igm_compliance,!!c.BENCHMARKS.audituri.hand_hygiene_target].join()})(), 'false,false,false,false,false,true');
     ['eu'].forEach(function(ed6){   // 0.40 M7: editia RO a iesit
@@ -2673,7 +2680,7 @@ vm.runInContext('gaAll=async function(s){return (__fake24.db[s]||[]).map(functio
     var _a37_kpi=async function(list){var c={console,CFG:{lang:'ro',sections:[{id:'s1',name:'ATI',type:'sectie'}],probe_types:[{id:'q1',name:'Suprafete'}],atp_surface_types:[],uv_surface_types:[]},A:{year:2026},
         ga:function(st){return Promise.resolve(st==='atp'?list.map(function(r,i){return Object.assign({id:'t'+i,year:2026,date:'2026-03-0'+(i+1),section:'s1'},r)}):[])},render:function(){return Promise.resolve()},setTimeout:function(){},T:function(k){return k}};
       vm.createContext(c);c.window=c;c.document=_a37_doc;
-      ['country/'+ED+'.js','../lib/lucide-1.48.0-icons.js','icons.js','helpers.js','atp.js','uvcheck.js','autocontrol.js'].forEach(function(f){vm.runInContext(fs.readFileSync(SRC+f,'utf8'),c,{filename:f})});
+      ['country/'+ED+'.js','../lib/lucide-1.48.0-icons.js','icons.js','helpers.js','charts.js','play_charts.js','atp.js','uvcheck.js','autocontrol.js'].forEach(function(f){vm.runInContext(fs.readFileSync(SRC+f,'utf8'),c,{filename:f})});
       // Probe 2026-12-13 (P3): cardurile au devenit povestea; se citeste povestea (titlul, frazele) si prima cifra (procentul), aceleasi reguli
       var h=await vm.runInContext("_autoQ='all';_autoChartGrp='all';_acView='sit';renderAtpSkel(false,'protein')",c);var st=h.split('<div class="ac-st">')[1].split('<div class="ac-st-big">');
       return {txt:st[0],fig:st[1].split('</div>')[0]}};
@@ -2726,9 +2733,9 @@ vm.runInContext('gaAll=async function(s){return (__fake24.db[s]||[]).map(functio
     var _a37R=vm.runInContext('analyzeAutocontrolRich({au:[],atp:[{rlu_value:10,surface_type:"x"},{test_type:"protein",protein_result:"caution"},{test_type:"protein",protein_result:"clean"}],uv:[]})',ctx).kpis;
     t('analyzeAutocontrolRich: kpi-urile proteinelor (2 teste, 1 conform, 1 atentie, 50 %), separat de ATP', [_a37R.atpTotal,_a37R.protTotal,_a37R.protConf,_a37R.protCaution,_a37R.protPct].join(','), '1,2,1,1,50');
     t('analyzeAutocontrolRich: fara teste de proteine, procentul e null (nu 0)', vm.runInContext('analyzeAutocontrolRich({au:[],atp:[],uv:[]})',ctx).kpis.protPct, null);
-    var _a37d=fs.readFileSync(SRC+'dashboard.js','utf8');
+    var _a37d=fs.readFileSync(SRC+'dashboard.js','utf8')+fs.readFileSync(SRC+'dash_situatia.js','utf8');
     // dashboard 14.12.2026 (PLAN_DASH): randurile ATP / proteine / UV au iesit din panou (le arata „Autocontrol pe metode”, in „Situatia”)
-    t('dashboard: fara randuri ATP / proteine / UV in panou (cheia atpKpi a iesit); testele de proteine in „Autocontrol pe metode”', [/dw:'atpKpi'/.test(_a37d),/function dashAcMethodsCard/.test(_a37d)].join('|'), 'false|true');
+    t('dashboard: fara randuri ATP / proteine / UV in panou (cheia atpKpi a iesit); testele de proteine pe randul lor in tabelul „Situatiei” (1.3, AC_FAMS)', [/dw:'atpKpi'/.test(_a37d),/AC_FAMS\.forEach\(k=>/.test(_a37d)].join('|'), 'false|true');
   }
   {
     console.log('\n── 0.37 (3): realinierea cu CPIAAM 14.17–14.19 — cautarea dupa nr. de inregistrare, click din matrice, tipurile de proba alfabetic ──');
@@ -2806,12 +2813,13 @@ vm.runInContext('gaAll=async function(s){return (__fake24.db[s]||[]).map(functio
     // 0.41 (P1): fila Prezentare 14.24 (renderAutoTab1, graficul primul) a iesit; in schelet graficul vine dupa carduri si filtre, inaintea matricei si a tabelului (D4)
     var _a37Bk=_a37Bs.slice(_a37Bs.indexOf('function renderAutoSkel('),_a37Bs.indexOf('\n}\n',_a37Bs.indexOf('function renderAutoSkel(')));
     // Probe 2026-12-13 (P2): tabelul e in vederea Lista (_acSkelList), deci nu mai e in renderAutoSkel; graficul ramane inaintea matricei (asteptare schimbata, declarat)
-    t('graficul pe tip de proba in modulul probelor: inaintea matricei, in Situatia (tabelul e in Lista), deschis implicit, fara varianta 14.19; titlul spune ce numara',
-      [/if\(probeTypes\.length>0\)h\+=_autoChartBlock\(isEN,true\);/.test(_a37Bk)&&_a37Bk.indexOf('_autoChartBlock(')<_a37Bk.indexOf('_acMatrixBlock(')&&_a37Bk.indexOf('_acTableHTML(')<0&&/function _acSkelList\([\s\S]*?_acTableHTML\(rows/.test(_a37Bs),/_euFirst|Grafic per tip proba|Chart per sample type/.test(_a37Bs),
-       /var _autoChartOpen=true;/.test(_a37Bs),/Microbiological samples by sample type \(quality control register; ATP and protein residue tests are a separate register\)/.test(_a37Bs)].join(','), 'true,false,true,true');
+    // 1.2+ (graficele, 23.12.2026): graficul e barList (_acTypeChart), mereu deschis, cu cifrele reale pe rand; un rand deschide lista tipului
+    t('graficul pe tip de proba in modulul probelor: inaintea matricei, in Situatia (tabelul e in Lista), fara varianta 14.19; randul de sub titlu spune ce numara',
+      [/h\+=_acTypeChart\(acTypeRows\(probeTypes,sections,matrix\)/.test(_a37Bk)&&_a37Bk.indexOf('_acTypeChart(')<_a37Bk.indexOf('_acMatrixBlock(')&&_a37Bk.indexOf('_acTableHTML(')<0&&/function _acSkelList\([\s\S]*?_acTableHTML\(rows/.test(_a37Bs),/_euFirst|Grafic per tip proba|Chart per sample type/.test(_a37Bs),
+       !/_autoChartOpen/.test(_a37Bs),/'Microbiological samples by type, in the chosen period'/.test(_a37Bs)].join(','), 'true,false,true,true');
     t('grupele: Toate / Spital / Ambulatoriu / Spitalizare de zi, aceeasi impartire ca secOptsGrouped (secGroupOf)',
       [ctx.secGroupOf({type:'cabinet'}),ctx.secGroupOf({type:'spitalizare_zi'}),ctx.secGroupOf({type:'sectie'}),ctx.secGroupOf({type:'bloc_operator'}),ctx.secGroupOf(null)].join(','), 'ambul,spzi,spital,spital,spital');
-    t('graficul: chartOrEmpty, culorile din roluri (pal), fara culori proprii', [/if\(!chartOrEmpty\(canvas,chartHasData\(/.test(_a37Bs),/backgroundColor:palA\(pal\('ok'\)/.test(_a37Bs)].join(','), 'true,true');
+    t('graficul: neconforme / conforme pe rolurile barelor (CH_BAR), fara panza Chart', [/segs:\[\{n:r\.nc,c:'alarm'/.test(_a37Bs),/new Chart\(/.test(_a37Bs)].join(','), 'true,false');
   }
   {
     console.log('\n── 0.38 (P5): numele suprafetei UV / ATP dupa regula CPIAAM 14.21 (_cfgItemName), UV pe schelet, A3, A12 ──');
@@ -2836,8 +2844,8 @@ vm.runInContext('gaAll=async function(s){return (__fake24.db[s]||[]).map(functio
     t('UV: modulul pe schelet; schimbarea modulului goleste filtrele UV',
       [/if\(_autoType==='uv'\)\{h\+=await renderUvSkel\(isEN\);/.test(_acs)&&!/renderUvModule|\bacSkel\(/.test(_acs+_uvs),/_uvFilters=\{sec:'',surface:'',result:'',dateFrom:'',dateTo:'',rec:false\};_acCovOpen=false;_acView='sit'\}/.test(_acs)].join(','), 'true,true');   // Probe P2: si vederea revine la Situatia
     // Probe 2026-12-13 (P3): cardul NC recurente e cifra „se repeta” a povestii (_acStoryHTML, act _uvCard), mereu
-    t('UV pe schelet: paginarea sus si jos (A3, acelasi _acPagHTML), graficul prin chartOrEmpty, matricea prin _acMatrixBlock, cifra „se repeta” a povestii mereu',
-      [(_skb.match(/_acPagHTML\(rows\.length,pages,isEN,null,null,unit,unit\)/g)||[]).length,/_acMatrixBlock\(\{/.test(_skb),/act:'_uvCard'/.test(_skb)&&/\(\\'rec\\'\)"><b>'\+o\.rec/.test(_acs),/chartOrEmpty\(canvas/.test(_uvs)].join(','), '2,true,true,true');
+    t('UV pe schelet: paginarea sus si jos (A3, acelasi _acPagHTML), graficul prin _acTypeChart, matricea prin _acMatrixBlock, cifra „se repeta” a povestii mereu',
+      [(_skb.match(/_acPagHTML\(rows\.length,pages,isEN,null,null,unit,unit\)/g)||[]).length,/_acMatrixBlock\(\{/.test(_skb),/act:'_uvCard'/.test(_skb)&&/\(\\'rec\\'\)"><b>'\+o\.rec/.test(_acs),/_acTypeChart\(acTypeRows\(cols,sections,mx\)/.test(_uvs)].join(','), '2,true,true,true');
     t('A12: saveUv pastreaza campurile „_” ale inregistrarii vechi (formularul nu le are) si nu le suprascrie pe cele din formular',
       /if\(id\)\{const old=\(await ga\('uvcheck'\)\)\.find\(x=>x\.id===id\);if\(old\)Object\.keys\(old\)\.forEach\(k=>\{if\(k\.charAt\(0\)==='_'&&!\(k in rec\)\)rec\[k\]=old\[k\]\}\)\}\s*await pt\('uvcheck',rec\)/.test(_uvs), true);
     t('_cfgItemName e copia din CPIAAM 14.21 (functia, byte cu byte)',
@@ -2861,7 +2869,7 @@ vm.runInContext('gaAll=async function(s){return (__fake24.db[s]||[]).map(functio
     var c39={console,CFG:{lang:'en',sections:_S6,probe_types:[{id:'p1',name:'Suprafete'},{id:'p2',name:'Maini'}],atp_surface_types:[{id:'s_x',name:'Masa',threshold:150}],uv_surface_types:[]},
       A:{year:2026},ga:function(s){return Promise.resolve((_DB6[s]||[]).slice())},render:function(){c39._renders=(c39._renders||0)+1;return Promise.resolve()}};
     vm.createContext(c39);c39.window=c39;c39.document=ctx.document;
-    ['country/'+ED+'.js','../lib/lucide-1.48.0-icons.js','icons.js','helpers.js','atp.js','uvcheck.js','autocontrol.js'].forEach(function(f){vm.runInContext(fs.readFileSync(SRC+f,'utf8'),c39,{filename:f})});
+    ['country/'+ED+'.js','../lib/lucide-1.48.0-icons.js','icons.js','helpers.js','charts.js','play_charts.js','atp.js','uvcheck.js','autocontrol.js'].forEach(function(f){vm.runInContext(fs.readFileSync(SRC+f,'utf8'),c39,{filename:f})});
     var _hf=async function(){var F=await vm.runInContext('_acHomeFams(_acGrpSecs(CFG.sections))',c39);return F.map(function(f){return [f.k,f.n,f.conf,f.nc,f.pct,f.cov,f.last].join(':')}).join(' ')};
     vm.runInContext("_autoQ='all';_autoChartGrp='all'",c39);
     t('anul intreg, toate structurile: n / conforme / NC / % / sectii acoperite / ultimul test, pe familie (ATP fara proteine, anul ales)',await _hf(),
@@ -2934,11 +2942,11 @@ vm.runInContext('gaAll=async function(s){return (__fake24.db[s]||[]).map(functio
       [/\.map\(\(\[k,lbl\]\)=>\(\{id:k,label:lbl,onclick:"_acFamTab\('"\+k\+"'\)"\}\)\)/.test(_a6),/if\(_autoType==='home'&&_autoTab!=='planificare'&&_autoTab!=='risc'\)\{h\+=await renderAutoHome\(isEN\)/.test(_a6),
        /function setAutoTab\(t\)\{_autoType='home';/.test(_a6),/if\(p==='autocontrol'&&typeof _acOnNav==='function'\)_acOnNav\(\)/.test(_ui6),
        /if\(p==='autocontrol'\)return CFG\.lang==='en'\?'Quality Control':'Autocontrol'/.test(_ui6),/acSkel|_skel|setAutoType\('"/.test(_a6.slice(_a6.indexOf('async function rAuto('),_a6.indexOf("if(_autoType==='prot'")))].join(','),'true,true,true,true,true,false');
-    var _r6=fs.readFileSync(SRC+'rapoarte.js','utf8'),_d6=fs.readFileSync(SRC+'dashboard.js','utf8');
+    var _r6=fs.readFileSync(SRC+'rapoarte.js','utf8'),_d6=fs.readFileSync(SRC+'dash_situatia.js','utf8');
     // 0.39 R (CPIAAM 14.26): randul TOTAL a iesit si din editia RO, deci conditia acSkel() nu mai exista (0 locuri)
     t('P8 rapoartele: fara randul TOTAL in Raportul Anual §2.0 si in Analiza Autocontrol §1 (ambele editii de la 0.39 R); tabelul de acoperire din aceleasi functii ca pagina; „vezi” pe familii',
       [(_r6.match(/\]\.concat\(acSkel\(\)\?\[\]:\[[^\n]*\n\s*wTblRow\(\[\{text:'TOTAL'/g)||[]).length+(/fara rand TOTAL in ambele editii/.test(_r6)?0:9),/\n\s*await _wAcCoverage\(children,y,isEN\)/.test(_r6),
-       /_acHomeFams\(secs,\{year:y,whole:true\}\)/.test(_r6)&&/_acSecCount\(f,s\.id\)/.test(_r6),(_d6.match(/onclick="_acGoFam\('\+_jsArg\(r\.k\)\+'\)"/g)||[]).length,
+       /_acHomeFams\(secs,\{year:y,whole:true\}\)/.test(_r6)&&/_acSecCount\(f,s\.id\)/.test(_r6),(_d6.match(/go:'_acGoFam\('\+_jsArg\(k\)\+'\)'/g)||[]).length,
        /o\.fam\?'_acGoFam\('/.test(_d6)].join(','),'0,true,true,1,false');   // 0.41 (P1): fara acSkel(); dashboard 14.12.2026 (PLAN_DASH): „vezi” pe familii doar din „Autocontrol pe metode” (randurile din panou au iesit)
     // 0.39 R (CPIAAM 14.27): Analiza multianuala, un rand pe metoda, cifrele din acFamCount (aceeasi numaratoare ca a cardurilor)
     vm.runInContext(fs.readFileSync(SRC+'multian.js','utf8'),c39,{filename:'multian.js'});
@@ -2948,10 +2956,10 @@ vm.runInContext('gaAll=async function(s){return (__fake24.db[s]||[]).map(functio
       vm.runInContext("MA_AC_METHODS.map(function(m){return m.k+'='+m.ro+'/'+m.en}).join(' ')+' | '+(MA_AC_METHODS.map(function(m){return m.k}).join()===AC_FAMS.join())",c39),
       'micro=microbiologic/microbiological atp=ATP/ATP prot=teste de proteine/protein tests uv=UV/UV | true');
     t('multian: _maAcStat pe an = acFamCount pe inregistrarile anului (n, % intreg; ATP fara proteine; o metoda fara teste: n 0, % null)',
-      vm.runInContext("['micro','atp','prot','uv'].map(function(k){var s=_maAcStat(k,__mS,2026),c=acFamCount(k,(k==='micro'?__mS.auto:k==='uv'?__mS.uv:__mS.atp).filter(function(r){return r.year===2026}));return k+':'+s.n+':'+s.pct+':'+(s.n===c.n)}).join(' ')+' | '+JSON.stringify(_maAcStat('uv',__mS,2025))",c39),
-      'micro:4:75:true atp:2:50:true prot:1:100:true uv:2:50:true | {"n":0,"pct":null}');
+      vm.runInContext("['micro','atp','prot','uv'].map(function(k){var s=_maAcStat(k,__mS,2026),c=acFamCount(k,(k==='micro'?__mS.auto:k==='uv'?__mS.uv:__mS.atp).filter(function(r){return r.year===2026}));return k+':'+s.n+':'+(s.p===null?'null':Math.round(s.p))+':'+(s.n===c.n)}).join(' ')+' | '+JSON.stringify(_maAcStat('uv',__mS,2025))",c39),
+      'micro:4:75:true atp:2:50:true prot:1:100:true uv:2:50:true | {"n":0,"p":null}');
     t('multian: aceeasi perioada pe anul incomplet, luna din data cand lipseste campul (ATP / UV); doar lunile pana la a 5-a',
-      vm.runInContext("['atp','uv'].map(function(k){var s=_maAcStat(k,__mS,2026,5);return k+':'+s.n+':'+s.pct}).join(' ')",c39), 'atp:2:50 uv:1:100');
+      vm.runInContext("['atp','uv'].map(function(k){var s=_maAcStat(k,__mS,2026,5);return k+':'+s.n+':'+(s.p===null?'null':Math.round(s.p))}).join(' ')",c39), 'atp:2:50 uv:1:100');
     t('cardurile si multian folosesc aceeasi functie (acFamCount in _acHomeFams si in _maAcStat); fara rand total intre metode in pagina si in Word',
       [/const c=acFamCount\(f\.k,f\.data\)/.test(_a6),/var c=acFamCount\(k,/.test(fs.readFileSync(SRC+'multian.js','utf8')),
        /'QC Compliance'|'Total QC samples'|'Conformitate AC',\.\.\./.test(fs.readFileSync(SRC+'multian.js','utf8'))].join(','),'true,true,false');
@@ -2968,7 +2976,7 @@ vm.runInContext('gaAll=async function(s){return (__fake24.db[s]||[]).map(functio
     console.log('\n── 0.38 (P8): await render() asteapta pagina noua (invelitoarea din iaam.js intoarce promisiunea) ──');
     // Din v14.0 iaam.js inlocuia window.render cu o functie care nu intorcea nimic, deci `await render()` se termina inainte de randare (si in
     // CPIAAM 14.24). Testul ruleaza render() din ui.js si invelitoarea din iaam.js, cu un renderPage care deseneaza dupa 30 ms.
-    var c40={console:console,setTimeout:setTimeout,A:{page:'x',darkMode:false},_tlOpen:true,_tlPaintLegend:function(){},_chartsGc:function(){},_esOneFilled:function(){},drawn:false};
+    var c40={console:console,setTimeout:setTimeout,A:{page:'x',darkMode:false},_tlOpen:true,_tlPaintLegend:function(){},_chartsGc:function(){},_esOneFilled:function(){},_svShow:function(){},drawn:false};
     c40.window=c40;vm.createContext(c40);
     c40.renderPage=function(){return new Promise(function(res){setTimeout(function(){c40.drawn=true;res('pagina')},30)})};
     var _u8=fs.readFileSync(SRC+'ui.js','utf8'),_i8=fs.readFileSync(SRC+'iaam.js','utf8'),_w8=_i8.indexOf('var _origRender=window.render');
@@ -3207,7 +3215,7 @@ vm.runInContext('gaAll=async function(s){return (__fake24.db[s]||[]).map(functio
     t('editia EU in engleza: „IPC team” in toate trei (rolul ramane „IPC lead”, ROLE_MAP_EN)', vm.runInContext("[COUNTRY.app.teamName,COUNTRY.app.teamNameGen,COUNTRY.app.teamNameShort,roleName('coordinator')].join(' | ')",mk4b('eu','en')),
       'IPC team | IPC team | IPC team | IPC lead');
     t('titlurile documentelor (_teamTag): cu RO.json „Raport Anual CPIAAM”, fara profil „Raport Anual” (ca manualul si numele fisierelor)',
-      ['Raport Anual'+vm.runInContext('_teamTag()',mk4b('ro','ro')),'Raport Anual'+vm.runInContext('_teamTag()',mk4b('eu','ro')),/<h3>Raport Anual'\+_teamTag\(\)\+'<\/h3>/.test(fs.readFileSync(SRC+'rapoarte.js','utf8'))].join(' | '), 'Raport Anual CPIAAM | Raport Anual | true');
+      ['Raport Anual'+vm.runInContext('_teamTag()',mk4b('ro','ro')),'Raport Anual'+vm.runInContext('_teamTag()',mk4b('eu','ro')),/<h3>Raport Anual'\+esc\(_teamTag\(\)\)\+'<\/h3>/.test(fs.readFileSync(SRC+'rapoarte.js','utf8'))].join(' | '), 'Raport Anual CPIAAM | Raport Anual | true');
     // Itemii: text_ro din sabloane nu se schimba (rankFailingAuditItems grupeaza pe el; auditurile salvate il poarta). Suma de control a
     // tuturor text_ro din AUDIT_ITEMS / HII_ITEMS / IGM_KNOWLEDGE, pe fiecare editie, e cea dinainte de T4b (b824d54).
     var _txt4b="JSON.stringify([AUDIT_ITEMS,HII_ITEMS,IGM_KNOWLEDGE].map(function(o){var a=[];(Array.isArray(o)?[o]:Object.keys(o).map(function(k){return o[k]})).forEach(function(l){(l||[]).forEach(function(it){a.push(it.text_ro)})});return a}))";
@@ -3331,10 +3339,10 @@ vm.runInContext('gaAll=async function(s){return (__fake24.db[s]||[]).map(functio
   }
   {
     console.log('\n── 0.39 T6: numele metodelor de autocontrol (D3-a, ambele limbi si editii), „media UE/SEE”, mesajul Expunerilor fara filtru ──');
-    var _db6=fs.readFileSync(SRC+'dashboard.js','utf8'),_ra6=fs.readFileSync(SRC+'rapoarte.js','utf8'),_cs6=fs.readFileSync(SRC+'consum_atb.js','utf8'),_ae6=fs.readFileSync(SRC+'aes.js','utf8');
+    var _db6=fs.readFileSync(SRC+'dashboard.js','utf8')+fs.readFileSync(SRC+'dash_situatia.js','utf8'),_ra6=fs.readFileSync(SRC+'rapoarte.js','utf8'),_cs6=fs.readFileSync(SRC+'consum_atb.js','utf8'),_ae6=fs.readFileSync(SRC+'aes.js','utf8');
     // dashboard 14.12.2026 (PLAN_DASH): randurile din panou au iesit; numele familiilor pe dashboard vin din „Autocontrol pe metode” (_acFamName(r.k))
     t('numele metodelor de autocontrol pe dashboard vin din _acFamName, nu alte etichete',
-      [(_db6.match(/_acFamName\(r\.k,isEN\)/g)||[]).length,/Bioluminescen|Fluorescen|Teste proteine \(/.test(_db6)].join(' '), '2 false');
+      [(_db6.match(/_acFamName\(k,E\)/g)||[]).length,/Bioluminescen|Fluorescen|Teste proteine \(/.test(_db6)].join(' '), '1 false');
     var _fn6=mk4b(ED,'ro');vm.runInContext(fs.readFileSync(SRC+'autocontrol.js','utf8'),_fn6,{filename:'autocontrol.js'});
     t('… numele, in ambele limbi', ['atp','prot','uv'].map(function(k){return vm.runInContext("_acFamName('"+k+"',false)+' / '+_acFamName('"+k+"',true)",_fn6)}).join(' | '),
       'Bioluminescenta ATP / ATP bioluminescence | Teste de proteine / Protein residue tests (colorimetric) | Verificari UV / UV checks');
@@ -3345,7 +3353,7 @@ vm.runInContext('gaAll=async function(s){return (__fake24.db[s]||[]).map(functio
        /'[^'\n]*(Microbiologic|Microbiological) \+ ATP \+ UV|'3\. Autocontrol Microbiologic'/.test(_ra6),
        /neconformitati detaliate; ATP, teste de proteine, UV\.<\/p>'/.test(_ra6)&&/detailed non-compliances; ATP, protein residue tests, UV\.<\/p>'/.test(_ra6)].join(' '), '1 true true false true');
     // 0.42 (E1, D6): legenda „media UE/SEE” a iesit odata cu marcajul; legenda tarii spune sectorul (ramane neinversat „EU/EEA media”)
-    t('Consum: fara legenda „media UE/SEE” (marcajul a iesit, E1); legenda tarii „sector spitalicesc” / „hospital sector”', /'EU\/EEA mean':'media UE\/SEE'/.test(_cs6)+' '+/EU\/EEA media/.test(_cs6)+' '+/\(CFG\.lang==='en'\?' hospital sector':' sector spitalicesc'\)/.test(_cs6), 'false false true');
+    t('Consum: fara legenda „media UE/SEE” (marcajul a iesit, E1); randul tarii „sector spitalicesc” / „hospital sector”', /'EU\/EEA mean':'media UE\/SEE'/.test(_cs6)+' '+/EU\/EEA media/.test(_cs6)+' '+/\(E\?', hospital sector':', sector spitalicesc'\)/.test(_cs6), 'false false true');
     t('Expuneri: „cu filtrele selectate” doar cu un filtru activ, si in romana', /\(_fa\?'Nicio expunere inregistrata cu filtrele selectate\.':'Nicio expunere inregistrata\.'\)/.test(_ae6), true);
   }
   {
@@ -3530,7 +3538,7 @@ vm.runInContext('gaAll=async function(s){return (__fake24.db[s]||[]).map(functio
       vm.runInContext("CFG.risk_factors_config=[{name:'Central venous catheter (CVC)',pinned:true},{name:RF_PREV_ADMISSION,pinned:true}];_iaamDraft={risk_factors:[RF_PREV_ADMISSION],prev_admissions:[{hospital:'Spital X'}],risk_factor_details:{}};",_c4);
       var _h4=vm.runInContext('renderRiskSection()',_c4);
       t('fisa CPIAAM in editia EU: factorul romanesc e bifat, eticheta in engleza, fara dublura la sincronizarea cu internarile anterioare',
-        [/<input type="checkbox" checked onchange="toggleRiskFactor\('Internare anterioara \(ultimele 6 luni\)',this\.checked\)"> Previous admission \(last 6 months\)<\/label>/.test(_h4),vm.runInContext('_iaamDraft.risk_factors.length',_c4)].join(' '), 'true 1');
+        [/<input type="checkbox" checked onchange="toggleRiskFactor\(&quot;Internare anterioara \(ultimele 6 luni\)&quot;,this\.checked\)"> Previous admission \(last 6 months\)<\/label>/.test(_h4),vm.runInContext('_iaamDraft.risk_factors.length',_c4)].join(' '), 'true 1');
       vm.runInContext("_iaamDraft={risk_factors:[RF_PREV_ADMISSION_EN],prev_admissions:[{hospital:'X'}]};_rfSyncPrevAdmissions()",_c4);
       t('… o fisa nemigrata (valoarea englezeasca) e recunoscuta: nu se adauga a doua oara', vm.runInContext('_iaamDraft.risk_factors.join("|")',_c4), 'Previous admission (last 6 months)');
       t('config.js: completarea listei de factori recunoaste ambele valori (nu mai adauga a doua varianta)', /some\(function\(f\)\{return rfIsPrevAdm\(f&&f\.name\)\}\)/.test(_cs4), true);
@@ -3586,7 +3594,7 @@ vm.runInContext('gaAll=async function(s){return (__fake24.db[s]||[]).map(functio
     t('fiecare cheie din protectedKeys are o eticheta pe pagina sau e declarata interna; nimic in plus, nimic de doua ori',
       [_pk5.filter(function(k){return _lp5.indexOf(k)<0}).join(),_lp5.filter(function(k){return _pk5.indexOf(k)<0}).join(),_lp5.length===new Set(_lp5).size].join(' | '), ' |  | true');
     // 0.41 (P5): migOn a iesit; sectiunea 10 se citeste direct din rSecuritate (scrisa fara conditie), iar migManOn = _teamIsCpiaam
-    var _on5="[String(rSecuritate).indexOf(\"sec(10,E('Moving from '\")>=0&&!/migOn\\(|profileOn\\(/.test(String(rSecuritate))&&migManOn()===_teamIsCpiaam(),manApply(MAN_SECTIONS,CFG.lang).filter(function(s){return s.id==='instalare'})[0][CFG.lang].b.indexOf('Trecerea de la CPIAAM Management')>=0||manApply(MAN_SECTIONS,CFG.lang).filter(function(s){return s.id==='instalare'})[0][CFG.lang].b.indexOf('Moving from CPIAAM Management')>=0].join(' ')";
+    var _on5="[String(rSecuritate).indexOf(\"sec(10,ST[9],\")>=0&&!/migOn\\(|profileOn\\(/.test(String(rSecuritate))&&migManOn()===_teamIsCpiaam(),manApply(MAN_SECTIONS,CFG.lang).filter(function(s){return s.id==='instalare'})[0][CFG.lang].b.indexOf('Trecerea de la CPIAAM Management')>=0||manApply(MAN_SECTIONS,CFG.lang).filter(function(s){return s.id==='instalare'})[0][CFG.lang].b.indexOf('Moving from CPIAAM Management')>=0].join(' ')";
     {
       // 0.40 M5b: sectiunea 10 mereu in editia EU (pasii se citesc inainte de import); paragraful din manual doar cu profilul RO (MAN_INTERZIS)
       t('editia EU fara profil: sectiunea 10 da, paragraful din manual nu', vm.runInContext(_on5,_m5('eu','ro'))+' / '+vm.runInContext(_on5,_m5('eu','en')), 'true false / true false');
@@ -3595,16 +3603,16 @@ vm.runInContext('gaAll=async function(s){return (__fake24.db[s]||[]).map(functio
       var _hro=_h5('ro'),_hen=_h5('en'),_ce5=mk4b('eu','en');
       var _need5=vm.runInContext('[COUNTRY.app.dbName,COUNTRY.app.storagePrefix,COUNTRY.app.fileHandleDbName,COUNTRY.app.dataFileName,"crstefan-lab.github.io/eu-ipc-manager"]',_ce5).concat(['CPIAAM4','cpiaam_','CPIAAM_FH','crstefan-lab.github.io/cpiaam-management']);
       t('sectiunea 10, scrisa din functii: bazele, prefixele, fisierul nou si adresele ambelor aplicatii (RO si EN)', _need5.filter(function(x){return _hro.indexOf(x)<0||_hen.indexOf(x)<0}).join()||'toate', 'toate');
-      t('… cei cinci pasi (lista numerotata) si ce nu trece: cheia AI (CFG_LOCAL_ONLY), legaturile, copiile automate, cheile din browser, aplicatia instalata, alegerile calculatoarelor',
+      t('… cei sase pasi (lista numerotata, cu cele doua situatii de la incarcarea backup-ului) si ce nu trece: cheia AI (CFG_LOCAL_ONLY), legaturile, copiile automate, cheile din browser, aplicatia instalata, alegerile calculatoarelor',
         [(_hro.match(/<ol[\s\S]*?<\/ol>/)||[''])[0].split('<li').length-1,/cheia AI: sta pe fiecare calculator/.test(_hro),/the AI key: it stays on each computer/.test(_hen),
-         vm.runInContext('SEC_LOCAL_PREFS',_m5('eu','ro')).every(function(x){return _hro.indexOf(x[2])>=0&&_hen.indexOf(x[1])>=0})].join(' '), '5 true true true');
+         vm.runInContext('SEC_LOCAL_PREFS',_m5('eu','ro')).every(function(x){return _hro.indexOf(x[2])>=0&&_hen.indexOf(x[1])>=0})].join(' '), '8 true true true');
       t('… pasul 3 citeaza butoanele cu eticheta lor din editia EU (wizard, Configurare)', [/„Sari peste wizard — Incarca datele salvate”/.test(_hro),/„Incarca Backup din fisier”/.test(_hro),/“Skip setup — Load saved data”/.test(_hen),/“Load backup from file”/.test(_hen)].join(' '), 'true true true true');
     }
     var _bk5=fs.readFileSync(SRC+'backup.js','utf8');
     // 0.41 (P6): fara profileOn (o singura editie, cu profil)
     t('mesajul restaurarii: „din CPIAAM Management” doar pentru un backup de pe liniile aplicatiei romanesti; textul vechi neschimbat altfel',
       [/var _mf=\(typeof migFromVersion==='function'&&migFromVersion\(fromVer\)\)\?' '\+\(CFG\.lang==='en'\?'from ':'din '\)\+MIG_FROM\.name:'';/.test(_bk5),
-       /'Backup-ul este din versiunea '\+fromVer\+_mf\+' \(actuala: v'\+APP_VERSION\+'\)\.\\nDatele vor fi migrate automat\.\\n\\nContinua\?'/.test(_bk5)].join(' '), 'true true');
+       /'Backup-ul este din versiunea '\+fromVer\+_mf\+' \(actuala: v'\+APP_VERSION\+'\)\.\\nDatele vor fi migrate automat\.\\n\\n'\+_here\+'Continua\?'/.test(_bk5)].join(' '), 'true true');
   }
   {
     console.log('\n── 0.40 M5b: sectiunea 10 mereu in editia EU; O1 instantele de la salvarea profilului; O2–O5 campurile romanesti ale profilului ──');

@@ -105,8 +105,8 @@ const ok = (name, got, want) => { const g = JSON.stringify(got), w = JSON.string
     return [r.length, r[0] && r[0].route, m1, /\tP01AB01\t4\.0g\tPO\t2\.0/.test(ml)]; });
   ok('9. metronidazol J01XD01 oral: previzualizarea 2 g / 2 DDD; salvat J01XD01; randul „Metronidazole (oral)” P01AB01 si lista inregistrarilor pe P01AB01', [/Unit DDD: 2g/.test(p9), /2\.00/.test(p9)].concat(s9), [true, true, 1, 'PO', true, true]);
   // baza e goala (panoul „Primii pasi” in locul indicatorilor): indicatorii-cheie se scriu prin functia vederii „Situatia”, in pagina
-  const d9 = await pg.evaluate(async () => { const h = await dashKeyIndicators(A.year, true); const hr = await dashKeyIndicators(A.year, false); return [/% Access \(DDD J01 and AWaRe non-J01\)/.test(h), /% Access \(DDD J01 si AWaRe non-J01\)/.test(hr), /DDD J01\)/.test(h + hr)]; });
-  ok('9. dashboard, indicatorii-cheie („Situatia”): eticheta „% Access (DDD J01 and AWaRe non-J01)” / „… si AWaRe non-J01”, nu „(DDD J01)”', d9, [true, true, false]);
+  const d9 = await pg.evaluate(async () => { const S = await dashSitData(A.year), f = async e => (await dashSitRows(S, e)).find(r => r.k === 'access'); const en = await f(true), ro = await f(false); return [en.l + ', ' + en.x, ro.l + ', ' + ro.x]; });
+  ok('9. dashboard, tabelul „Situatiei” (1.3): randul Access spune numitorul (DDD J01 and AWaRe non-J01 / si AWaRe non-J01)', d9, ['Access antibiotics (AWaRe), of the DDD J01 and AWaRe non-J01', 'Antibiotice Access (AWaRe), din DDD J01 si AWaRe non-J01']);
   ok('erori de pagina', errs, []);
   await b.close(); srv.close();
   console.log(fail ? fail + ' esuate.' : 'Toate trec.'); process.exit(fail ? 1 : 0);
