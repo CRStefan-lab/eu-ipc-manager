@@ -52,7 +52,7 @@ function _renderProbeApplicabilityUI(){
       var checked=allChecked||ap.includes(pt.id);
       row+='<td class="cfg-tacenter"><input type="checkbox" data-sec="'+si+'" data-pt="'+esc(pt.id)+'" '+(checked?'checked':'')+' onchange="toggleProbeApplicability('+si+','+_jsArg(pt.id)+',this.checked)" class="cfg-acceinfo-w14-h14-curpointer"></td>';
     });
-    row+='<td class="cfg-tacenter"><button class="btn bo bsm" onclick="toggleAllProbes('+si+')">&#8645;</button></td></tr>';
+    row+='<td class="cfg-tacenter"><button class="btn bo bsm" onclick="toggleAllProbes('+si+')" title="'+(CFG.lang==='en'?'Tick or untick the whole row':'Bifeaza sau debifeaza tot randul')+'" aria-label="'+(CFG.lang==='en'?'Tick or untick the whole row':'Bifeaza sau debifeaza tot randul')+'">&#8645;</button></td></tr>';
     return row;
   }
   if(spitalSec.length>0){
@@ -69,7 +69,7 @@ function _renderProbeApplicabilityUI(){
   }
   h+='</tbody></table></div>';
   h+='<div class="cfg-mt8-dflex-g8"><button class="btn bp" onclick="saveCfg();showToast(CFG.lang===\'en\'?\'Saved!\':\'Salvat!\')">'+(isEN?'Save':'Salveaza')+'</button>'+
-    '<button class="btn bo bsm" onclick="resetAllProbeApplicability()">'+(isEN?'Reset all (all checked)':'Reseteaza tot (toate bifate)')+'</button></div>';
+    '<button class="btn bo bsm" onclick="resetAllProbeApplicability()">'+(isEN?'Tick all samples':'Bifeaza toate probele')+'</button></div>';
   return h;
 }
 // v13.34 - toggle vizibilitate grup in matricea Probe aplicabile per sectie. State persistent + DOM update direct (no full re-render).
@@ -189,7 +189,7 @@ async function rCfg(el){
       '<td><select onchange="CFG.personnel['+i+'].role=this.value" class="cfg-bd1_solid_varbrd-r4-p4_26_4_6-fs11-w">'+roleOpts(p.role)+'</select></td>'+
       '<td class="cfg-tacenter"><input type="checkbox" '+(p.sign?'checked':'')+' onchange="CFG.personnel['+i+'].sign=this.checked"></td>'+
       '<td class="act"><button onclick="cfgDelete(&quot;personnel&quot;,'+i+')">'+ico('trash-2','solo')+'</button></td></tr>').join('')+'</tbody></table>'+
-    '<button class="btn bp cfg-mt8" onclick="saveCfg();toastSaved()">'+(isEN?'Save Staff':'Salveaza Personal')+'</button>'+
+    '<button class="btn bp cfg-mt8" onclick="saveCfg();toastSaved()">'+(isEN?'Save':'Salveaza')+'</button>'+
   '</div></div>';
 
   (function(){
@@ -549,8 +549,8 @@ async function rCfg(el){
   (isEN?'<div class="pn" id="cfg-bkp"><div class="ph"><h3>Manual Backup</h3></div><div class="pb">':'<div class="pn" id="cfg-bkp"><div class="ph"><h3>Backup Manual</h3></div><div class="pb">')+
     (CFG.last_backup?(isEN?'<div class="cfg-fs12-ctxtL-mb10">Last backup: <strong>':'<div class="cfg-fs12-ctxtL-mb10">Ultimul backup: <strong>')+esc(fmtDate(CFG.last_backup.slice(0,10)))+' '+esc(CFG.last_backup.slice(11,16))+'</strong></div>':'')+
     '<div class="cfg-dflex-g8-mb12-fwwrap">'+
-      (isEN?'<button class="btn bw" onclick="expAll()">'+ico('download')+'Download JSON backup</button>':'<button class="btn bw" onclick="expAll()">'+ico('download')+'Descarca Backup JSON</button>')+
-      (isEN?'<button class="btn bo" onclick="impAll()">'+ico('folder')+'Load backup from file</button>':'<button class="btn bo" onclick="impAll()">'+ico('folder')+'Incarca Backup din fisier</button>')+
+      (isEN?'<button class="btn bw" onclick="expAll()">'+ico('download')+'Download a backup</button>':'<button class="btn bw" onclick="expAll()">'+ico('download')+'Descarca un backup</button>')+
+      (isEN?'<button class="btn bo" onclick="impAll()">'+ico('folder')+'Load a backup</button>':'<button class="btn bo" onclick="impAll()">'+ico('folder')+'Incarca un backup</button>')+
       '<div class="cfg-flex100p-mt6-fs12-ctxtL" id="cfg-autobk"></div>'+
     '</div>'+
     (isEN?'<div class="fr"><div class="fg"><label>Backup reminder (days)</label><input type="number" id="c-bkpint" value="':'<div class="fr"><div class="fg"><label>Reminder backup (zile)</label><input type="number" id="c-bkpint" value="')+esc(CFG.backup_interval_days||7)+(isEN?'" min="1" max="90" class="cfg-w80" onchange="CFG.backup_interval_days=+this.value||7;saveCfg()"><span class="cfg-fs11-ctxtL-ml6">You get a notification if you have not made a backup within this interval</span></div></div>':'" min="1" max="90" class="cfg-w80" onchange="CFG.backup_interval_days=+this.value||7;saveCfg()"><span class="cfg-fs11-ctxtL-ml6">Primesti notificare daca nu ai facut backup in acest interval</span></div></div>')+
@@ -574,7 +574,7 @@ async function rCfg(el){
       (isEN?'<div class="ib wrn">'+ico('triangle-alert')+'No folder selected — attachments are saved in the database (slower for large files).</div>':'<div class="ib wrn">'+ico('triangle-alert')+'Niciun folder selectat — atasamentele se salveaza in baza de date (mai lent pentru fisiere mari).</div>'))+
     '<div class="cfg-dflex-g8-mt10-fwwrap">'+
       '<button class="btn bp" onclick="pickAttDir()">'+ico('folder')+ (_attDirHandle?(isEN?'Change folder':'Schimba folder'):(isEN?'Choose attachments folder':'Alege folder atasamente'))+'</button>'+
-      (isEN?'<button class="btn bo" onclick="migrateAttachmentsToDisk()" id="btn-migrate-att">'+ico('refresh-cw')+'Move attachments to disk</button>':'<button class="btn bo" onclick="migrateAttachmentsToDisk()" id="btn-migrate-att">'+ico('refresh-cw')+'Migreaza atasamente pe disc</button>')+
+      (isEN?'<button class="btn bo" onclick="migrateAttachmentsToDisk()" id="btn-migrate-att">'+ico('refresh-cw')+'Move attachments to the folder</button>':'<button class="btn bo" onclick="migrateAttachmentsToDisk()" id="btn-migrate-att">'+ico('refresh-cw')+'Muta atasamentele in folder</button>')+
     '</div>'+
     (isEN?'<p class="cfg-fs11-ctxtL-mt8">Large attachments (PDF, images) are saved directly on disk for best performance. They are re-included automatically in the JSON backup.</p>':'<p class="cfg-fs11-ctxtL-mt8">Atasamentele mari (PDF, imagini) sunt salvate direct pe disc pentru performanta optima. La backup JSON, sunt reintegrate automat.</p>')+
   '</div></div>'+
@@ -590,13 +590,13 @@ async function rCfg(el){
     '</div>'+
     '<div id="cfg-reset-full" class="cfg-resetfull" style="display:none">'+
       (isEN?'<div class="ib wrn cfg-bordalarm-bgalarmbg">'+ico('triangle-alert')+'Test zone — destructive actions!</div>':'<div class="ib wrn cfg-bordalarm-bgalarmbg">'+ico('triangle-alert')+'Zona de testare — actiuni distructive!</div>')+
-      (isEN?'<button class="btn btn-danger cfg-mt8" onclick="fullReset()">'+ico('refresh-cw')+'Full reset (test mode)</button>':'<button class="btn btn-danger cfg-mt8" onclick="fullReset()">'+ico('refresh-cw')+'Resetare completa (mod testare)</button>')+
+      (isEN?'<button class="btn btn-danger cfg-mt8" onclick="fullReset()">'+ico('refresh-cw')+'Delete all application data</button>':'<button class="btn btn-danger cfg-mt8" onclick="fullReset()">'+ico('refresh-cw')+'Sterge toate datele aplicatiei</button>')+
     '</div>'+
   '</div></div>'+
 
   // ── Setup & Rerun ──
   '<div class="pn"><div class="pb cfg-tacenter">'+
-    (isEN?'<button class="btn bo" onclick="rerunWizard()">'+ico('refresh-cw')+'Run setup again</button>':'<button class="btn bo" onclick="rerunWizard()">'+ico('refresh-cw')+'Ruleaza din nou setup-ul</button>')+
+    (isEN?'<button class="btn bo" onclick="rerunWizard()">'+ico('refresh-cw')+'Run initial setup again</button>':'<button class="btn bo" onclick="rerunWizard()">'+ico('refresh-cw')+'Reia configurarea initiala</button>')+
   '</div></div>';
 
   } else if(_cfgTab==='tara'){
@@ -617,8 +617,8 @@ async function rCfg(el){
       '<option value="custom"'+(CFG.ai_provider==='custom'?' selected':'')+(isEN?'>OpenAI-compatible (custom URL)</option>':'>OpenAI-compatible (URL custom)</option>')+
     '</select></div>'+
     '<div id="ai-fields"></div>'+
-    (isEN?'<div class="cfg-dflex-g8-mt10"><button class="btn bp" onclick="saveAiCfg()">Save AI settings</button>':'<div class="cfg-dflex-g8-mt10"><button class="btn bp" onclick="saveAiCfg()">Salveaza Configurare AI</button>')+
-    (isEN?'<button class="btn bo" onclick="testAiConnection()">Test connection</button></div>':'<button class="btn bo" onclick="testAiConnection()">Testeaza Conexiunea</button></div>')+
+    (isEN?'<div class="cfg-dflex-g8-mt10"><button class="btn bp" onclick="saveAiCfg()">Save</button>':'<div class="cfg-dflex-g8-mt10"><button class="btn bp" onclick="saveAiCfg()">Salveaza</button>')+
+    (isEN?'<button class="btn bo" onclick="testAiConnection()">Test connection</button></div>':'<button class="btn bo" onclick="testAiConnection()">Testeaza conexiunea</button></div>')+
   '</div></div>';
   }
 
@@ -666,6 +666,7 @@ function _toggleCfgPn(id){
     pn.classList.add('pn-collapsed');
     window._cfgIntroOpen[id]=false;
   }
+  _dtxSchedule();   // tabelul din card are marime abia acum
 }
 // Quick-link → expand target inainte de scroll
 if(typeof window!=='undefined' && !window._cfgQuickLinkWired){
@@ -966,7 +967,7 @@ function _cfgCpCard(isEN){
   });
   h+='<div class="act-row cfg-mt16">'+
       '<button class="btn bs" onclick="cpImportFile()">'+(isEN?'Import file':'Importa fisier')+'</button>'+
-      '<button class="btn bw" onclick="cpExportFile()">'+(isEN?'Export file':'Exporta fisier')+'</button>'+
+      '<button class="btn bw" onclick="cpExportFile()">'+(isEN?'Download file':'Descarca fisierul')+'</button>'+
     '<span class="act-sp"></span>'+
       '<button class="btn btn-danger" onclick="cpRemove()">'+(isEN?'Remove profile':'Scoate profilul')+'</button>'+
       '<button class="btn bp" onclick="saveCountryProfile()">'+T('btn_save')+'</button>'+
@@ -1329,7 +1330,7 @@ const CFG_DEL_REFS={
   //   biocide → campul salvat de saveBio e `product_id`, nu `product`
   //   uvcheck → campul salvat de saveUv e `surface`, nu `surface_type` (acela e din modulul ATP)
   biocide_products:[['biocide','product_id']],
-  ipc_categories:[['audits','audit_type'],['objectives','ipc_category_id']],
+  ipc_categories:[['audits','audit_type'],['objectives','ipc_category_id'],['trainings','follow','aud:']],
   atp_surface_types:[['atp','surface_type']],
   uv_surface_types:[['uvcheck','surface']]
 };
@@ -1370,7 +1371,7 @@ async function _cfgCountRefs(key,item){
   var id=item.id||item, name=item.name||(typeof item==='string'?item:null);
   var total=0;
   for(var i=0;i<refs.length;i++){
-    var store=refs[i][0], field=refs[i][1];
+    var store=refs[i][0], field=refs[i][1], pre=refs[i][2]||'';   // pre: prefixul din fata id-ului in valoarea salvata
     if(ST.indexOf(store)<0)continue;
     try{
       var rows=await ga(store);
@@ -1378,7 +1379,7 @@ async function _cfgCountRefs(key,item){
         var v=r[field];
         // v0.12 - campurile-lista (focare: `sections`) se verifica element cu element
         if(Array.isArray(v))return v.some(function(x){return x===id||(name&&x===name)});
-        return v!=null&&v!==''&&(v===id||(name&&v===name));
+        return v!=null&&v!==''&&(v===(pre?pre+id:id)||(name&&v===name));
       }).length;
     }catch(e){}
   }
@@ -1397,14 +1398,14 @@ function _cfgMarkDeleted(key,item){
   CFG._cfg_del[key][id]=new Date().toISOString();
 }
 // v13.96 (G-42) - backup-urile automate de la actualizari erau scrise in IndexedDB, dar nu le putea vedea
-// sau folosi nimeni. Se listeaza aici si se descarca ca JSON, de restaurat cu „Incarca Backup din fisier".
+// sau folosi nimeni. Se listeaza aici si se descarca ca JSON, de restaurat cu „Incarca un backup".
 async function _cfgListAutoBackups(){
   var el=document.getElementById('cfg-autobk');if(!el)return;
   // v13.99 - pe chei + get() una cate una, doar meta: getAll() pe 'config' incarca TOATE backup-urile in memorie.
   var keys=(await _idbGetAllKeys('config')).filter(_isAutoBackupKey).sort(function(a,b){return vCmp(b.slice(13),a.slice(13))});
   var list=[];for(var i=0;i<keys.length;i++){try{var r=await _idbGet('config',keys[i]);if(r&&r.type==='auto_backup')list.push({id:r.id,version:r.version,date:r.date,mb:Math.round((r.data||'').length/1048576*10)/10})}catch(e){}}
   if(!list.length){el.textContent=CFG.lang==='en'?'No automatic pre-update backups stored on this computer.':'Niciun backup automat de la actualizari pe acest calculator.';return}
-  el.innerHTML='<span>'+(CFG.lang==='en'?'Automatic backups made before updates, on this computer (restore with “Load backup from file”): ':'Backup-uri automate facute inainte de actualizari, pe acest calculator (se restaureaza cu „Incarca Backup din fisier"): ')+'</span>'+
+  el.innerHTML='<span>'+(CFG.lang==='en'?'Automatic backups made before updates, on this computer (restore with “Load a backup”): ':'Backup-uri automate facute inainte de actualizari, pe acest calculator (se restaureaza cu „Incarca un backup"): ')+'</span>'+
     list.map(function(r){return '<button class="btn bo bsm cfg-m2" onclick="_cfgDownloadAutoBackup('+_jsArg(r.id)+')">v'+esc(r.version)+' — '+esc(fmtDate(String(r.date).slice(0,10)))+(r.mb?' ('+r.mb+' MB)':'')+'</button>'}).join('');
 }
 async function _cfgDownloadAutoBackup(id){
@@ -1478,8 +1479,8 @@ function _cfgKitScaleCard(isEN){
     '<div class="fg cfg-xw360"><label>'+(isEN?'Kit name':'Numele kitului')+'</label><input id="cfg-kit-name" maxlength="40" value="'+esc((k&&k.name)||'')+'"></div>'+
     '<div id="cfg-kit-steps">'+_cfgKitRowsHTML(steps,isEN)+'</div>'+
     '<div class="cfg-dflex-g6-fwwrap-mt4">'+
-      '<button class="btn bo bsm" onclick="_cfgKitAdd()">'+(isEN?'+ Step':'+ Treapta')+'</button>'+
-      '<button class="btn bp bsm" onclick="saveProtKitScale()">'+(isEN?'Save kit scale':'Salveaza scara')+'</button>'+
+      '<button class="btn bo bsm" onclick="_cfgKitAdd()">'+(isEN?'+ Add step':'+ Adauga treapta')+'</button>'+
+      '<button class="btn bp bsm" onclick="saveProtKitScale()">'+(isEN?'Save':'Salveaza')+'</button>'+
       (k?'<button class="btn btn-danger bsm" onclick="removeProtKitScale()">'+(isEN?'Remove kit scale':'Sterge scara')+'</button>':'')+
     '</div>';
 }

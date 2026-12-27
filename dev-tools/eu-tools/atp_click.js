@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: EUPL-1.2
 // SPDX-FileCopyrightText: 2025-2026 Dr. Chitu Robert Stefan
 // 0.37 - fila ATP / Proteine prin click, in ambele limbi: eticheta filei, cardurile, dialogul unui test de proteine (tipurile de proba
-// fara apa / aer / testul biologic, previzualizarea „atentie”, validarea fara culoare), salvarea, „Salveaza + Noua”, filtrul pe tip,
+// fara apa / aer / testul biologic, previzualizarea „atentie”, validarea fara culoare), salvarea, „Salveaza si adauga alta”, filtrul pe tip,
 // editarea, randul din tabel si raportul Word „Analiza Autocontrol” (ATP-ul numara doar ATP). Totul prin butoanele paginii; datele se
 // citesc la final din IndexedDB (ga). Iesire 1 daca pica ceva.
 //   node dev-tools/eu-tools/atp_click.js <dist> <port> [demo.json]
@@ -25,7 +25,7 @@ async function docText(p, click) {
   for (let i = 0; i < 60; i++) {
     if (await p.evaluate(() => window.__cap.length > 0)) break;
     const b = await p.$('#mov.sh .md-f button.btn.bp, #mov.sh button.btn.bp');
-    if (b && /Genereaz|Generate|Continu/i.test(await b.innerText())) await b.click();
+    if (b && /Descarca|Download|Continu/i.test(await b.innerText())) await b.click();
     await p.waitForTimeout(500);
   }
   const c = (await p.evaluate(() => window.__cap))[0];
@@ -104,13 +104,13 @@ const recs = (p, reg) => p.evaluate(async g => (await ga('atp')).filter(r => r.r
     r = (await recs(p, REG))[0];
     ok('dupa editare: retest curat, verdictul retestului conform, un singur test', [r.protein_repeat, await p.evaluate(x => atpVerdict(x, true), r), (await recs(p, REG)).length], ['clean', 'conform', 1]);
 
-    // ── „Salveaza + Noua” pe un test ATP: tipul, sectia, suprafata, nr. de inregistrare raman; citirea se goleste ──
+    // ── „Salveaza si adauga alta” pe un test ATP: tipul, sectia, suprafata, nr. de inregistrare raman; citirea se goleste ──
     const REG2 = 'A-' + lang + '/2026';
     await goAtp(p);
     await openNew(p);
     await p.selectOption('#f-atp-sec', { index: 1 }); await p.selectOption('#f-atp-surf', { index: 1 }); await p.fill('#f-atp-reg', REG2); await p.fill('#f-atp-rlu', '90');
     await p.click('#mov .btn.bo[onclick="saveAtpAndNew()"]'); await p.waitForTimeout(900);
-    ok('„Salveaza + Noua”: testul ATP salvat, dialogul nou cu tipul, nr. de inregistrare si suprafata pastrate, RLU gol',
+    ok('„Salveaza si adauga alta”: testul ATP salvat, dialogul nou cu tipul, nr. de inregistrare si suprafata pastrate, RLU gol',
       [(await recs(p, REG2)).length, await p.evaluate(() => [document.getElementById('f-atp-type').value, document.getElementById('f-atp-reg').value, !!document.getElementById('f-atp-surf').value, document.getElementById('f-atp-rlu').value])],
       [1, ['atp', REG2, true, '']]);
     await p.evaluate(() => closeM()); await p.waitForTimeout(300);

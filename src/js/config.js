@@ -71,7 +71,7 @@ function _extractCfg0(c){
   return null;
 }
 
-const APP_VERSION='1.3';
+const APP_VERSION='1.4';
 // 0.40 M4 (D6) - limba unei seminte (lista de configurare creata o data, text pus intr-o inregistrare la aplicarea unui sablon) =
 // limba interfetei in momentul crearii, nu limba editiei. Editia RO (fara profil) ramane pe limba editiei, deci identica cu CPIAAM,
 // pana iese la M7. La incarcarea fisierului (CFG inca nedefinit, profile.js neincarcat) e limba editiei: asa porneste o instalare noua.

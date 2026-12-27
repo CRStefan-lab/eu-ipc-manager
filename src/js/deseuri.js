@@ -70,11 +70,22 @@ async function _desStoryHTML(isEN){
   if(!sameM&&MP.length)n4.push(yoyPartNote(MP,y,fnd(rt(cM,haC,MP),2)+(E?' kg per patient-day':' kg pe zi-pacient'),fnd(rt(pM,haP,MP),2),E));
   else if(!sameW&&WP.length&&!MP.length)n4.push(yoyPartNote(WP,y,kg(sum(cM,WP)),kg(sum(pM,WP)),E));
   P.push(n4.join(' '));
+  // 1.4: lista care se deschide din fiecare cifra (cifra.js)
+  var one=function(o,w){var t=0;W.forEach(function(m){t+=+((o[m]||{})[w.id])||0});return t},k1=function(v){return fnd(v,1)};
+  var codes=function(f){return cfBars(wc.filter(function(w){return (!f||f(w))&&one(cM,w)>0}).map(function(w){return {l:w.name||w.code,sub:w.name?w.code:'',n:one(cM,w)}}).sort(function(a,b){return b.n-a.n}),{fmt:function(v){return k1(v)+' kg'},w:E?['codes','code']:['coduri','cod']})};
+  var byM=function(ms,k,h){return cfBars(ms.map(function(m){var v=mt(cM,m)/hv(h,m,k);return {l:MO[m-1],n:v,v:fnd(v,2)}}))},perX=monthsYearLabel(X.length?X:W,y);
   return stBox({title:title,paras:P,figs:[
-    {v:kd!=null?fnd(kd,2):nd(),l:E?'kg per patient-day':'kg pe zi-pacient',st:tr?tr.cls:'',sub:kdP!=null?fnd(kdP,2)+' in '+perMP:''},
-    {v:fn(Math.round(gt)),l:E?'kg in total':'kg in total',st:trT?trT.cls:'',sub:sameW?fn(Math.round(gp))+' in '+perWP:''},
-    {v:stPct(dg,gt),l:E?'hazardous':'periculoase',sub:kg(dg)},
-    {v:ext>0?fnd(gx/ext,2):nd(),l:E?'kg per discharged patient':'kg pe pacient externat',sub:ext>0?(E?fn(ext)+' discharges':fn(ext)+(ext===1?' externare':(_roDe(ext)?' de':'')+' externari')):''}]});
+    {v:kd!=null?fnd(kd,2):nd(),l:E?'kg per patient-day':'kg pe zi-pacient',st:tr?tr.cls:'',sub:kdP!=null?fnd(kdP,2)+' in '+perMP:'',
+      open:kd!=null&&function(){return {t:cfHow(fnd(kd,2)),s:(E?'in ':'pe ')+per+(E?', then month by month':', apoi luna de luna'),
+        h:cfCalc([{v:k1(sum(cM,M)),l:'kg'},':',{v:fn(sumH(haC,M,'omzile')),l:E?'patient-days':'zile-pacient'},'=',{v:fnd(kd,2),l:E?'kg per patient-day':'kg pe zi-pacient'}])+byM(M,'omzile',haC)}}},
+    {v:fn(Math.round(gt)),l:E?'kg in total':'kg in total',st:trT?trT.cls:'',sub:sameW?fn(Math.round(gp))+' in '+perWP:'',
+      open:gt>0&&function(){return {t:E?'What the '+k1(gt)+' kg are':'Din ce sunt cele '+k1(gt)+' kg',s:E?'by waste code':'pe coduri de deseuri',h:codes()}}},
+    {v:stPct(dg,gt),l:E?'hazardous':'periculoase',sub:kg(dg),
+      open:dg>0&&function(){return {t:cfHow(stPct(dg,gt)),s:E?'the hazardous codes, marked with *':'codurile periculoase, cele cu *',
+        h:cfCalc([{v:k1(dg),l:E?'kg hazardous':'kg periculoase'},':',{v:k1(gt),l:'kg in total'},'=',{v:stPct(dg,gt),l:E?'hazardous':'periculoase'}])+codes(dang)}}},
+    {v:ext>0?fnd(gx/ext,2):nd(),l:E?'kg per discharged patient':'kg pe pacient externat',sub:ext>0?(E?fn(ext)+' discharges':fn(ext)+(ext===1?' externare':(_roDe(ext)?' de':'')+' externari')):'',
+      open:ext>0&&function(){return {t:cfHow(fnd(gx/ext,2)),s:(E?'in ':'pe ')+perX+(E?', then month by month':', apoi luna de luna'),
+        h:cfCalc([{v:k1(gx),l:'kg'},':',{v:fn(ext),l:cfW(ext,'discharges','discharge','externari','externare')},'=',{v:fnd(gx/ext,2),l:E?'kg per discharged patient':'kg pe pacient externat'}])+byM(X,'externati',haC)}}}]});
 }
 // 1.0+ J6b (sistemul J) - pagina Deseuri pe clase des-* (styles.css, „J6b”), aceleasi valori; cardul plin „Total deseuri” (aprobat de user la
 // 04.12.2026). Raman pe element doar culorile categoriei (date) pe pastile; dialogul recipientului (wRecipEdit) ramane.
@@ -115,7 +126,7 @@ function _wRecipForecastHtml(byM,activeWC){
   var isEN=CFG.lang==='en';
   if(typeof CFG.waste_recipients==='undefined'||(CFG.waste_recipients||[]).length===0){
     return (isEN?'<div class="pn"><div class="ph"><h3>Containers needed for the remaining months</h3></div><div class="pb">':'<div class="pn"><div class="ph"><h3>Necesar recipiente pentru luni ramase</h3></div><div class="pb">')+
-      (isEN?'<div class="ib inf des-sm"><span>To see the automatic forecast of the containers needed (sharps boxes, yellow bags, etc.), define the container catalogue below according to '+esc(cpv('regulations.wasteOrder'))+'. Click <strong>"Pre-fill standard categories"</strong> for 12 representative types.</span></div>':'<div class="ib inf des-sm"><span>Pentru a vedea forecast-ul automat al necesarului de recipiente (cutii taietoare-intepatoare, saci galbeni, etc.), defineste in jos catalogul de recipiente '+(_roTermOn('regulations.wasteOrder','OMS 1226/2012')?'conform Ord. MS 1226/2012':'in conformitate cu '+esc(cpv('regulations.wasteOrder')))+'. Click <strong>"Pre-populeaza categorii standard"</strong> pentru 12 tipuri reprezentative.</span></div>')+
+      (isEN?'<div class="ib inf des-sm"><span>To see the automatic forecast of the containers needed (sharps boxes, yellow bags, etc.), define the container catalogue below according to '+esc(cpv('regulations.wasteOrder'))+'. Click <strong>"Add the 12 standard types"</strong> to start from a representative catalogue.</span></div>':'<div class="ib inf des-sm"><span>Pentru a vedea forecast-ul automat al necesarului de recipiente (cutii taietoare-intepatoare, saci galbeni, etc.), defineste in jos catalogul de recipiente '+(_roTermOn('regulations.wasteOrder','OMS 1226/2012')?'conform Ord. MS 1226/2012':'in conformitate cu '+esc(cpv('regulations.wasteOrder')))+'. Click <strong>"Adauga cele 12 tipuri standard"</strong> ca sa pornesti de la un catalog reprezentativ.</span></div>')+
       '</div></div>';
   }
   // Calculeaza luni cu date YTD si forecast pe luni ramase
@@ -184,7 +195,7 @@ function _wRecipCatalogHtml(){
   var recips=CFG.waste_recipients||[];
   var rows='';
   if(recips.length===0){
-    rows=(isEN?'<tr><td class="des-empty" colspan="6">No container defined. Click "Pre-fill standard categories" for 12 standard types ('+esc(cpv('regulations.wasteOrder'))+').</td></tr>':'<tr><td class="des-empty" colspan="6">Niciun recipient definit. Click "Pre-populeaza categorii standard" pentru 12 tipuri '+(_roTermOn('regulations.wasteOrder','OMS 1226/2012')?'Ord. 1226/2012':'din '+esc(cpv('regulations.wasteOrder')))+'.</td></tr>');
+    rows=(isEN?'<tr><td class="des-empty" colspan="6">No container defined. Click "Add the 12 standard types" ('+esc(cpv('regulations.wasteOrder'))+').</td></tr>':'<tr><td class="des-empty" colspan="6">Niciun recipient definit. Click "Adauga cele 12 tipuri standard" '+(_roTermOn('regulations.wasteOrder','OMS 1226/2012')?'Ord. 1226/2012':'din '+esc(cpv('regulations.wasteOrder')))+'.</td></tr>');
   } else {
     // Sortez dupa categorie + capacitate
     recips.slice().sort(function(a,b){
@@ -207,7 +218,7 @@ function _wRecipCatalogHtml(){
   return (isEN?'<div class="pn"><div class="ph"><h3>Medical waste container catalogue ('+esc(cpv('regulations.wasteOrder'))+')</h3></div><div class="pb">':'<div class="pn"><div class="ph"><h3>Catalog recipiente deseuri ('+esc(_roTerm('regulations.wasteOrder','OMS 1226/2012','Ord. MS 1226/2012'))+')</h3></div><div class="pb">')+
     '<div class="des-bar">'+
       (isEN?'<button class="btn bp" onclick="wRecipEdit(-1)">+ Add container</button>':'<button class="btn bp" onclick="wRecipEdit(-1)">+ Adauga recipient</button>')+
-      (recips.length===0?(isEN?'<button class="btn bo" onclick="wRecipPrePopulate()" title="Adds 12 standard types according to '+esc(cpv('regulations.wasteOrder'))+'">'+ico('chart-column')+'Pre-fill standard categories</button>':'<button class="btn bo" onclick="wRecipPrePopulate()" title="Adauga 12 tipuri standard '+(_roTermOn('regulations.wasteOrder','OMS 1226/2012')?'conform ord. 1226/2012':'in conformitate cu '+esc(cpv('regulations.wasteOrder')))+'">'+ico('chart-column')+'Pre-populeaza categorii standard</button>'):'')+
+      (recips.length===0?(isEN?'<button class="btn bo" onclick="wRecipPrePopulate()" title="Adds 12 standard types according to '+esc(cpv('regulations.wasteOrder'))+'">'+ico('chart-column')+'Add the 12 standard types</button>':'<button class="btn bo" onclick="wRecipPrePopulate()" title="Adauga 12 tipuri standard '+(_roTermOn('regulations.wasteOrder','OMS 1226/2012')?'conform ord. 1226/2012':'in conformitate cu '+esc(cpv('regulations.wasteOrder')))+'">'+ico('chart-column')+'Adauga cele 12 tipuri standard</button>'):'')+
       '<span class="des-right">'+recips.length+(isEN?' types defined</span>':' tipuri definite</span>')+
     '</div>'+
     '<div class="des-scroll"><table class="dt des-sm">'+
@@ -318,7 +329,7 @@ async function _desRefreshTotals(){
   for(let mi=0;mi<12;mi++){let mt=0;activeWC.forEach(w=>{mt+=+((byM[mi+1]||{})[w.id])||0});set('des-mt-'+(mi+1),mt>0?kg(mt):'')}
   set('des-gt',kg(gt));
   // 1.2 (povestea pe pagini) - povestea se rescrie pe loc (in locul celor trei carduri de pana acum)
-  set('des-story-w',await _desStoryHTML(CFG.lang==='en'));
+  set('des-story-w',await _desStoryHTML(CFG.lang==='en'));_cfAfter();   // 1.4: lista deschisa din cifra ramane
 }
 async function sDes(month,field,value){
   const data=(await ga('deseuri')).filter(r=>r.year===A.year);let rec=data.find(r=>r.month===month);

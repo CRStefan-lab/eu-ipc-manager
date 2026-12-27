@@ -511,7 +511,7 @@ function _aesTableHTML(all){
   // 0.33 (punctul 0) - in engleza „with the selected filters” doar cand chiar e un filtru activ (sirul romanesc neschimbat)
   var _fa=!!(_aesFilters.q||_aesFilters.mecanism||_aesFilters.moment||_aesFilters.stare);
   // 0.34 (54) - fara nicio expunere in an (si fara filtru) caseta goala comuna; sirul romanesc vechi ramane pentru filtre
-  if(!list.length&&!all.length&&!_fa)return emptyState((isEN?'No exposure recorded.':'Nicio expunere inregistrata.'),{label:(isEN?'New exposure':'Expunere noua'),onclick:'editAES()'},'aes');
+  if(!list.length&&!all.length&&!_fa)return emptyState((isEN?'No exposure recorded.':'Nicio expunere inregistrata.'),{label:(isEN?'Add exposure':'Adauga expunere'),onclick:'editAES()'},'aes');
   if(!list.length)return '<div class="ib inf"><span>'+(isEN?(_fa?'No exposure recorded with the selected filters.':'No exposure recorded.'):(_fa?'Nicio expunere inregistrata cu filtrele selectate.':'Nicio expunere inregistrata.'))+'</span></div>';
   var h='<table class="dt"><thead><tr>'+
     '<th>'+(isEN?'Date':'Data')+'</th><th>'+(isEN?'Code':'Cod')+'</th><th>'+(isEN?'Category':'Categorie')+'</th>'+
@@ -589,11 +589,22 @@ async function _aesStoryHTML(f,constatari,evs,isEN){
   if(hasP&&ms&&!same&&omzP>0){var haC=await getHospitalActivity(y),oc=omz(haC,msP);
     if(oc>0)p5.push(yoyPartNote(msP,y,fnd(_aesInMonths(evs,msP).length/oc*1000,2),fnd(_aesInMonths(prevAll,msP).length/omzP*1000,2),E))}
   if(p5.length)P[4]=p5.join(' ');
+  // 1.4: lista care se deschide din fiecare cifra (cifra.js)
+  var mon=function(r){return +String(r.date||'').slice(5,7)},row=function(r){var t=aesTipExpunere(r);
+    return {go:'editAES('+_jsArg(r.id)+')',id:r.id,a:aesFmtDate(r.date),b:r.section?rSec(r.section):'—',s:t?aesTipName(t):'',c:_aesName(AES_MECANISM,r.mecanism),d:r.cod||'—'}};
+  var newest=function(a,b){return String(b.date||'').localeCompare(String(a.date||''))};
+  var pcL=evs.filter(function(r){return aesTipExpunere(r)==='percutanata'}).sort(newest),ntL=evs.filter(function(r){return !r.fisa_transmisa}).sort(function(a,b){return newest(b,a)});
   return stBox({title:title,paras:P,figs:[
-    {v:n,l:E?'exposures':'expuneri',sub:hasP?prev.length+' in '+perP:'',on:'_aesStF()'},
-    {v:rt!=null?fnd(rt,2):nd(),l:E?'per 1000 patient-days':'la 1000 zile-pacient',sub:rtP!=null?fnd(rtP,2)+' in '+perP:''},
-    {v:f.percutanate,l:E?'percutaneous':'percutanate',sub:stPct(f.percutanate,n)},
-    {v:f.netransmise,l:E?'forms to transmit':'fise de transmis',st:f.netransmise?'al':'',on:'_aesStF(\'stare\',\'netransmise\')',
+    {v:n,l:E?'exposures':'expuneri',sub:hasP?prev.length+' in '+perP:'',
+      open:n>0&&function(){return {t:E?'When the '+ex(n)+' happened':n===1?'Cand a fost expunerea':'Cand au fost cele '+ex(n),s:E?'tap a moment to see its exposures':'apasa pe un moment ca sa-i vezi expunerile',
+        h:cfBars(cfCount(evs,function(r){return r.moment},function(k){return _aesName(AES_MOMENT,k)},function(k){return '_aesStF(\'moment\','+_jsArg(k)+')'},E?'moment not recorded':'moment necompletat'),{w:E?['moments','moment']:['momente','moment'],more:{js:'_aesStF()',n:n}})}}},
+    {v:rt!=null?fnd(rt,2):nd(),l:E?'per 1000 patient-days':'la 1000 zile-pacient',sub:rtP!=null?fnd(rtP,2)+' in '+perP:'',
+      open:rt!=null&&function(){return {t:cfHow(fnd(rt,2)),s:(E?'the rate in ':'rata pe ')+per,
+        h:cfCalc([{v:fn(R.n),l:cfW(R.n,'exposures','exposure','expuneri','expunere')},':',{v:fn(R.omz),l:E?'patient-days':'zile-pacient'},'× 1000 =',{v:fnd(rt,2),l:E?'per 1000 patient-days':'la 1000 zile-pacient'}])+cfBars(cfMonths(_aesInMonths(evs,R.months),R.months,mon),{cap:13})}}},
+    {v:f.percutanate,l:E?'percutaneous':'percutanate',sub:stPct(f.percutanate,n),
+      open:pcL.length>0&&function(){return {t:E?pcL.length+' percutaneous '+enPl(pcL.length,'exposure','exposures'):roNum(pcL.length,'expuneri percutanate','expunere percutanata'),s:E?'the newest first':'cele mai noi primele',h:cfRows(pcL.map(row),pcL.length>CF_ROWS&&{js:'_aesStF()',l:E?'Show all exposures in the table':'Arata toate expunerile in tabel'})}}},
+    {v:f.netransmise,l:E?'forms to transmit':'fise de transmis',st:f.netransmise?'al':'',
+      open:ntL.length>0&&function(){return {t:E?ntL.length+' '+enPl(ntL.length,'form','forms')+' to transmit':roNum(ntL.length,'fise de transmis','fisa de transmis'),s:E?'the oldest first':'cele mai vechi primele',h:cfRows(ntL.map(row),{js:'_aesStF(\'stare\',\'netransmise\')',n:ntL.length})}},
       sub:_aesEu()?(isEN?'as the national rules require':'cum cer regulile nationale'):(isEN?('monthly, by the 5th ('+esc(cpv('regulations.mainOrder'))+')'):'lunar, pana in 5 (Ord. 1101/2016)')}]});
 }
 // 1.0+ J7e (sistemul J) - pagina Expuneri pe clase aes-* (styles.css, „J7e”), aceleasi valori; cardul plin „Total expuneri” (aprobat de user la
@@ -634,15 +645,15 @@ async function rAES(el){
 
   // v0.13 - randul de actiuni: la stanga datele agregate, la dreapta documentele Word si actiunea principala
   h+='<div class="act-row">'+
-      '<button class="btn bo bsm" onclick="aesEditFig2()">'+(isEN?'Annual table from occupational health':'Tabelul anual de la medicina muncii')+'</button>'+
-      '<button class="btn bo bsm" onclick="aesEditFig3()">'+(isEN?'Staff vaccination sheet':'Fisa de vaccinare a personalului')+'</button>'+
+      '<button class="btn bo bsm" onclick="aesEditFig2()">'+(isEN?'Fill in the annual table':'Completeaza tabelul anual')+'</button>'+
+      '<button class="btn bo bsm" onclick="aesEditFig3()">'+(isEN?'Fill in the vaccination sheet':'Completeaza fisa de vaccinare')+'</button>'+
     '<span class="act-sp"></span>'+
       // 1.2 - cele trei documente Word intr-un singur meniu „Documente (Word)”; handlerele raman aceleasi
       menuDD(isEN?'Documents (Word)':'Documente (Word)',[
         {onclick:'genAESFig3Word()',label:(isEN?'Vaccination sheet (Word)':'Fisa vaccinare (Word)')},
         {onclick:'genAESUnitSheetWord()',label:(isEN?'Annual analysis (Word)':'Analiza anuala (Word)')},
         {onclick:'genAESLunarWord()',label:(isEN?'Monthly list for the authority':(_aesEu()?'Lista lunara pentru autoritate':'Lista lunara pentru DSP'))}],{ico:'file-text'})+
-    '<button class="btn bp" onclick="editAES()">+ '+(isEN?'New exposure':'Expunere noua')+'</button></div>';
+    '<button class="btn bp" onclick="editAES()">+ '+(isEN?'Add exposure':'Adauga expunere')+'</button></div>';
 
   h+='<div class="aes-oxauto" id="aes-tbl">'+_aesTableHTML(all)+'</div>';   // v0.11 - pe telefon tabelul iesea din pagina
 
@@ -837,7 +848,7 @@ async function saveAES(id){
 
 async function delAES(id){
   if(!confirm(_M('Stergi aceasta inregistrare de expunere?')))return;
-  await dl('aes_events',id);logActivity(CFG.lang==='en'?'Deleted occupational exposure':'Stearsa expunere accidentala');render();
+  const u=[];await dl('aes_events',id,u);logActivity(CFG.lang==='en'?'Deleted occupational exposure':'Stearsa expunere accidentala');await delDone(u);
 }
 
 // ═══ FIGURA 2 — tabelul primit de la medicina muncii ═══

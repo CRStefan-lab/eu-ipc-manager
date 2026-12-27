@@ -82,9 +82,9 @@
    "keep": "D5a (08.12.2026): toast-ul (showToast) pe body>div.hlp-toast si data citita sub camp (addDatePreview) pe body small.hlp-dprev; nimic ramas"
   },
   "js/iaam.js": {
-   "limit": 19,
+   "limit": 18,
    "group": "D1",
-   "keep": "D1 (07.12.2026): fisa (renderIaamSection si ajutoarele) pe clase #mov .iaamd-*, antibiograma germenului (openAbgModal) pe #abg-ov .abgd-* si regula #abg-ov; raman pe element: display pe f-germ-dd, comutat din cod (showGermeniDD / hideGermeniDD); stilurile cu parti calculate sau conditionale din fisa (f-age-mo-wrap, f-atb-block, f-contacts-block, f-bio-po-name-wrap, f-deces-wrap, f-cauza-deces-wrap: display / opacity / pointer-events scrise si din cod); pagina IAAM (lista, cronologia: pozitii si latimi calculate, bannerul de filtru), masurata cu page_geo.js"
+   "keep": "D1 (07.12.2026): fisa (renderIaamSection si ajutoarele) pe clase #mov .iaamd-*, antibiograma germenului (openAbgModal) pe #abg-ov .abgd-* si regula #abg-ov; raman pe element: display pe f-germ-dd, comutat din cod (showGermeniDD / hideGermeniDD); stilurile cu parti calculate sau conditionale din fisa (f-age-mo-wrap, f-atb-block, f-bio-po-name-wrap, f-deces-wrap, f-cauza-deces-wrap: display / opacity / pointer-events scrise si din cod); pagina IAAM (lista, cronologia: pozitii si latimi calculate, bannerul de filtru), masurata cu page_geo.js"
   },
   "js/icd.js": {
    "limit": 1,
@@ -134,7 +134,7 @@
   "js/ui.js": {
    "limit": 0,
    "group": "D5",
-   "keep": "D5a (08.12.2026): avertismentul „date nesalvate” pe #unsaved-warning si .uwd-*, notificarile pe #notif-dd .ntd-*; D5b: subsolul barei laterale (updateSidebar) pe #app-sb .sbf-*; nimic ramas"
+   "keep": "D5a (08.12.2026): avertismentul „date nesalvate” pe #unsaved-warning si .uwd-*, alarmele pe #notif-dd .am-* (alarms.js, 1.4); D5b: subsolul barei laterale (updateSidebar) pe #app-sb .sbf-*; nimic ramas"
   },
   "js/uvcheck.js": {
    "limit": 0,

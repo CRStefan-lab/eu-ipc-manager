@@ -44,6 +44,7 @@ function nav(p,opts){
   if(A.page==='config'&&p!=='config'&&typeof _cfgHasDirty==='function'&&_cfgHasDirty()&&!confirm(_M('Ai modificari nesalvate in Configurare (cardurile marcate „nesalvat”). Pleci fara sa le salvezi?')))return;
   if(p==='dashboard'&&A.page!=='dashboard')_azDone={};   // 1.3: fisele bifate raman cat stai pe dashboard, apoi pleaca (dash_azi.js)
   stIntro(p==='dashboard'?p+':'+dashView():p);
+  cfForget();   // 1.4: lista deschisa dintr-o cifra nu trece pe alta pagina (cifra.js)
   A.page=p;document.querySelectorAll('.ni').forEach(n=>n.classList.toggle('a',n.dataset.p===p));
   document.querySelectorAll('.sb-hl').forEach(function(n){n.classList.toggle('a',n.dataset.p===p)});
   _sbRevealGroup(p);
@@ -52,6 +53,7 @@ function nav(p,opts){
   // Highlight target: nav(page, {highlightId:42}) scrolls to + flashes element after render
   if(opts&&opts.highlightId!=null)window._navHighlight={page:p,id:opts.highlightId};
   if(p==='autocontrol'&&typeof _acOnNav==='function')_acOnNav();   // 0.38 (P6): editia EU intra pe pagina principala
+  if(p==='obiective'&&typeof _msOnNav==='function')_msOnNav();   // povestea unei masuri (masuri.js): intrarea din meniu deschide Monitorizarea
   if(p==='consum_atb'&&typeof _dddOnNav==='function')_dddOnNav();   // 1.2 (pagini incarcate): intrarea din meniu duce pe fila Sumar
   document.getElementById('pt').textContent=getPageTitle(p);closeSidebar();dch();render()}
 // 1.3 (2, cererea userului, 23.12.2026) - dupa o salvare facuta de utilizator, randul inregistrarii se lumineaza scurt in lista de pe pagina, ca sa se
@@ -64,6 +66,8 @@ function svMark(toast,more){
   const l=_svLast;_svLast=null;_svToast=toast;_svHold=more?'wait':'';
   if(l&&Date.now()-l.t<5000&&!_svQ.some(x=>x.id===l.id))_svQ.push(l);
 }
+// svLight: aceeasi lumina pe randurile unei liste deschise din alt loc („De cand ai lipsit”, dash_absent.js); un rand care nu se vede nu e un repros
+function svLight(s,ids){_svQ=ids.slice(0,40).map(id=>({s:s,id:id,quiet:true}));_svHold=''}
 function svRid(l){return ' data-rid="'+esc(l.map(r=>r.id).join(' '))+'"'}
 function _svHas(on,id){return typeof id==='number'?new RegExp('\\('+id+'[,)]').test(on):on.includes(JSON.stringify(id))}
 function _svRows(mn,id){
@@ -78,7 +82,8 @@ async function _svShow(){
   if(_svHold){_svHold='seen';return}
   const mn=document.getElementById('app-mn'),q=_svQ;_svQ=[];if(!mn)return;
   const vis=[],lost=[];
-  q.forEach(x=>{const r=_svRows(mn,x.id).filter(e=>e.getClientRects().length);if(r.length)vis.push(...r);else lost.push(x)});
+  q.forEach(x=>{const r=_svRows(mn,x.id).filter(e=>e.getClientRects().length);if(r.length)vis.push(...r);else if(!x.quiet)lost.push(x)});
+  vis.sort((a,b)=>!!b.closest('.cf-w')-!!a.closest('.cf-w'));   // lista deschisa din cifra (cifra.js) e mai aproape de ce facea userul
   if(vis.length){
     vis.forEach(e=>{e.classList.add('sv-row');setTimeout(()=>e.classList.remove('sv-row'),3200)});
     // prima celula, nu randul: un rand mai lat decat ecranul (telefon) ar misca tabelul si lateral
@@ -102,11 +107,54 @@ function _svSay(n){
   const s=document.createElement('small');s.textContent=n;t.appendChild(s);
   clearTimeout(t._tm);t._tm=setTimeout(()=>t.remove(),8000);
 }
+// 1.3 (4, lista aprobata de user la 23.12.2026) - dupa o stergere facuta de utilizator: randul dispare si cele de sub el urca in locul lui, apoi pagina se
+// redeseneaza, iar mesajul are „Anuleaza” cat timp linia de sub text se scurteaza (DEL_MS; mouse-ul sau focusul pe mesaj o opresc). undo = lista
+// umpluta de dl(). Orice stergere noua din pagini se termina cu delDone(undo), nu cu render().
+var DEL_MS=8000;
+async function delDone(undo){
+  await _delFold(undo);await render();
+  if(undo.length)_delToast(undo);
+}
+async function _delFold(undo){
+  const mn=document.getElementById('app-mn');
+  if(!mn||undo.length>5||window.matchMedia&&matchMedia('(prefers-reduced-motion:reduce)').matches)return;
+  const rows=undo.flatMap(x=>_svRows(mn,x.rec.id)).filter(e=>e.getClientRects().length);if(!rows.length)return;
+  rows.forEach(e=>{
+    const h=e.getBoundingClientRect().height;e.classList.add('dl-out');
+    if(e.tagName==='TR'&&e.parentNode)[...e.parentNode.children].slice([...e.parentNode.children].indexOf(e)+1).slice(0,40).forEach(n=>{n.style.setProperty('--dl-h',-h+'px');n.classList.add('dl-up')});
+  });
+  await new Promise(ok=>setTimeout(ok,300));
+}
+function _delToast(undo){
+  const E=CFG.lang==='en',n=undo.length;
+  undoToast('trash-2',n===1?(E?'Deleted':'Sters'):E?n+' records deleted':roNum(n,'inregistrari sterse','inregistrare stearsa'),()=>_delUndo(undo));
+}
+// mesajul cu „Anuleaza” DEL_MS (stergerea, „Finalizeaza” din alarme); fn = ce se intampla la „Anuleaza”
+function undoToast(icon,text,fn){
+  const E=CFG.lang==='en',t=showToast(text,DEL_MS);
+  t.classList.add('dl');t.insertAdjacentHTML('afterbegin',ico(icon));
+  const b=document.createElement('button');b.type='button';b.className='dl-undo';b.textContent=E?'Undo':'Anuleaza';
+  b.onclick=()=>{b.disabled=true;clearTimeout(t._tm);t.remove();fn()};
+  const bar=document.createElement('i');bar.className='dl-bar';t.append(b,bar);
+  const hold=()=>{clearTimeout(t._tm);t.classList.add('hold')},go=()=>{if(!t.isConnected||t.matches(':hover')||t.contains(document.activeElement))return;clearTimeout(t._tm);t.classList.remove('hold');t._tm=setTimeout(()=>t.remove(),DEL_MS)};
+  t.addEventListener('mouseenter',hold);t.addEventListener('focusin',hold);t.addEventListener('mouseleave',go);t.addEventListener('focusout',()=>setTimeout(go,0));
+}
+async function _delUndo(undo){
+  const E=CFG.lang==='en';let back;
+  try{back=await dlUndo(undo)}catch(e){errAlert(e,'Stergerea nu a putut fi anulata.','The deletion could not be undone.');return}
+  if(!back.length){showToast(E?'The record has changed in the meantime; nothing was undone.':'Inregistrarea s-a schimbat intre timp; nu s-a anulat nimic.',6000);return}
+  logActivity(E?'Undid a deletion ('+back.length+')':'Stergere anulata ('+back.length+')');
+  const t=showToast(E?(back.length===1?'Restored':back.length+' records restored'):back.length===1?'Pusa la loc':roNum(back.length,'inregistrari puse la loc','inregistrare pusa la loc'));
+  t.classList.add('sv');t.insertAdjacentHTML('afterbegin',ico('check'));
+  back.slice(0,20).forEach(x=>{_svLast={s:x.s,id:x.rec.id,y:x.rec.year,t:Date.now()};svMark(t)});
+  // un formular deschis in pagina nu se redeseneaza (s-ar pierde ce s-a scris); lista apare la zi cand se inchide
+  if(!_userIsEditing())render();
+}
 function dch(){Object.values(A.charts).forEach(c=>{try{c.destroy()}catch(e){}});A.charts={}}
 // Intoarce promisiunea, ca apelantii care au nevoie sa stie CAND s-a terminat randarea sa poata
 // astepta (startup-ul o foloseste ca sa nu ascunda ecranul de incarcare prea devreme).
 // Apelantii care o ignora se comporta exact ca inainte.
-function render(){return Promise.resolve(renderPage(A.page)).then(function(r){_chartsGc();_esOneFilled();_svShow();return r})}
+function render(){return Promise.resolve(renderPage(A.page)).then(function(r){_chartsGc();_esOneFilled();_cfAfter();_svShow();return r})}
 // 0.34 - regula 0.9 (un singur buton plin pe pagina): cand pagina arata un ecran gol cu actiunea lui (butonul plin din .es, 54), celelalte
 // butoane pline ale paginii trec pe contur, ca actiunea ecranului gol sa fie singura evidentiata (la Consum erau doua: „+ Add
 // Consumption” si „Import Data”). Doar in pagina (#app-mn), dupa randare; dialogurile nu sunt atinse.
@@ -145,7 +193,8 @@ function openM(t,body,foot){const m=document.getElementById('mdc');
   setTimeout(function(){
     try{
       var f=m.querySelector('.mb input:not([type=file]):not([type=hidden]):not([disabled]):not([readonly]),.mb select:not([disabled]),.mb textarea:not([disabled]):not([readonly])');
-      if(f&&f.offsetParent!==null)f.focus({preventScroll:true});
+      // 1.4: un camp cu data-nofocus nu primeste focusul singur (cautarea de germeni isi deschide lista la focus, peste germenii cazului)
+      if(f&&f.offsetParent!==null&&!f.hasAttribute('data-nofocus'))f.focus({preventScroll:true});
     }catch(e){}
   },60);
 }
@@ -245,7 +294,7 @@ function hideGen(){
 document.addEventListener('keydown',function(e){
   if(e.key==='Escape'){var ov=document.getElementById('genov');if(ov&&ov.classList.contains('sh'))hideGen()}
 });
-async function delRec(store,id){if(!confirm(T('confirma_stergere')))return;await dl(store,id);render()}
+async function delRec(store,id){if(!confirm(T('confirma_stergere')))return;const u=[];await dl(store,id,u);await delDone(u)}
 
 // ═══════════════════════════════════════════════════════════════
 // ROUTER
@@ -295,7 +344,7 @@ async function toggleLang(){
 // la schimbarea limbii: textul static din index.html e in engleza de la G5-f, deci in romana, dupa o repornire, ramaneau englezesti.
 function tbTitles(){
   const isEN=CFG.lang==='en';
-  const bkp=document.getElementById('btn-bkp');if(bkp)bkp.title=isEN?'Save backup':'Salvare back-up';
+  const bkp=document.getElementById('btn-bkp');if(bkp)bkp.title=isEN?'Download a backup':'Descarca un backup';
   const sv=document.getElementById('btn-save');if(sv)sv.title=isEN?'Save data now':'Salveaza datele acum';
   const dk=document.getElementById('btn-dark');if(dk)dk.title=isEN?'Day/Night mode':'Mod zi/noapte';}
 function updateLangUI(){
@@ -341,57 +390,34 @@ function applyDark(){
 // ═══════════════════════════════════════════════════════════════
 // 5A.2 — NOTIFICATIONS
 // ═══════════════════════════════════════════════════════════════
-async function buildNotifications(){
+// 1.4: o singura rulare odata (dashboard-ul si clopotelul o pot cere impreuna): doua in paralel ar scrie fiecare urmatorul termen al unui termen recurent
+// (autoAdvanceRecurring). Cine cere cat timp una merge primeste rularea de dupa ea, cu datele de atunci.
+let _bnNow=null,_bnNext=null;
+function buildNotifications(){
+  if(_bnNext)return _bnNext;
+  const run=()=>{_bnNext=null;return _bnNow=_buildNotifications().finally(()=>{_bnNow=null})};
+  return _bnNow?(_bnNext=_bnNow.then(run,run)):run();
+}
+async function _buildNotifications(){
   // v13.97 (G-51) - sabloanele de raportari fara instante pe anul curent le primesc aici (o data pe an si
   // pe sesiune): la pornire, la schimbarea anului din bara si la fiecare deschidere a dashboard-ului.
   try{if(typeof _calEnsureInstancesForYear==='function')await _calEnsureInstancesForYear()}catch(e){}
-  // Skip rebuild if user dismissed recently (within 4 hours)
-  var dismissed=A._notifDismissedAt||+localStorage.getItem(LSP+'notif_dismissed')||0;
-  if(dismissed&&(Date.now()-dismissed)<4*3600000){updateNotifBadge();return}
-  const n=[];const now=new Date();const ms30=30*86400000;const ms7=7*86400000;
-  // v13.94 (G-38) - comparatiile se fac intre zile calendaristice (miezuri de noapte locale):
-  // un document care expira AZI e „expira in 0 zile", nu „expirat" din ora 02:00.
-  const _t0=todayStart();
-  const isEN=CFG.lang==='en';
-  // Documents expiring
-  const docs=await ga('documents');
-  docs.forEach(d=>{if(!d.date_expiry)return;const exp=parseDate(d.date_expiry);if(!exp)return;const diff=exp-_t0;const dz=Math.round(diff/86400000);
-    if(diff<0)n.push({icon:icoDot('alarm'),text:(isEN?'Expired document: ':'Document expirat: ')+d.name,link:'documente',urgent:true});
-    else if(diff<=ms7)n.push({icon:icoDot('warn'),text:(isEN?'Document expires in '+dz+' days: ':'Document expira in '+dz+' zile: ')+d.name,link:'documente',urgent:true});
-    else if(diff<=ms30)n.push({icon:icoDot('warn'),text:(isEN?'Document expires in '+dz+' days: ':'Document expira in '+dz+' zile: ')+d.name,link:'documente'})});
+  const n=[],now=new Date(),isEN=CFG.lang==='en';
   // Deadlines — auto-generate next recurring if current is overdue
-  const terms=await ga('deadlines');
-  await autoAdvanceRecurring(terms);
-  terms.forEach(t=>{if(!t.due_date||t.status==='trimis'||t.status==='finalizat'||t._isTemplate)return;const dl=parseDate(t.due_date);if(!dl)return;const diff=dl-_t0;const dz=Math.round(diff/86400000);
-    if(diff<0)n.push({icon:icoDot('alarm'),text:(isEN?'Deadline overdue: ':'Termen depasit: ')+t.name,link:'termene',urgent:true,_dlId:t.id,_parent:t._parentName||'',_due:t.due_date});
-    else if(diff<=ms7)n.push({icon:icoDot('warn'),text:(isEN?'Deadline in '+dz+' days: ':'Termen in '+dz+' zile: ')+t.name,link:'termene',urgent:true,_dlId:t.id});
-    else if(diff<=ms30)n.push({icon:icoDot('warn'),text:(isEN?'Deadline in '+dz+' days: ':'Termen in '+dz+' zile: ')+t.name,link:'termene',_dlId:t.id})});
+  await autoAdvanceRecurring(await ga('deadlines'));
+  // 1.4 (alarms.js) - documente, termene, masuri de focar, alerte XDR neraportate, avize de biocid; treptele si amanarile se fac la afisare
+  n.push(...almCollect({docs:await ga('documents'),deadlines:await ga('deadlines'),outbreaks:await ga('outbreaks'),reg:await ga('ipc_registry')},CFG.biocide_products,isEN));
   // SPC focar alerts
-  if(A._spcData&&A._dashChartData){const spc=A._spcData,ibm=A._dashChartData.ibm;
-    ibm.forEach((v,i)=>{if(v>spc.ucl){const msg=T('spc_focar_alert').replace('{m}',MO[i]).replace('{v}',v).replace('{u}',spc.ucl);
-      n.push({icon:icoDot('alarm'),text:msg,link:'dashboard',urgent:true})}});}
-  // Biocide avize expirate
-  if(typeof getBioExpiredAvize==='function'){
-    var bioExp=getBioExpiredAvize();
-    bioExp.forEach(function(b){
-      if(b.status==='expired')n.push({icon:ico('triangle-alert','solo'),text:(isEN?'Expired biocide permit: ':'Aviz biocid expirat: ')+b.product+' ('+b.aviz+')',link:'biocide',urgent:true});
-      else n.push({icon:icoDot('warn'),text:(isEN?'Biocide permit expiring: ':'Aviz biocid expira: ')+b.product+' ('+b.aviz+') — '+b.date,link:'biocide'});
-    });
-  }
+  if(A._spcData&&A._dashChartData){const spc=A._spcData,ibm=A._dashChartData.ibm,y=A._dashChartData.y;
+    ibm.forEach((v,i)=>{if(v>spc.ucl)n.push({kind:'spc',icon:'activity',title:T('spc_focar_alert').replace('{m}',MO[i]).replace('{v}',v).replace('{u}',spc.ucl),state:isEN?'above the control limit':'peste limita de control',sub:String(y),days:null,key:ALM_KEY.spc(y,i+1),act:'open',y:y})})}
   // Attachment folder disconnected
-  if(!_attDirHandle&&CFG.att_dir_name){
-    n.push({icon:ico('paperclip','solo'),text:(isEN?'Attachment folder disconnected: ':'Folder atasamente deconectat: ')+CFG.att_dir_name+(isEN?'. Go to Config to reconnect.':'. Mergi la Configurare pentru reconectare.'),link:'config',cfgTab:'date'});
-  }
+  if(!_attDirHandle&&CFG.att_dir_name)n.push({icon:'paperclip',text:(isEN?'Attachment folder disconnected: ':'Folder atasamente deconectat: ')+CFG.att_dir_name,sub:isEN?'Reconnect it in Settings':'Se reconecteaza din Configurare',link:'config'});
   // Backup
-  if(CFG.last_backup){const lb=new Date(CFG.last_backup);const diff=now-lb;
-    if(diff>=(CFG.backup_interval_days||7)*86400000)n.push({icon:ico('save','solo'),text:(isEN?'No backup for '+Math.ceil(diff/86400000)+' days. Go to Settings → Files & Backup':'Nu ai facut backup de '+Math.ceil(diff/86400000)+' zile. Mergi la Configurare \u2192 Fisiere si backup'),link:'config',cfgTab:'date'})}
-  else n.push({icon:ico('save','solo'),text:(isEN?'No backup created yet':'Nu ai facut niciun backup'),link:'config'});
+  const lb=CFG.last_backup?new Date(CFG.last_backup):null,bd=lb?Math.ceil((now-lb)/86400000):0;
+  if(!lb)n.push({icon:'save',bkp:1,text:isEN?'No backup created yet':'Nu ai facut niciun backup',sub:_fileHandle?'':isEN?'The data are only on this computer':'Datele sunt doar pe calculatorul acesta',link:'config'});
+  else if(now-lb>=(CFG.backup_interval_days||7)*86400000)n.push({icon:'save',bkp:1,text:isEN?'No backup for '+bd+' days':'Nu ai facut backup de '+roNum(bd,'zile','zi'),sub:(isEN?'The last one: ':'Ultimul: ')+fmtDate(dateISO(lb)),link:'config'});
   // Preserve sync notifications from auto-poll
-  if(A.notifications&&A.notifications.length){
-    A.notifications.forEach(function(ni){if(ni.link==='sync_details')n.unshift(ni)});
-  }
-  // 1.0 G5-d: termenele depasite ale aceluiasi sablon, un singur rand (dashAlarmRows); clopotelul numara randurile listei
-  A.notifications=(typeof dashAlarmRows==='function')?dashAlarmRows(n,isEN):n;updateNotifBadge()}
+  A.notifications=(A.notifications||[]).filter(ni=>ni.link==='sync_details').concat(n);updateNotifBadge()}
 async function autoAdvanceRecurring(terms){
   const now=new Date();
   for(const t of terms){
@@ -422,30 +448,10 @@ async function autoAdvanceRecurring(terms){
     }
   }
 }
+// 1.4: clopotelul numara alarmele de acum, fara cele amanate; lista (alarms.js) se reface daca e deschisa
 function updateNotifBadge(){
-  const badge=document.getElementById('notif-badge');const cnt=A.notifications.length;
-  badge.textContent=cnt;badge.style.display=cnt>0?'flex':'none'}
-function toggleNotif(){
-  const dd=document.getElementById('notif-dd');dd.classList.toggle('sh');
-  if(!dd.classList.contains('sh'))return;
-  const n=A.notifications;
-  const isEN=CFG.lang==='en';
-  let h='<div class="notif-dd-h"><span>'+(isEN?'Notifications':'Notificari')+' ('+n.length+')</span>'+(n.length?'<button onclick="clearNotif()">'+(isEN?'Mark all read':'Marcheaza citite')+'</button>':'')+'</div>';
-  // 1.0 G5 (3a, verificarea Fable): textul notificarii trece prin esc() la afisare. Contine nume scrise de utilizator (termene, documente, produse
-  // biocide, avize, folderul de atasamente, sablonul din randurile grupate), care ajung si prin fisierul de sincronizare; pana aici clopotelul le
-  // scria ca HTML („Probe <b id="xss1">bold</b>” iesea ingrosat si #xss1 exista in pagina). Niciun text de notificare nu contine HTML voit.
-  if(!n.length){h+='<div class="notif-empty">'+(isEN?'No notifications':'Nicio notificare')+'</div>'}
-  else{n.forEach(function(ni,idx){
-    if(ni.link==='sync_details'){
-      var ago=ni._time?_timeAgo(ni._time):'';
-      h+='<div class="notif-item" onclick="showSyncDetails('+idx+');toggleNotif()"><span class="ni-icon">'+icoText(ni.icon)+'</span> '+esc(ni.text)+(ago?' <span class="ntd-fs11-ctxtL">('+ago+')</span>':'')+'<span class="ni-link">'+(isEN?'Details':'Detalii')+' &#8594;</span></div>';
-    } else {
-      var notifNav=ni._dlId!=null?'_calNavToEvent('+_jsArg(ni.link)+','+_jsArg(ni._dlId)+')':'nav('+_jsArg(ni.link)+')';
-      h+='<div class="notif-item" onclick="'+notifNav+';toggleNotif()"><span class="ni-icon">'+icoText(ni.icon)+'</span> '+esc(ni.text)+'<span class="ni-link">'+(isEN?'Open':'Deschide')+' &#8594;</span></div>';
-    }
-  })}
-  dd.innerHTML=h}
-function clearNotif(){A.notifications=[];A._notifDismissedAt=Date.now();localStorage.setItem(LSP+'notif_dismissed',A._notifDismissedAt);updateNotifBadge();document.getElementById('notif-dd').classList.remove('sh')}
+  const badge=document.getElementById('notif-badge'),cnt=almBadge();
+  badge.textContent=cnt;badge.style.display=cnt>0?'flex':'none';almDraw()}
 
 // ═══════════════════════════════════════════════════════════════
 // 5A.3 — PRINT DASHBOARD
@@ -550,7 +556,7 @@ function _sbGroupsInit(){
 //  - coloana in care TOATE celulele sunt numere (cu %, ‰, kg, lei, EUR) sau „—” primeste clasa .num:
 //    aliniere la dreapta si cifre de aceeasi latime, deci coloanele se compara dintr-o privire;
 //    datele calendaristice (13.05.2026) NU sunt numere aici;
-//  - tabelele lungi (>= 40 de randuri) isi pastreaza antetul la derulare (.dt-stick / .dt-box);
+//  - tabelele mai inalte decat ecranul isi pastreaza antetul la derulare (.dt-stick / .dt-box);
 //  - un tabel care continua spre dreapta are marginea estompata (.x-more) pana e derulat la capat;
 //  - un antet taiat cu „…” primeste numele intreg la trecerea mouse-ului.
 // Nu schimba continutul si nici handler-ele: doar clase, atribute title si un ascultator de derulare.
@@ -558,15 +564,31 @@ var _DTX_NUM=/^[-+−]?\d[\d.,\s]*(\s?(%|‰|kg|g|mg|ml|UI|lei|EUR|€))?$/,_DTX
 // 0.33 - butoanele de pe rand cu un emoji ramas (plasa pentru codul vechi): emoji-ul se cauta dupa codul Unicode in EMOJI_ICO
 // (icons.js), deci aici nu sta niciun emoji; desenul e cel Lucide, ca peste tot.
 var _DTX_TITLE={'pencil':'btn_edit','trash-2':'btn_delete'};
-// Antet fix in tabelele lungi. Cand tabelul incape in latime, containerul lui cu derulare laterala devine vizibil
-// (.dtx-novf) si antetul se lipeste sub bara de sus a paginii; derularea ramane a paginii, fara o a doua bara.
-// Doar cand tabelul e mai lat decat pagina primeste o cutie proprie de derulare (.dt-box), cu antetul lipit in ea.
+// Antet fix: orice tabel mai inalt decat ecranul (1.4; pana atunci doar de la 40 de randuri, deci un audit cu 26 de randuri sau matricea
+// antibiogramei isi pierdeau antetul). Cand tabelul incape in latime, containerele lui cu derulare laterala devin vizibile (.dtx-novf) si
+// antetul se lipeste sub bara de sus a paginii; derularea ramane a paginii, fara o a doua bara. Doar cand tabelul e mai lat decat pagina
+// primeste o cutie proprie de derulare (.dt-box), cu antetul lipit in ea; pe telefon, unde o cutie in pagina incurca derularea, tot de la 40.
+// In dialoguri, ca pana acum: derularea e a dialogului.
 function _dtxStick(t,nRows){
-  if(nRows<40)return;
-  var w=t.parentElement;if(!w)return;
-  var cs=getComputedStyle(w),scr=w.classList.contains('dtx-novf')||w.classList.contains('dt-box')||cs.overflowX==='auto'||cs.overflowX==='scroll';
-  if(scr){var fits=t.offsetWidth<=w.clientWidth+1;w.classList.toggle('dtx-novf',fits);w.classList.toggle('dt-box',!fits)}
-  var win=!scr||w.classList.contains('dtx-novf');
+  var w=t.parentElement;if(!w||!t.offsetHeight)return;   // un tabel dintr-un card pliat nu are inca marime: se masoara la deschiderea cardului
+  var dlg=!!t.closest('#mdc'),tb=document.querySelector('.tb'),win=dlg?nRows>=40:nRows>=40||t.offsetHeight>window.innerHeight-(tb?tb.offsetHeight:56)-40;
+  var box=null,up=[];
+  for(var p=w;win&&p&&p.id!=='app-mn'&&p.id!=='mdc';p=p.parentElement){
+    var ov=getComputedStyle(p).overflowX,own=p.classList.contains('dtx-novf')||p.classList.contains('dt-box');
+    if(ov==='hidden'&&!p.classList.contains('pn'))win=false;   // o zona pliabila taie antetul lipit
+    if(!own&&ov!=='auto'&&ov!=='scroll')continue;
+    // o cutie cu inaltime maxima proprie isi pastreaza derularea si antetul lipit in ea: facuta vizibila, randurile de sub limita ei ar fi taiate
+    if(!own)p._dtxMh=parseFloat(getComputedStyle(p).maxHeight)||0;
+    if(p._dtxMh&&t.offsetHeight>p._dtxMh){if(p===w)box=p;win=false;continue}
+    var cs=getComputedStyle(p),room=p.clientWidth-(parseFloat(cs.paddingLeft)||0)-(parseFloat(cs.paddingRight)||0);   // fara marginile interioare: un tabel cat cutia cu tot cu ele iesea taiat in dreapta
+    if(t.offsetWidth<=room+1){up.push(p);continue}
+    if(p===w&&(nRows>=40||(window.innerWidth>768&&t.offsetHeight>p.scrollHeight*.7)))box=p;
+    win=false;
+  }
+  if(!win&&!box)up=[];
+  w.classList.toggle('dt-box',!!box);
+  if(!up.length)w.classList.remove('dtx-novf');
+  up.forEach(function(p){p.classList.add('dtx-novf')});
   t.classList.toggle('dt-stick',win);
   if(win){var pn=t.closest('.pn');if(pn)pn.classList.add('dtx-clip')}
 }
@@ -574,6 +596,8 @@ function _dtxMore(box){var m=box.scrollLeft+box.clientWidth<box.scrollWidth-2;bo
 function _dtEnhance(root){
   root=root||document;
   var tb=document.querySelector('.tb');if(tb)document.documentElement.style.setProperty('--tbh',tb.offsetHeight+'px');
+  // 1.4 - si matricele (antibiograma, Autocontrolul) isi pastreaza antetul; restul imbunatatirilor sunt ale tabelelor .dt
+  root.querySelectorAll('.abg-matrix,.ac-matrix table').forEach(function(t){if(t.tHead&&t.tBodies[0]&&t.offsetParent)_dtxStick(t,t.tBodies[0].rows.length)});
   root.querySelectorAll('table.dt').forEach(function(t){
     var body=t.tBodies[0];if(!body)return;
     var rows=[].slice.call(body.rows),sig=rows.length+':'+(body.textContent||'').length;
@@ -633,6 +657,8 @@ function _dtxSchedule(){if(_dtxPending)return;_dtxPending=1;requestAnimationFram
     var o=new MutationObserver(_dtxSchedule);
     ['app-mn','mdc'].forEach(function(id){var el=document.getElementById(id);if(el)o.observe(el,{childList:true,subtree:true})});
     window.addEventListener('resize',_dtxSchedule);
+    // latimea paginii se schimba animat (.mn: meniul care apare sau se strange), deci se masoara inca o data la sfarsit
+    var mn=document.querySelector('.mn');if(mn)mn.addEventListener('transitionend',function(e){if(e.target===mn)_dtxSchedule()});
   }
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
 })();

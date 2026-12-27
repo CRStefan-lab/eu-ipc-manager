@@ -95,10 +95,12 @@ const AUDIT_ITEMS={
   ],
   sterilizare:[
     // Section A: Procesul de sterilizare
+    // Controlul biologic (decizia userului, 23.12.2026; pana la 1.3 „saptamanal”): Ord. MS 1761/2021, Anexa 4, pct. 2 lit. B lit. c): „zilnic, cu
+    // indicator biologic (ISO 11138-1-8), în prima şarjă pentru autoclavele din staţiile de sterilizare”
     {text_ro:'Autoclavele sunt verificate tehnic si au buletin metrologic valid',text_en:'Autoclaves are technically verified with valid metrological certificate',ref:COUNTRY.regulations.mainOrder,section:'A'},
     {text_ro:'Testele Bowie-Dick se efectueaza zilnic',text_en:'Bowie-Dick tests are performed daily',ref:COUNTRY.regulations.mainOrder,section:'A'},
     {text_ro:'Indicatorii chimici sunt utilizati pe fiecare pachet',text_en:'Chemical indicators are used on every package',ref:COUNTRY.regulations.mainOrder,section:'A'},
-    {text_ro:'Controlul biologic se efectueaza saptamanal',text_en:'Biological control is performed weekly',ref:COUNTRY.regulations.mainOrder,section:'A'},
+    {text_ro:'Controlul biologic se efectueaza zilnic, la prima sarja',text_en:'Biological control is performed daily, in the first load',ref:COUNTRY.regulations.mainOrder,section:'A'},
     {text_ro:'Parametrii ciclului sunt inregistrati si verificati',text_en:'Cycle parameters are recorded and verified',ref:COUNTRY.regulations.mainOrder,section:'A'},
     {text_ro:'Materialele sterile sunt depozitate corect',text_en:'Sterile materials are stored correctly',ref:COUNTRY.regulations.mainOrder,section:'A'},
     {text_ro:'Termenul de valabilitate a sterilizarii este respectat',text_en:'Sterilisation expiry date is respected',ref:COUNTRY.regulations.mainOrder,section:'A'},
@@ -112,6 +114,8 @@ const AUDIT_ITEMS={
     {text_ro:'Personalul are instruire specifica documentata',text_en:'Staff has documented specific training',ref:COUNTRY.regulations.mainOrder,section:'B'}
   ],
   preoperator:[
+    // Antibioticoprofilaxia (decizia userului, 23.12.2026; pana la 1.3 „30-60 min”): ghidul OMS SSI 2018, in cele 120 de minute dinaintea inciziei,
+    // dupa timpul de injumatatire al antibioticului; aceeasi regula ca hii_ssi_3 si ca protocolul din dosar (dosar_doc.js)
     {text_ro:'Pacientul face baie/dus cu sapun sau antiseptic inainte de interventie',text_en:'The patient bathes or showers with soap or antiseptic before surgery',ref:'OMS SSI 2018',section:'Pregatirea pacientului'},
     {text_ro:'Pregatirea preoperatorie a pielii pacientului este conforma',text_en:'Preoperative skin preparation of the patient is compliant',ref:'OMS SSI 2018',section:'Pregatirea pacientului'},
     {text_ro:'Antisepticul cutanat este pe baza de alcool cu clorhexidina, acolo unde nu e contraindicat',text_en:'Skin antisepsis uses alcohol-based chlorhexidine where not contraindicated',ref:'OMS SSI 2018',section:'Pregatirea pacientului'},
@@ -119,7 +123,7 @@ const AUDIT_ITEMS={
     {text_ro:'Tunderea (nu barbieritul) zonei operatorii — daca este necesar',text_en:'Clipping, not shaving, of the operative site — only if necessary',ref:'OMS SSI 2018',section:'Pregatirea pacientului'},
     {text_ro:'Glicemia perioperatorie este controlata la pacientii diabetici si nediabetici',text_en:'Perioperative glycaemia is controlled in diabetic and non-diabetic patients',ref:'OMS SSI 2018',section:'Pregatirea pacientului'},
     {text_ro:'Normotermia este mentinuta pe durata interventiei',text_en:'Normothermia is maintained throughout the procedure',ref:'OMS SSI 2018',section:'Pregatirea pacientului'},
-    {text_ro:'Antibioticoprofilaxia administrata in intervalul corect (30-60 min)',text_en:'Antibiotic prophylaxis given in the correct window (30-60 min)',ref:'OMS SSI 2018',section:'Antibioticoprofilaxie'},
+    {text_ro:'Antibioticoprofilaxia administrata in cele 120 de minute dinaintea inciziei',text_en:'Antibiotic prophylaxis given within the 120 minutes before incision',ref:'OMS SSI 2018',section:'Antibioticoprofilaxie'},
     {text_ro:'Alegerea antibioticului respecta protocolul local pentru tipul de interventie',text_en:'Antibiotic choice follows the local protocol for the procedure type',ref:'OMS SSI 2018',section:'Antibioticoprofilaxie'},
     {text_ro:'Profilaxia NU se prelungeste postoperator peste intervalul recomandat',text_en:'Prophylaxis is not extended postoperatively beyond the recommended window',ref:'OMS SSI 2018',section:'Antibioticoprofilaxie'},
     {text_ro:'Se administreaza doza suplimentara la interventii prelungite sau cu pierdere mare de sange',text_en:'A redose is given for prolonged procedures or major blood loss',ref:'CDC SSI 2017',section:'Antibioticoprofilaxie'},
@@ -663,42 +667,69 @@ function _nccLabel(mid){var n=NCC_MOM[mid];return n?((CFG.lang==='en')?n.en:n.ro
 // 1.2 (povestea pe pagini, 19.12.2026) - in locul cardurilor Total / Conformitate medie / Neconformitati / Sectii auditate: conformitatea medie
 // (aceeasi medie a lui compliance_pct ca pana acum) fata de aceleasi luni din anul trecut (luna auditului din data, altfel din trimestru),
 // categoriile cele mai slabe, auditurile sub 80 % (pragul starii de pana acum), cel mai bun rezultat. Numele unei categorii filtreaza lista.
+// sectia unui audit (text): lista sectiilor, cand auditul are mai multe
+// Sectiile unui audit, ca lista de id-uri: un audit agregat are mai multe (r.sections; in r.section sta textul „ATI, Neurologie”), celelalte una.
+// Numararea sectiilor auditate si listele pe sectii trec pe aici, altfel „ATI, Neurologie” ar fi inca o sectie.
+function _audSecIds(r){return (Array.isArray(r.sections)&&r.sections.length)?r.sections.map(function(s){return s&&typeof s==='object'?s.id||s.name:s}).filter(Boolean):(r.section?[r.section]:[])}
+function _audSecCount(l){var m={};(l||[]).forEach(function(r){new Set(_audSecIds(r)).forEach(function(k){m[k]=(m[k]||0)+1})});return m}
+function _audSecLabel(r){return (Array.isArray(r.sections)&&r.sections.length)?r.sections.map(function(s){return s&&(s.name||rSec(s.id))}).filter(Boolean).join(', '):rSec(r.section)}
 function _audMonth(r){var m=+(String(r.date||'').slice(5,7));return m||(+r.quarter?3*(+r.quarter):0)}
+// 1.4: perioada mediei e a auditurilor cu procent. Un audit fara procent facut dupa ultimul cu procent ar aduna luni in plus in media anului trecut.
+// _audAvgMonth = ultima luna cu un audit cu procent (fara niciunul: ultima luna cu audit); _audUpTo = auditurile din lunile 1..m.
+function _audAvgMonth(l){var top=function(x){return x.reduce(function(a,r){return Math.max(a,_audMonth(r))},0)},s=(l||[]).filter(function(r){return audPct(r)!==null});return top(s.length?s:(l||[]))}
+function _audUpTo(l,m){return (l||[]).filter(function(r){var k=_audMonth(r);return k>=1&&k<=m})}
 async function _audStoryHTML(allData,isEN){
   var E=isEN,y=A.year,mx=0;allData.forEach(function(r){var m=_audMonth(r);if(m>mx)mx=m});mx=mx||12;
-  var prevAll=(await ga('audits')).filter(function(r){return r.year===y-1}),prev=prevAll.filter(function(r){var m=_audMonth(r);return m>=1&&m<=mx});
-  var per=periodLabel(1,mx)+' '+y,perP=periodLabel(1,mx)+' '+(y-1);
-  var avg=function(l){return l.length?Math.round(l.reduce(function(s,r){return s+(r.compliance_pct||0)},0)/l.length*10)/10:null};
+  var prevAll=(await ga('audits')).filter(function(r){return r.year===y-1}),prev=_audUpTo(prevAll,mx),mxA=_audAvgMonth(allData)||mx;
+  var per=periodLabel(1,mx)+' '+y,perP=periodLabel(1,mx)+' '+(y-1),perA=periodLabel(1,mxA)+' ';
+  var avg=function(l){var v=audAvg(l);return v===null?null:Math.round(v*10)/10},nP=audPctList(allData).length;   // 1.4: doar auditurile cu procent (audPct)
   var nc=function(l){return l.reduce(function(s,r){return s+((r.total_items||0)-(r.conform_items||0))},0)};
-  var c=avg(allData),p=avg(prev),tr=stTrend(c,p,'pp','up',E,1),st=function(x){var k=kcState(x>=80?'ok':x>=60?'av':'al',x,1);return k===' k-ok'?'ok':k===' k-av'?'wn':k===' k-al'?'al':'b'};
+  var c=avg(allData),p=avg(_audUpTo(prevAll,mxA)),tr=stTrend(c,p,'pp','up',E,1),st=function(x){var k=kcState(x>=80?'ok':x>=60?'av':'al',x,1);return k===' k-ok'?'ok':k===' k-av'?'wn':k===' k-al'?'al':'b'};
   var pc=function(x){return fnd(x,Math.round(x*10)%10?1:0)+'%'};
   var aud=function(n){return E?n+' '+(n===1?'audit':'audits'):roNum(n,'audituri','audit')};
-  var secs=new Set(allData.map(function(r){return r.section}).filter(Boolean)).size,ncN=nc(allData);
-  var title=(E?'Average audit compliance in '+per+': ':'Conformitatea medie a auditurilor in '+per+': ')+stW(st(c),pc(c))+(tr?', '+tr.word+(tr.d?' ('+pc(p)+')':''):'');
+  var secM=_audSecCount(allData),secs=Object.keys(secM).length,ncN=nc(allData);
+  var title=c==null?(E?'No audit with a compliance percentage in '+per:'Niciun audit cu procent de conformitate in '+per):(E?'Average audit compliance in '+perA+y+': ':'Conformitatea medie a auditurilor in '+perA+y+': ')+stW(st(c),pc(c))+(tr?', '+tr.word+(tr.d?' ('+pc(p)+')':''):'');
   var P=[];
   // (1) cate audituri, in cate sectii, cu cate neconformitati
   P.push((E?'<b>'+aud(allData.length)+'</b> done':'S-au facut <b>'+aud(allData.length)+'</b>')+(secs?(E?' in '+secs+' '+(secs===1?'ward':'wards'):' in '+roNum(secs,'sectii','sectie')):'')+
-    (prevAll.length?' ('+prev.length+' in '+perP+')':'')+(ncN?(E?', with '+stW('wn',ncN+' non-compliant '+(ncN===1?'item':'items'))+' found':', cu '+stW('wn',roNum(ncN,'neconformitati','neconformitate'))+' la itemii verificati'):(E?', with '+stW('ok','no non-compliant item'):', '+stW('ok','fara nicio neconformitate')))+'.');
+    (prevAll.length?' ('+prev.length+' in '+perP+')':'')+(ncN?(E?', with '+stW('wn',ncN+' non-compliant '+(ncN===1?'item':'items'))+' found':', cu '+stW('wn',roNum(ncN,'neconformitati','neconformitate'))+' la itemii verificati'):c==null?'':(E?', with '+stW('ok','no non-compliant item'):', '+stW('ok','fara nicio neconformitate')))+'.');
   // (2) categoriile cele mai slabe (media lor), legatura = filtrul categoriei
   var cats={};allData.forEach(function(r){var k=r.audit_type||'';if(!cats[k])cats[k]=[];cats[k].push(r)});
-  var cl=Object.keys(cats).map(function(k){return [k,avg(cats[k])]}).sort(function(a,b){return a[1]-b[1]||String(_audCatName(a[0])).localeCompare(_audCatName(b[0]))});
+  var cl=Object.keys(cats).map(function(k){return [k,avg(cats[k])]}).filter(function(x){return x[1]!==null}).sort(function(a,b){return a[1]-b[1]||String(_audCatName(a[0])).localeCompare(_audCatName(b[0]))});
   var weak=cl.filter(function(x){return x[1]<100});
   if(cl.length)P.push(weak.length?(E?'The weakest categories: ':'Cele mai slabe categorii: ')+weak.slice(0,2).map(function(x){return stA('_auditFilter='+_jsArg(x[0])+';render()',esc(_audCatName(x[0])))+' ('+stW(st(x[1]),pc(x[1]))+')'}).join(E?' and ':' si ')+'.'
     :stW('ok',E?'Every category is at 100%.':'Toate categoriile sunt la 100%.'));
   // (3) auditurile sub 80 %, cu sectiile lor
-  var low=allData.filter(function(r){return (r.compliance_pct||0)<80});
-  var ls=stTop(low,function(r){return r.section});
-  P.push(low.length?stW('al',aud(low.length))+(E?(low.length===1?' was':' were')+' below 80%':(low.length===1?' a iesit':' au iesit')+' sub 80%')+
+  var low=allData.filter(function(r){var p=audPct(r);return p!==null&&p<80});
+  var lowM=_audSecCount(low),ls=Object.keys(lowM).map(function(k){return [k,lowM[k]]}).sort(function(a,b){return b[1]-a[1]||String(a[0]).localeCompare(String(b[0]))});
+  if(nP)P.push(low.length?stW('al',aud(low.length))+(E?(low.length===1?' was':' were')+' below 80%':(low.length===1?' a iesit':' au iesit')+' sub 80%')+
     (ls.length?(E?', in ':', in ')+stList(ls.map(function(x){return [rSec(x[0]),x[1]>1?x[1]:'']}),'b',E,E?['wards','ward']:['sectii','sectie']):'')+'.'
     :stW('ok',E?'No audit below 80%.':'Niciun audit sub 80%.'));
   // (4) cel mai bun rezultat (cand nu e acelasi cu cel mai slab)
   var best=cl.slice().sort(function(a,b){return b[1]-a[1]||String(_audCatName(a[0])).localeCompare(_audCatName(b[0]))})[0];
   if(best&&cl.length>1&&weak.length&&best[0]!==weak[0][0])P.push((E?'The best result: ':'Cel mai bun rezultat: ')+stW('ok',esc(_audCatName(best[0]))+' ('+pc(best[1])+')')+'.');
+  // (5) auditurile fara procent: numarate mai sus, in afara mediei
+  if(nP&&nP<allData.length)P.push(audNoPctNote(allData,E));
+  // 1.4: lista care se deschide din fiecare cifra (cifra.js)
+  var all="_auditFilter='';_auditSearch='';render()",bad=function(r){return (r.total_items||0)-(r.conform_items||0)};
+  var secMulti=allData.some(function(r){return _audSecIds(r).length>1}),secNo=allData.filter(function(r){return !_audSecIds(r).length}).length;
+  var secBars=Object.keys(secM).map(function(k){return {l:rSec(k),n:secM[k]}}).sort(function(a,b){return b.n-a.n||a.l.localeCompare(b.l)}).concat(secNo?[{l:cfNoWard(E),n:secNo,c:'soft',none:1}]:[]);
+  var row=function(r,x){var v=audPct(r),s=v===null?'':st(v);return Object.assign({go:'_editExistingAudit('+_jsArg(r.id)+')',id:r.id,a:r.date?fmtDate(r.date):r.quarter?(E?'Q':'T')+r.quarter:'',b:_audCatName(r.audit_type),s:_audSecLabel(r),d:v===null?'—':pc(v),st:s==='b'?'':s},x)};
+  var newest=allData.slice().sort(function(a,b){return _audMonth(b)-_audMonth(a)||String(b.date||'').localeCompare(String(a.date||''))}),ncL=newest.filter(function(r){return bad(r)>0}).sort(function(a,b){return bad(b)-bad(a)});
+  var allM={js:all,l:E?'Show all audits in the table':'Arata toate auditurile in tabel'};
   return stBox({title:title,paras:P,figs:[
-    {v:c!=null?pc(c):nd(),l:E?'average compliance':'conformitate medie',st:allData.length?st(c):'',sub:p!=null?pc(p)+' in '+perP:''},
-    {v:allData.length,l:E?'audits':'audituri',sub:prevAll.length?prev.length+' in '+perP:'',on:"_auditFilter='';_auditSearch='';render()"},
-    {v:ncN,l:E?'non-compliant items':'neconformitati',st:ncN?'wn':'',sub:prevAll.length?nc(prev)+' in '+perP:''},
-    {v:secs,l:E?'wards audited':'sectii auditate',sub:prevAll.length?new Set(prev.map(function(r){return r.section}).filter(Boolean)).size+' in '+perP:''}]});
+    {v:c!=null?pc(c):nd(),l:E?'average compliance':'conformitate medie',st:c!=null?st(c):'',sub:p!=null?pc(p)+' in '+perA+(y-1):'',
+      open:c!=null&&function(){return {t:cfHow(pc(c)),s:nP===1?(E?'a single audit':'un singur audit')+(nP<allData.length?(E?' with a percentage':' cu procent'):''):E?'the average of the '+aud(nP)+(nP<allData.length?' with a percentage':'')+', by category, the weakest first':'media celor '+aud(nP)+(nP<allData.length?' cu procent':'')+', pe categorii, cele mai slabe primele',
+        h:cfBars(cl.map(function(x){return {l:_audCatName(x[0]),sub:aud(audPctList(cats[x[0]]).length),n:x[1],v:pc(x[1]),c:{ok:'okf',wn:'warnf',al:'alarm'}[st(x[1])],go:'_auditFilter='+_jsArg(x[0])+';render()',R:cats[x[0]]}}),
+          {max:100,w:E?['categories','category']:['categorii','categorie'],rest:function(l){var v=avg([].concat.apply([],l.map(function(x){return x.R})));return {n:v,v:pc(v)}}})}}},
+    {v:allData.length,l:E?'audits':'audituri',sub:prevAll.length?prev.length+' in '+perP:'',
+      open:allData.length>0&&function(){return {t:aud(allData.length)+' in '+y,s:E?'the newest first':'cele mai noi primele',h:cfRows(newest.map(function(r){return row(r,{c:audPct(r)===null&&!(+r.total_items>0)?(E?'no item assessed':'niciun item evaluat'):E?(r.conform_items||0)+' of '+(r.total_items||0)+(r.total_items===1?' item compliant':' items compliant'):(r.conform_items||0)+' din '+roNum(r.total_items||0,'itemi conformi','item conform')})}),{js:all,n:allData.length})}}},
+    {v:ncN,l:E?'non-compliant items':'neconformitati',st:ncN?'wn':'',sub:prevAll.length?nc(prev)+' in '+perP:'',
+      open:ncN>0&&function(){return {t:E?ncN+' non-compliant '+(ncN===1?'item':'items'):roNum(ncN,'neconformitati','neconformitate'),s:E?'the audits with the most first':'auditurile cu cele mai multe primele',
+        h:cfRows(ncL.map(function(r){return row(r,{cl:E?'Non-compliant':'Neconforme',c:E?bad(r)+' of '+(r.total_items||0)+(r.total_items===1?' item':' items'):bad(r)+' din '+roNum(r.total_items||0,'itemi','item')})}),ncL.length>CF_ROWS&&allM)}}},
+    {v:secs,l:E?'wards audited':'sectii auditate',sub:prevAll.length?Object.keys(_audSecCount(prev)).length+' in '+perP:'',
+      open:secs>0&&function(){return {t:E?secs+' '+(secs===1?'ward':'wards')+' audited':roNum(secs,'sectii auditate','sectie auditata'),s:(E?'how many audits in each':'cate audituri in fiecare')+(secMulti?(E?'; an audit done in several wards counts in each of them':'; un audit facut in mai multe sectii e numarat la fiecare'):''),
+        h:cfBars(secBars,{w:E?['wards','ward']:['sectii','sectie'],more:allM})}}}]});
 }
 
 // ═══ MAIN PAGE RENDERER ═══
@@ -745,16 +776,16 @@ async function rAudit(el){
   if(_noAud){_catsFull=cats.filter(c=>AUD_COMMON_TYPES.indexOf(c.audit_type)>=0);_catsEmpty=cats.filter(c=>AUD_COMMON_TYPES.indexOf(c.audit_type)<0)}
   var _audCard=c=>{
     var cnt=allData.filter(r=>r.audit_type===c.id).length;
-    var avg=cnt>0?Math.round(allData.filter(r=>r.audit_type===c.id).reduce((s,r)=>s+(r.compliance_pct||0),0)/cnt):0;
+    var av=audAvg(allData.filter(r=>r.audit_type===c.id)),avg=Math.round(av);
     var clr=avg>=80?'var(--c-ok)':avg>=60?'var(--c-warn)':'var(--c-alarm)';
     // 0.33 (49, D7-A): discul spune starea (conformitatea medie, aceleasi praguri ca bara), glifa spune categoria (audit_type);
     // culoarea salvata a categoriei ramane doar punctul din coloana „Tip” si coloana din Configurare
-    var st=cnt>0?(avg>=80?'ok':avg>=60?'warn':'alarm'):'';
+    var st=av!==null?(avg>=80?'ok':avg>=60?'warn':'alarm'):'';
     return '<div class="aud-type-card" onclick="_startNewAudit('+_jsArg(c.id)+')">'+
       '<div class="aud-tc-icon">'+icoDisc(audCatIco(c.audit_type),st)+'</div>'+
       '<div class="aud-tc-name">'+esc(_audCatName(c.id))+'</div>'+
       '<div class="aud-tc-count">'+cnt+' '+T('aud_total').toLowerCase()+'</div>'+
-      (cnt>0?'<div class="aud-score-bar"><div class="aud-score-fill" style="width:'+avg+'%;background:'+clr+'"></div></div>':'')+'</div>';
+      (av!==null?'<div class="aud-score-bar"><div class="aud-score-fill" style="width:'+avg+'%;background:'+clr+'"></div></div>':'')+'</div>';
   };
   var _grid=(_catsFull.length?'<div class="aud-type-grid">'+_catsFull.map(_audCard).join('')+'</div>':'')+
     (_catsEmpty.length?'<details class="expl aud-m4_0_14" data-k="'+(_noAud?'aud_more':'aud_empty')+'"'+(explOpen(_noAud?'aud_more':'aud_empty',!_noAud&&!_catsFull.length)?' open':'')+' ontoggle="explToggle(this)"><summary class="aud-curpointer-fs12-ctxtL-p4_0">'+
@@ -770,8 +801,8 @@ async function rAudit(el){
   var hasIgm=allData.some(function(r){return r.audit_type&&_getAuditCats().some(function(c){return c.id===r.audit_type&&c.audit_type==='igm'})});
   var _newOpen=_audNewOpen===null?_noAud:_audNewOpen;
   h+='<div class="aud-dflex-g8-jcflexend-mb14">'+
-    (hasIgm?'<button class="btn bw" onclick="_showIgmReportDialog()">'+ico('trending-up')+(isEN?'Hand Hygiene Compliance Report':'Raport Complianta Igiena Mainilor')+'</button>':'')+
-    '<button class="btn bp" aria-expanded="'+_newOpen+'" onclick="_audNewToggle()">'+ico(_newOpen?'chevron-down':'plus')+(isEN?'New audit':'Audit nou')+'</button>'+
+    (hasIgm?'<button class="btn bw" onclick="_showIgmReportDialog()">'+ico('trending-up')+(isEN?'Hand hygiene report':'Raport de igiena mainilor')+'</button>':'')+
+    '<button class="btn bp" aria-expanded="'+_newOpen+'" onclick="_audNewToggle()">'+ico(_newOpen?'chevron-down':'plus')+(isEN?'Add audit':'Adauga audit')+'</button>'+
   '</div>';
   if(_newOpen)h+='<div class="aud-new-box"><div class="aud-new-h">'+(isEN?'Choose the category of the new audit':'Alege categoria auditului nou')+'</div>'+_grid+'</div>';
 
@@ -789,22 +820,22 @@ async function rAudit(el){
   if(data.length===0){
     h+=(isEN?'<div class="es"><p>No audits '+(f||q?'found with the selected filters':'for '+A.year)+'.</p>':'<div class="es"><p>Niciun audit '+(f||q?'gasit cu filtrele selectate':'pentru '+A.year)+'.</p>')+
       (_newOpen?(isEN?'<p class="aud-fs12-ctxtL-mt8">Click a card above to start a new audit.</p></div>':'<p class="aud-fs12-ctxtL-mt8">Click pe un card de mai sus pentru a incepe un audit nou.</p></div>')
-        :(isEN?'<p class="aud-fs12-ctxtL-mt8">Press “New audit” to start one.</p></div>':'<p class="aud-fs12-ctxtL-mt8">Apasa „Audit nou” ca sa incepi unul.</p></div>'));   // 1.2: cardurile sunt sub buton
+        :(isEN?'<p class="aud-fs12-ctxtL-mt8">Press “Add audit” to start one.</p></div>':'<p class="aud-fs12-ctxtL-mt8">Apasa „Adauga audit” ca sa incepi unul.</p></div>'));   // 1.2: cardurile sunt sub buton
   } else {
     h+='<table class="dt"><thead><tr><th>#</th><th>'+T('aud_data')+(isEN?'</th><th>Type</th><th>':'</th><th>Tip</th><th>')+T('aud_sectie')+'</th><th>'+T('aud_auditor')+'</th><th>'+T('aud_scor')+'</th><th>'+T('actiuni')+'</th></tr></thead><tbody>'; /* v0.7 - coloana are butoanele, nu un rezultat */
     data.forEach((r,i)=>{
-      var pct=r.compliance_pct||0;var pCls=pct>=80?'bdg-g':pct>=60?'bdg-a':'bdg-r';
+      var pct=audPct(r),pCls=pct>=80?'bdg-g':pct>=60?'bdg-a':'bdg-r';
       var catClr=_audCatColor(r.audit_type);
       // v13.96 (G-61) - auditurile IGM salveaza `section` ca nume unite cu virgula; rSec le dadea „(sters din
       // configurare)". Cand exista lista `sections`, se afiseaza numele din ea.
-      var secLbl=(Array.isArray(r.sections)&&r.sections.length)?esc(r.sections.map(function(s){return s&&(s.name||rSec(s.id))}).filter(Boolean).join(', ')):esc(rSec(r.section));
+      var secLbl=esc(_audSecLabel(r));
       h+='<tr><td>'+(i+1)+'</td><td>'+esc(fmtDate(r.date))+'</td>'+
         '<td><span class="aud-catdot4" style="background:'+esc(catClr)+'"></span>'+esc(_audCatName(r.audit_type))+'</td>'+
         '<td>'+secLbl+'</td><td>'+esc(_persName(r.auditor))+'</td>'+
-        '<td><span class="bdg '+pCls+'">'+esc(pct)+'%</span></td>'+
+        '<td>'+(pct===null?nd():'<span class="bdg '+pCls+'">'+esc(pct)+'%</span>')+'</td>'+
         '<td class="act">'+
           '<button onclick="_editExistingAudit('+_jsArg(r.id)+')" title="'+T('btn_edit')+'">&#9998;</button>'+
-          '<button onclick="_genAuditWord('+_jsArg(r.id)+')" title="Export Word">'+ico('file-text','solo')+'</button>'+
+          '<button onclick="_genAuditWord('+_jsArg(r.id)+')" title="'+(isEN?'Download report (Word)':'Descarca raportul (Word)')+'">'+ico('file-text','solo')+'</button>'+
           '<button onclick="delRec(\'audits\','+_jsArg(r.id)+')" title="'+T('btn_delete')+'">'+ico('trash-2','solo')+'</button></td></tr>';
     });
     h+='</tbody></table>';
@@ -1008,7 +1039,7 @@ async function _renderIgmAudit(el,id){
 
   // Actions (v12.58: buton fisa goala mutat in banner-ul din capul paginii)
   h+='<div class="aud-dflex-g8-mt16-fwwrap">'+
-    (isEN?'<button class="btn bp" onclick="_saveIgmAudit()">Save audit</button>':'<button class="btn bp" onclick="_saveIgmAudit()">Salveaza audit</button>')+
+    (isEN?'<button class="btn bp" onclick="_saveIgmAudit()">Save</button>':'<button class="btn bp" onclick="_saveIgmAudit()">Salveaza</button>')+
     (isEN?'<button class="btn bo" onclick="_backToList()">Cancel</button>':'<button class="btn bo" onclick="_backToList()">Anuleaza</button>')+
   '</div>';
 
@@ -1228,7 +1259,7 @@ async function _renderGenericAudit(el,id){
 
   // Actions (v12.58: buton fisa goala mutat in banner-ul din capul paginii)
   h+='<div class="aud-dflex-g8-mt16-fwwrap">'+
-    (isEN?'<button class="btn bp" onclick="_saveGenericAudit()">Save audit</button>':'<button class="btn bp" onclick="_saveGenericAudit()">Salveaza audit</button>')+
+    (isEN?'<button class="btn bp" onclick="_saveGenericAudit()">Save</button>':'<button class="btn bp" onclick="_saveGenericAudit()">Salveaza</button>')+
     (isEN?'<button class="btn bo" onclick="_backToList()">Cancel</button>':'<button class="btn bo" onclick="_backToList()">Anuleaza</button>')+
   '</div>';
 
@@ -1287,6 +1318,7 @@ function _genAddItem(sectionId){
 // singurul loc unde inca stim ca lipseste numitorul (regula „Rate si numitori" din CLAUDE.md).
 // Alternativa — sa salvam null si sa filtram in cele 13 locuri care citesc campul — ar fi
 // insemnat sa atingem tot motorul de rapoarte pentru acelasi rezultat.
+// 1.4: auditurile goale salvate inainte de aceasta garda ies acum din medii la citire (audPct / audAvg, helpers.js); garda ramane.
 function _audNeedAnswers(totalEval,unitate){
   if(totalEval>0)return false;
   alert(_Mf('Nu ai evaluat nicio {unitate}. Completeaza cel putin un raspuns inainte de a salva — altfel auditul s-ar inregistra cu 0% conformitate, ca si cum ar fi fost evaluat in intregime si picat.',{unitate:unitate}));
@@ -1383,7 +1415,7 @@ async function _renderDotareAudit(el,id){
   '</div></div>';
 
   h+='<div class="aud-dflex-g8-mt16-fwwrap">'+
-    (isEN?'<button class="btn bp" onclick="_saveDotareAudit()">Save audit</button>':'<button class="btn bp" onclick="_saveDotareAudit()">Salveaza audit</button>')+
+    (isEN?'<button class="btn bp" onclick="_saveDotareAudit()">Save</button>':'<button class="btn bp" onclick="_saveDotareAudit()">Salveaza</button>')+
     (isEN?'<button class="btn bo" onclick="_backToList()">Cancel</button>':'<button class="btn bo" onclick="_backToList()">Anuleaza</button>')+
   '</div>';
 
@@ -1496,8 +1528,8 @@ async function _renderAgregatAudit(el,id){
         var oKey=sec.id+'_'+c.id;
         var autoVal=null;
         // Auto-calc: average compliance of audits for this section and this audit type
-        var matching=allAudits.filter(a=>a.audit_type===c.id&&(a.section===sec.id||(a.sections||[]).find(s=>s.id===sec.id)));
-        if(matching.length>0)autoVal=Math.round(matching.reduce((s,a)=>s+(a.compliance_pct||0),0)/matching.length);
+        var matching=allAudits.filter(a=>audPct(a)!==null&&a.audit_type===c.id&&(a.section===sec.id||(a.sections||[]).find(s=>s.id===sec.id)));
+        if(matching.length>0)autoVal=Math.round(audAvg(matching));
         var hasOverride=_agregatData.overrides[oKey]!=null;
         var val=hasOverride?_agregatData.overrides[oKey]:autoVal;
         if(val!=null)rowVals.push(val);
@@ -1547,7 +1579,7 @@ async function _renderAgregatAudit(el,id){
   '</div></div>';
 
   h+='<div class="aud-dflex-g8-mt16-fwwrap">'+
-    (isEN?'<button class="btn bp" onclick="_saveAgregatAudit()">Save audit</button>':'<button class="btn bp" onclick="_saveAgregatAudit()">Salveaza audit</button>')+
+    (isEN?'<button class="btn bp" onclick="_saveAgregatAudit()">Save</button>':'<button class="btn bp" onclick="_saveAgregatAudit()">Salveaza</button>')+
     (isEN?'<button class="btn bo" onclick="_backToList()">Cancel</button>':'<button class="btn bo" onclick="_backToList()">Anuleaza</button>')+
   '</div>';
 
@@ -1646,7 +1678,7 @@ async function _renderCustomAudit(el,id){
   '</div></div>';
 
   h+='<div class="aud-dflex-g8-mt16-fwwrap">'+
-    (isEN?'<button class="btn bp" onclick="_saveCustomAudit()">Save audit</button>':'<button class="btn bp" onclick="_saveCustomAudit()">Salveaza audit</button>')+
+    (isEN?'<button class="btn bp" onclick="_saveCustomAudit()">Save</button>':'<button class="btn bp" onclick="_saveCustomAudit()">Salveaza</button>')+
     (isEN?'<button class="btn bo" onclick="_backToList()">Cancel</button>':'<button class="btn bo" onclick="_backToList()">Anuleaza</button>')+
   '</div>';
 
@@ -1785,7 +1817,7 @@ function _showIgmReportDialog(){
     '<div class="fg"><label>'+(isEN?'Professional category':'Categorie profesionala')+'</label><select id="igm-rpt-cat">'+catOps+'</select></div></div>'+
     '<div class="fg"><label>'+(isEN?'WHO Moment':'Moment OMS')+'</label><select id="igm-rpt-mom">'+momOps+'</select></div>',
     '<button class="btn bo" onclick="closeM()">'+(isEN?'Cancel':'Anuleaza')+'</button>'+
-    '<button class="btn bp" onclick="genIgmFilteredReport()">'+(isEN?'Generate Report':'Genereaza Raport')+'</button>');
+    '<button class="btn bp" onclick="genIgmFilteredReport()">'+(isEN?'Download report (Word)':'Descarca raportul (Word)')+'</button>');
 }
 
 async function genIgmFilteredReport(){
@@ -1932,7 +1964,7 @@ async function genAuditWordGeneric(r){
           note:(d.lipsa?(isEN?'missing':'lipseste'):(isEN?[d.p?'present':'',d.f?'functional':'',d.c?'clean':'',d.a?'accessible':'']:[d.p?'prezent':'',d.f?'functional':'',d.c?'curat':'',d.a?'accesibil':'']).filter(Boolean).join(', '))+(d.obs?' — '+d.obs:'')})})});
     }
     var tW=[500,4000,1200,800,800,800,2000];
-    var headCells=[T('aud_nr_crt'),T('aud_element'),T('aud_referinta'),'C','NC','N/A',T('aud_nota')];
+    var headCells=[T('aud_nr_crt'),T('aud_element'),T('aud_referinta'),'C','NC','N/A',T('aud_nota')],_p=audPct(r);
     var rows=[wTblHead(headCells,tW)];
     items.forEach((it,i)=>{
       var txt=_audItemText(it,CFG.lang==='en');
@@ -1952,7 +1984,7 @@ async function genAuditWordGeneric(r){
       wH2(isEN?'COMPLIANCE SCORE':'SCOR CONFORMITATE'),
       wP((isEN?'Total items assessed: ':'Total itemi evaluati: ')+(r.total_items||0),{bold:true}),
       wP((isEN?'Compliant: ':'Conformi: ')+(r.conform_items||0),{bold:true,color:palDoc('ok')}),
-      wP((isEN?'Score: ':'Scor: ')+fnr(r.compliance_pct||0,1)+'%',{bold:true,size:24,color:(r.compliance_pct||0)>=80?palDoc('ok'):(r.compliance_pct||0)>=60?palDoc('warn-ink'):palDoc('alarm')}),
+      wP((isEN?'Score: ':'Scor: ')+(_p===null?'—':fnr(_p,1)+'%'),Object.assign({bold:true,size:24},_p===null?{}:{color:_p>=80?palDoc('ok'):_p>=60?palDoc('warn-ink'):palDoc('alarm')})),
       ...(r.observations?[wH2(isEN?'OBSERVATIONS':'OBSERVATII'),wP(r.observations)]:[]),
       ...(r.recommendations?[wH2(isEN?'RECOMMENDATIONS':'RECOMANDARI'),wP(r.recommendations)]:[]),
       ...(r.measures?[wH2(isEN?'CORRECTIVE ACTIONS':'MASURI CORECTIVE'),wP(r.measures),wP((isEN?'Deadline: ':'Termen: ')+fmtDate(r.measure_deadline)),wP((isEN?'Responsible: ':'Responsabil: ')+(r.measure_responsible||'—'))]:[]),
@@ -2001,7 +2033,7 @@ async function genAuditWordAgregat(r){
       wH1(isEN?'COMPLIANCE MATRIX':'MATRICE CONFORMITATE'),
       new Table({rows:rows,width:{size:11000,type:WidthType.DXA}}),
       wSp(100),
-      wH2((isEN?'OVERALL SCORE: ':'SCOR GENERAL: ')+fnr(r.compliance_pct||0,1)+'%'),
+      wH2((isEN?'OVERALL SCORE: ':'SCOR GENERAL: ')+(audPct(r)===null?'—':fnr(audPct(r),1)+'%')),
       ...(r.conclusions?[wH2(isEN?'CONCLUSIONS':'CONCLUZII'),wP(r.conclusions)]:[]),
       ...wSigBlock()
     ];
@@ -2288,7 +2320,7 @@ async function _renderFoAudit(el,id){
     '<div class="fg"><label>'+T('aud_responsabil')+'</label><input id="f-fo-resp" value="'+esc(r.measure_responsible||'')+'"></div></div></div></div>';
 
   h+='<div class="aud-dflex-g8-mt16-fwwrap">'+
-    '<button class="btn bp" onclick="_saveFoAudit()">'+(isEN?'Save audit':'Salveaza audit')+'</button>'+
+    '<button class="btn bp" onclick="_saveFoAudit()">'+(isEN?'Save':'Salveaza')+'</button>'+
     '<button class="btn bo" onclick="_backToList()">'+T('btn_cancel')+'</button></div>';
 
   el.innerHTML=h;

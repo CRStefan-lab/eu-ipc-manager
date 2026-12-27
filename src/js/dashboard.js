@@ -15,8 +15,8 @@ async function rDash(el){
   // Urgent items: expired docs + overdue deadlines
   // v13.12 - parseDate robust (records vechi cu format ISO complet, RO, timestamp ms ar fi pierdut altfel)
   const urgentItems=[];
-  docs.forEach(d=>{if(!d.date_expiry)return;var dt=parseDate(d.date_expiry);if(dt&&dt<_today0)urgentItems.push({icon:icoDot('alarm'),text:d.name,link:'documente',kind:'doc'})});
-  dls.forEach(d=>{if(!d.due_date)return;if(d.status==='trimis'||d.status==='finalizat')return;var dt=parseDate(d.due_date);if(dt&&dt<_today0)urgentItems.push({icon:icoDot('alarm'),text:d.name,link:'termene',_dlId:d.id,_parent:d._parentName||'',_due:d.due_date,kind:'dl'})});
+  docs.forEach(d=>{if(!d.date_expiry)return;var dt=parseDate(d.date_expiry);if(dt&&dt<_today0)urgentItems.push({icon:icoDot('alarm'),text:d.name,link:'documente',kind:'doc',_keys:[ALM_KEY.doc(d)]})});
+  dls.forEach(d=>{if(!d.due_date)return;if(d.status==='trimis'||d.status==='finalizat')return;var dt=parseDate(d.due_date);if(dt&&dt<_today0)urgentItems.push({icon:icoDot('alarm'),text:d.name,link:'termene',_dlId:d.id,_parent:d._parentName||'',_due:d.due_date,kind:'dl',_keys:[ALM_KEY.dl(d)]})});
   // v12.83: alerte expirare avize biocide (expirat sau expira in urmatoarele 30 zile)
   // 1.0 G5 (3a): numele produsului fara esc() aici — caseta scrie tot randul prin esc(u.text); dublat, „A & B” iesea „A &amp; B”
   // 1.0+ J2a - starea avizului din bioAvizState (biocide.js), aceeasi ca pe pagina Biocide si in clopotel; aici rezultatul nu se schimba
@@ -25,8 +25,8 @@ async function rDash(el){
     var latest=bioAvizLatest(p.avize);
     if(!latest||!latest.date_expiry)return;
     var st=bioAvizState(latest.date_expiry);if(!st)return;
-    if(st==='expired')urgentItems.push({icon:icoDot('alarm'),text:(p.name||'')+' ('+fmtDate(latest.date_expiry)+')',link:'biocide',kind:'bioExp'});
-    else if(st==='soon')urgentItems.push({icon:icoDot('warn'),text:(p.name||'')+' ('+fmtDate(latest.date_expiry)+')',link:'biocide',kind:'bioSoon'});
+    if(st==='expired')urgentItems.push({icon:icoDot('alarm'),text:(p.name||'')+' ('+fmtDate(latest.date_expiry)+')',link:'biocide',kind:'bioExp',_keys:[ALM_KEY.bio(p,latest)]});
+    else if(st==='soon')urgentItems.push({icon:icoDot('warn'),text:(p.name||'')+' ('+fmtDate(latest.date_expiry)+')',link:'biocide',kind:'bioSoon',_keys:[ALM_KEY.bio(p,latest)]});
   });
 
   let h='<div class="print-header"></div>';
@@ -51,6 +51,8 @@ async function rDash(el){
   '</button>')+
   // 0.34 (50) - comutatorul vederilor; handlerul se numeste dashOrder (captura apasa orice onclick cu „tab” / „view”)
   '<span class="dash-view-sw">'+tabBar([{id:'azi',label:isEN?'Today':'Astazi',onclick:"dashOrder('azi')"},{id:'situatia',label:isEN?'Overview':'Situatia',onclick:"dashOrder('situatia')"},{id:'sectie',label:isEN?'By ward':'Pe sectie',onclick:"dashOrder('sectie')"}],dashView(),'pill','tb-inline')+'</span>'+
+  // 1.4: anul din bara de sus pe tot ecranul, de aratat in sedinta (an_scurt.js)
+  (dashView()==='situatia'?'<button id="ys-open" class="btn bo" onclick="anScurtOpen()">'+ico('play')+(isEN?'The year in brief':'Anul pe scurt')+'</button>':'')+
   '</div>';
   h+='<div id="dash-cfg-panel" class="dash-cfg-panel">';
   _dwGroups.forEach(g=>{
@@ -91,7 +93,7 @@ async function rDash(el){
   _cut('activity');
   // 1.3 - „Situatia” = povestea, doua grafice si tabelul indicatorilor (dash_situatia.js); datele se citesc doar in vederea deschisa
   if(dashView()==='situatia')S.sit=await dashSitHTML(y,isEN);
-  let _az=null;if(dashView()==='azi'){_az=azSections(await dashTodoRows(y,isEN),urgentRows,y,isEN,new Date(),_dw);S.azHero=_az.azHero;S.alerts=_az.alerts;S.todo=_az.todo}
+  let _az=null;if(dashView()==='azi'){_az=azSections(await dashTodoRows(y,isEN),urgentRows,y,isEN,new Date(),_dw);S.azHero=_az.azHero;S.alerts=_az.alerts;S.todo=_az.todo;S.absent=await abSection(isEN,new Date(),_dw)}   // absent: dash_absent.js
   if(dashView()==='sectie')S.sectie=await dashSecHTML(y,isEN);
   h=_pre+dashSectionOrder(dashView()).map(k=>S[k]||'').join('');
   el.innerHTML=h;
@@ -107,8 +109,7 @@ async function rDash(el){
 // 1.0 G5-d (planul §11, punctul 4) - alarmele: instantele depasite ale aceluiasi sablon (`_parent` = `_parentName`, cel putin doua)
 // devin un singur rand „<sablon> — N depasite (cel mai vechi: ZZ.LL.AAAA)”, pus in locul primei instante, cu legatura spre cea mai veche
 // (Termene deschide grupul sablonului si o evidentiaza). Un termen fara sablon, o singura instanta, documentele si avizele raman randuri proprii.
-// Aceeasi functie pentru caseta de alarme a dashboard-ului si pentru clopotel (ui.js), deci clopotelul numara randurile listei: un sablon
-// cu N termene depasite conteaza o data. Pura: elementele {text, link, _dlId, _parent, _due, …}.
+// Clopotelul grupeaza la fel (almGroup, alarms.js) si numara randurile: un sablon cu N termene depasite conteaza o data. Pura: elementele {text, link, _dlId, _parent, _due, …}.
 function dashAlarmRows(items,isEN){
   var by={};(items||[]).forEach(function(u){if(u&&u._parent)(by[u._parent]=by[u._parent]||[]).push(u)});
   var done={},out=[];
@@ -117,7 +118,7 @@ function dashAlarmRows(items,isEN){
     if(!g||g.length<2){out.push(u);return}
     if(done[u._parent])return;done[u._parent]=true;
     var old=g.slice().sort(function(a,b){return String(a._due||'')<String(b._due||'')?-1:String(a._due||'')>String(b._due||'')?1:0})[0];
-    out.push({icon:u.icon,link:u.link,urgent:u.urgent,kind:u.kind,_dlId:old._dlId,_parent:u._parent,_group:g.length,
+    out.push({icon:u.icon,link:u.link,urgent:u.urgent,kind:u.kind,_dlId:old._dlId,_parent:u._parent,_group:g.length,_keys:g.flatMap(function(x){return x._keys||[]}),
       text:u._parent+' — '+g.length+(isEN?' overdue (oldest: ':' depasite (cel mai vechi: ')+fmtDate(old._due)+')'});
   });
   return out;
@@ -227,9 +228,9 @@ function dashStartHTML(st,isEN){
     a:isEN?'Settings → Wards':'Configurare → Sectii',go:'secs'});
   steps.push({k:'stats',ok:st.stats,t:isEN?'Hospital statistics: patient-days and discharges by month (the denominator of every rate).':'Statisticile spitalului: om-zilele si externatii pe luni (numitorul tuturor ratelor).',
     a:isEN?'Hospital Statistics':'Statistici Spital',go:'stats'});
-  steps.push({k:'iaam',ok:st.iaam,t:isEN?'The first HAI case.':'Primul caz IAAM.',a:isEN?'New case':'Caz nou',go:'iaam'});
+  steps.push({k:'iaam',ok:st.iaam,t:isEN?'The first HAI case.':'Primul caz IAAM.',a:isEN?'Add HAI case':'Adauga caz IAAM',go:'iaam'});
   steps.push({k:'lab',ok:st.lab,t:isEN?'The first laboratory import (the local antibiogram and the XDR alerts are built from it).':'Primul import de laborator (din el se fac antibiograma locala si alertele XDR).',
-    a:isEN?'Import Laboratory Data':'Import Date Laborator',go:'lab'});
+    a:isEN?'Import laboratory results':'Importa rezultate de laborator',go:'lab'});
   steps.push({k:'cal',ok:st.cal,t:isEN?'The reporting deadlines: they come from the country profile and appear in the Calendar.':'Termenele de raportare: vin din profilul de tara si apar in Calendar.',
       a:isEN?'Settings → Country':'Configurare → Tara',go:'tara'});
   var n=steps.filter(function(x){return x.ok}).length;
@@ -274,6 +275,7 @@ function dashWidgetGroups(v,isEN){
   if(v==='sectie')return [];   // 15.12.2026: vederea „Pe sectie” are o singura sectiune, deci nimic de ascuns (butonul nu apare)
   return [
     {title:isEN?'To do':'De lucru',items:[['azHero',ico('sun','solo'),isEN?'Greeting and the first thing today':'Salutul si primul lucru al zilei'],   // 1.3
+      ['absent',ico('users','solo'),isEN?'While you were away':'De cand ai lipsit'],   // dash_absent.js
       ['todo',ico('clipboard-list','solo'),isEN?'To do':'De lucru']]},
     {title:isEN?'Calendar & Activity':'Calendar & Activitate',items:[
       ['miniCal',ico('calendar','solo'),isEN?'Calendar & Events':'Calendar & Evenimente'],
@@ -286,7 +288,7 @@ function dashSectionOrder(v){
   // „Evenimente”, activitatea); „Situatia” = indicatorii si graficele. Pana atunci (0.34, punctul 50) ambele aveau toate sectiunile.
   // 15.12.2026: „De lucru” (todo) pe Astazi, sub alerte; vederea „Pe sectie” are o singura sectiune.
   return v==='situatia'?['sit']
-    :v==='sectie'?['sectie']:['azHero','alerts','todo','miniCal','activity'];
+    :v==='sectie'?['sectie']:['azHero','absent','alerts','todo','miniCal','activity'];
 }
 async function dashOrder(v){CFG.dash_view=v==='situatia'||v==='sectie'?v:'azi';stIntro('dashboard:'+CFG.dash_view);await saveCfg();render()}
 // Dashboard 15.12.2026 (cererea userului, macheta aleasa „Amandoua”; PLAN_DASH §„De lucru si Pe sectie”) - panoul „De lucru” pe Astazi:
@@ -333,10 +335,10 @@ function dashSecFrom(d,secId,y,lm){
   const ia=iaamRateCases((d.iaam||[]).filter(r=>r.section===secId)),inM=ia.filter(r=>M.indexOf(+r.month)>=0);
   // 1.2: DDD / 100 pe lunile cu consum in spital si zile-pacient ale sectiei (dddPeriodFrom, ca pagina Consum)
   const dp=dddPeriodFrom((d.atb||[]).map(r=>r.year===undefined?Object.assign({year:y},r):r),d.ha,y,secId,ML),ac=(d.atb||[]).filter(r=>r.section===secId&&dp.months.indexOf(+r.month)>=0),ddd=ac.reduce((t,r)=>t+_dddRec(r),0);
-  const aud=(d.audits||[]).filter(r=>r.section===secId),audN=aud.filter(r=>r.compliance_pct!=null&&r.compliance_pct!=='');
+  const aud=(d.audits||[]).filter(r=>r.section===secId);
   const last=ia.slice().sort((a,b)=>String(b.date_confirmed||'').localeCompare(String(a.date_confirmed||''))).slice(0,5);
   return {cases:ia.length,out:ia.length-inM.length,months:M.length,of:lm,pd:pd||null,rate:pd?ratePer1000(inM.length,pd):null,
-    ddd:ddd,ddd100:dp.pd&&ac.length?ddd/dp.pd*100:null,dddMonths:dp.months.length,aud:aud.length,audAvg:audN.length?audN.reduce((t,r)=>t+(+r.compliance_pct),0)/audN.length:null,
+    ddd:ddd,ddd100:dp.pd&&ac.length?ddd/dp.pd*100:null,dddMonths:dp.months.length,aud:aud.length,audAvg:audAvg(aud),audNo:audNoPct(aud),
     trainings:(d.trainings||[]).filter(r=>r.section===secId).length,last:last};
 }
 // sectia vederii: cea aleasa pe acest calculator; altfel prima sectie / compartiment cu paturi (alfabetic), apoi prima structura a spitalului
@@ -362,7 +364,7 @@ async function dashSecHTML(y,isEN){
       R.pd?fn(R.pd)+(isEN?' patient-days':' zile-pacient')+part+(R.out?(isEN?' · '+R.out+' cases outside these months':' · '+R.out+' cazuri in afara acestor luni'):''):(isEN?'no patient-days entered':'fara zile-pacient introduse'))+
     '<div class="kc'+kcState('n')+'">'+kcIco('percent')+'<div class="kl">'+(isEN?'Bed occupancy':'Ocuparea paturilor')+'</div>'+kv(occ.pct==null?nd():fnd(occ.pct,1)+'%',occ.n&&occ.n<occ.of?'('+occ.n+(isEN?' of ':' din ')+occ.of+(isEN?' months)':' luni)'):'')+
     '<div class="kc'+kcState('n')+'">'+kcIco('activity')+'<div class="kl">'+(isEN?'DDD / 100 patient-days':'DDD / 100 zile-pacient')+'</div>'+kv(R.ddd100==null?nd():fnd(R.ddd100,1),R.ddd100==null?'':fn(Math.round(R.ddd))+' DDD'+partD)+
-    '<div class="kc'+kcState('n')+'">'+kcIco('hash')+'<div class="kl">'+(isEN?'IPC audits':'Audituri IPC')+'</div>'+kv(R.aud,R.audAvg==null?'':(isEN?'mean compliance ':'conformitate medie ')+fnd(R.audAvg,1)+'%')+
+    '<div class="kc'+kcState('n')+'">'+kcIco('hash')+'<div class="kl">'+(isEN?'IPC audits':'Audituri IPC')+'</div>'+kv(R.aud,R.audAvg==null?'':(isEN?'mean compliance ':'conformitate medie ')+fnd(R.audAvg,1)+'%'+(R.audNo?', '+R.audNo+(isEN?' without a percentage':' fara procent'):''))+
     '<div class="kc'+kcState('n')+'">'+kcIco('hash')+'<div class="kl">'+(isEN?'Training sessions':'Instruiri')+'</div>'+kv(R.trainings,'')+'</div>';
   const fams=await _acHomeFams([{id:id}],{whole:true,year:y});
   h+='<h4 class="dash-sec-h">'+(isEN?'Self-inspection in '+y:'Autocontrol in '+y)+'</h4><div class="dp-rows acm-rows">'+fams.map(f=>{const c=_acSecCount(f,id);

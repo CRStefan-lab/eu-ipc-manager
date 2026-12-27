@@ -209,6 +209,11 @@ const COUNTRY = {
     minCases: 3
   },
 
+  // ── Planul anual: rubrica de viza a autoritatii de sanatate publica pe coperta (actele de baza: lista plan.basis din profil). ──
+  plan: {
+    visa: false
+  },
+
   // ── Asistentul AI (0.28): fraza cu reperele nationale. Goala aici; in editia EU o scrie profilul de tara. ──
   ai: {
     nationalContext: ''

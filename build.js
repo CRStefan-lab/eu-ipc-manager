@@ -70,7 +70,7 @@ if (COUNTRY.app.htmlLang === 'en') {
   const STATIC_EN = [['<span id="sync-text">Nesincronizat</span>', '<span id="sync-text">Not synced</span>'],
     ['id="sync-reconnect-desc">Re-selecteaza CPIAAM_data.json</span>', 'id="sync-reconnect-desc">Select ' + COUNTRY.app.dataFileName + ' again</span>'],
     ['title="Mod zi/noapte" id="btn-dark"', 'title="Day/Night mode" id="btn-dark"'], ['title="Salveaza datele acum" id="btn-save"', 'title="Save data now" id="btn-save"'],
-    ['title="Salvare back-up" id="btn-bkp"', 'title="Save backup" id="btn-bkp"']];
+    ['title="Descarca un backup" id="btn-bkp"', 'title="Download a backup" id="btn-bkp"']];
   STATIC_EN.forEach(function (p) { if (html.indexOf(p[0]) < 0) { console.error('build.js: textul static nu mai e in index.html: ' + p[0]); process.exit(1); } html = html.replace(p[0], () => p[1]); });
 }
 

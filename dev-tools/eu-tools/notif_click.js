@@ -31,12 +31,12 @@ const N1 = 'Probe <b id="xss1">bold</b> & co', N2 = 'Doc <i id="xss2">x</i>', N3
     await pt('deadlines', { name: n1, due_date: '2025-01-10', status: 'neinceput', frequency: 'singulara' });
     await pt('documents', { name: n2, date_expiry: '2025-01-10' });
     CFG.biocide_products = (CFG.biocide_products || []).concat([{ id: 'bp_x', name: n3, avize: [{ nr: 'A<1>', date_expiry: '2025-01-10' }] }]); await saveCfg();
-    localStorage.removeItem(LSP + 'notif_dismissed'); A._notifDismissedAt = 0; await nav('dashboard'); await buildNotifications();
+    await nav('dashboard'); await buildNotifications();
   }, [N1, N2, N3]); await pg.waitForTimeout(1500);
   await pg.click('#btn-notif, [onclick^="toggleNotif"]'); await pg.waitForTimeout(600);
   const r = await pg.evaluate(() => { const dd = document.getElementById('notif-dd');
     return { open: !!dd && dd.classList.contains('sh'), inj: ['xss1', 'xss2', 'xss3'].map(id => !!document.getElementById(id)),
-      text: dd ? dd.innerText : '', items: dd ? dd.querySelectorAll('.notif-item').length : 0, bold: dd ? dd.querySelectorAll('b,i,img').length : -1 }; });
+      text: dd ? dd.innerText : '', items: dd ? dd.querySelectorAll('.am-r').length : 0, bold: dd ? dd.querySelectorAll('b,i,img').length : -1 }; });
   ok('clopotelul s-a deschis si are notificari', [r.open, r.items > 0], [true, true]);
   ok('niciun element injectat (#xss1, #xss2, #xss3) in pagina', r.inj, [false, false, false]);
   ok('numele apar ca text, cu etichetele vizibile; nicio eticheta b / i / img in lista', [r.text.indexOf('<b id="xss1">bold</b> & co') >= 0, r.text.indexOf('<i id="xss2">x</i>') >= 0, r.text.indexOf('<img id="xss3"') >= 0, r.bold], [true, true, true, 0]);
@@ -45,7 +45,7 @@ const N1 = 'Probe <b id="xss1">bold</b> & co', N2 = 'Doc <i id="xss2">x</i>', N3
   // produsul biocid: pana la 1.0 G5 numele era escapat de doua ori in caseta („&lt;img …”), acum o data, la afisare
   ok('alertele dashboard-ului scriu numele ca text, o singura data escapate (termenul, produsul biocid; fara „&amp;” / „&lt;” vizibile)', box, [true, true, false]);
   // 1.0 G5 (punctul 2a Fable): titlurile celor trei butoane din bara de sus urmeaza limba si DUPA o repornire, nu doar dupa toggleLang
-  const TT = { en: ['Day/Night mode', 'Save data now', 'Save backup'], ro: ['Mod zi/noapte', 'Salveaza datele acum', 'Salvare back-up'] };
+  const TT = { en: ['Day/Night mode', 'Save data now', 'Download a backup'], ro: ['Mod zi/noapte', 'Salveaza datele acum', 'Descarca un backup'] };
   for (const L of ['ro', 'en']) {
     await pg.evaluate(async l => { CFG.lang = l; await saveCfg(); }, L); await pg.reload(); await pg.waitForTimeout(2000);
     const tt = await pg.evaluate(() => ['btn-dark', 'btn-save', 'btn-bkp'].map(id => (document.getElementById(id) || {}).title));

@@ -86,23 +86,26 @@ async function rTerm(el){
       '<option value="neinceput"'+(tf.status==='neinceput'?' selected':'')+'>'+(isEN?'Not started':'Neinceput')+'</option>'+
       '<option value="in_lucru"'+(tf.status==='in_lucru'?' selected':'')+'>'+(isEN?'In progress':'In lucru')+'</option>'+
       '<option value="finalizat"'+(tf.status==='finalizat'||tf.status==='trimis'?' selected':'')+'>'+(isEN?'Completed':'Finalizat')+'</option></select>'+
-    '<button class="btn bo bsm" onclick="_termFilters={search:\'\',dest:\'\',status:\'active\'};render()">Reset</button>'+
-    '<button class="btn bo bsm" onclick="_termExpandAll(true)">'+(isEN?'Expand all':'Extinde tot')+'</button>'+
-    '<button class="btn bo bsm" onclick="_termExpandAll(false)">'+(isEN?'Collapse all':'Restrange tot')+'</button>'+
+    '<button class="btn bo bsm" onclick="_termFilters={search:\'\',dest:\'\',status:\'active\'};render()">'+(isEN?'Clear filters':'Scoate filtrele')+'</button>'+
+    '<button class="btn bo bsm" onclick="_termExpandAll(true)">'+(isEN?'Expand all':'Deschide toate')+'</button>'+
+    '<button class="btn bo bsm" onclick="_termExpandAll(false)">'+(isEN?'Collapse all':'Inchide toate')+'</button>'+
   '</div>';
 
   h+='<div class="act-row"><span class="act-sp"></span>'+
     // v0.15 EU - memento-uri pentru datele europene + zilele de constientizare. 0.40 M7: butonul „Termene conform OMS” al editiei RO nu mai exista
     // (raportarile nationale vin din profilul tarii, D1).
-    '<button class="btn bo" onclick="creeazaRaportariEU()" title="'+(isEN?'Annual reminders for the European surveillance data (CDI, hospital antimicrobial consumption, EARS-Net, annual report) and the awareness days (5 May, 18 November)':'Memento-uri anuale pentru datele europene de supraveghere (ICD, consumul de antimicrobiene, EARS-Net, raportul anual) si zilele de constientizare (5 mai, 18 noiembrie)')+'">'+ico('clipboard-list')+(isEN?'Add European dates':'Termene europene')+'</button>'+
-    '<button class="btn bp" onclick="editDeadline()">+ '+(isEN?'Add Report':'Adauga Raportare')+'</button></div>'+
+    '<button class="btn bo" onclick="creeazaRaportariEU()" title="'+(isEN?'Annual reminders for the European surveillance data (CDI, hospital antimicrobial consumption, EARS-Net, annual report) and the awareness days (5 May, 18 November)':'Memento-uri anuale pentru datele europene de supraveghere (ICD, consumul de antimicrobiene, EARS-Net, raportul anual) si zilele de constientizare (5 mai, 18 noiembrie)')+'">'+ico('clipboard-list')+(isEN?'Add European dates':'Adauga termenele europene')+'</button>'+
+    '<button class="btn bp" onclick="editDeadline()">+ '+(isEN?'Add report':'Adauga raportare')+'</button></div>'+
     _calNatNote(isEN);
 
   // ── Section: Recurring reports (grouped by template) ──
-  if(templates.length>0){
+  // 23.12.2026 - termenele planului anual aprobat (plan_date.js, planDeadlines) sunt un grup pe an, fara sablon: planul se schimba in pagina Obiective
+  const planGroups=allData.filter(d=>d._planYear).map(d=>+d._planYear).filter((y,i,l)=>l.indexOf(y)===i).sort((x,y)=>y-x).map(y=>({id:'plan_'+y,name:'Plan '+y,_plan:y,recipient:'',frequency:''}));
+  [[isEN?'Annual plan':'Planul anual',planGroups],[isEN?'Recurring Reports':'Raportari Repetitive',templates]].forEach(([secTitle,groups])=>{
+  if(!groups.length)return;
     _termHiddenCompletedCount=0; // v13.39 - reset counter pentru hint
-    h+='<div class="pn"><div class="ph"><h3>'+(isEN?'Recurring Reports':'Raportari Repetitive')+'</h3></div><div class="pb term-list">';
-    templates.forEach(t=>{
+    h+='<div class="pn"><div class="ph"><h3>'+secTitle+'</h3></div><div class="pb term-list">';
+    groups.forEach(t=>{
       // Filter template by search/recipient (but NOT by status — template itself has no status)
       if(tf.search||tf.dest){
         const tCheck=Object.assign({},t,{status:''}); // bypass status filter
@@ -132,9 +135,9 @@ async function rTerm(el){
         '<div class="term-h"'+(expanded?'':svRid(allInstances))+' onclick="_termToggle('+_jsArg(t.name)+')">'+
           '<span class="term-chev">'+ico('chevron-right','solo')+'</span>'+
           '<div class="term-main">'+
-            '<div class="term-name">'+esc(t.name)+'</div>'+
+            '<div class="term-name">'+(t._plan?(isEN?'Plan ':'Planul ')+t._plan:esc(t.name))+'</div>'+
             '<div class="term-meta">'+
-              '<span class="bdg bdg-b">'+freqLabel+'</span> '+
+              (t._plan?'':'<span class="bdg bdg-b">'+freqLabel+'</span> ')+
               (t.recipient?ico('map-pin')+esc(t.recipient)+' · ':'')+
               '<span class="term-done st-'+badgeSt+'">'+done+'/'+allInstances.length+' '+(isEN?'done':'finalizate')+'</span>'+
               // 1.0+ J3c - „ramase” in cerneala avertismentului (--c-warn-ink; --c-warn e pentru bare, 3,3:1 pe card)
@@ -144,16 +147,17 @@ async function rTerm(el){
           '</div>'+
           '<div class="term-prog"><div class="term-pct">'+pctDone+'%</div><div class="term-bar"><div class="term-fill st-'+badgeSt+'" style="width:'+pctDone+'%"></div></div></div>'+
           '<div onclick="event.stopPropagation()" class="term-acts">'+
-            '<button class="btn bo bsm" onclick="editDeadline('+_jsArg(t.id)+')" title="'+(isEN?'Edit template':'Editeaza template')+'">&#9998;</button>'+
+            (t._plan?'<button class="btn bo bsm" onclick="planOpen('+t._plan+')">'+(isEN?'Open the plan':'Deschide planul')+'</button>':
+            '<button class="btn bo bsm" onclick="editDeadline('+_jsArg(t.id)+')" title="'+(isEN?'Edit template':'Editeaza sablonul')+'">&#9998;</button>'+
             // 1.0+ J4-0 (retusul lui Fable la J3): stergerea sablonului e gri, rosie doar la hover si la focus (ca .act-del); rosu = alarma
-            '<button class="btn bo bsm term-del" onclick="if(confirm(\''+(isEN?'Delete template AND all its instances?':'Sterge template + toate instantele?')+'\'))_termDeleteTemplate('+_jsArg(t.id)+','+_jsArg(t.name)+')" title="'+(isEN?'Delete':'Sterge')+'">'+ico('trash-2','solo')+'</button>'+
+            '<button class="btn bo bsm term-del" onclick="if(confirm(\''+(isEN?'Delete template AND all its instances?':'Sterge sablonul + toate instantele?')+'\'))_termDeleteTemplate('+_jsArg(t.id)+','+_jsArg(t.name)+')" title="'+(isEN?'Delete':'Sterge')+'">'+ico('trash-2','solo')+'</button>')+
           '</div>'+
         '</div>';
       if(expanded){
         h+='<div class="term-body">';
         if(instances.length===0){
           h+='<div class="term-empty">'+
-            (allInstances.length===0?(isEN?'No instances yet. Save template to auto-generate.':'Nicio instanta. Salveaza template-ul pentru generare.'):(isEN?'No instances match current filters.':'Nicio instanta cu filtrele curente.'))+
+            (allInstances.length===0?(isEN?'No instances yet. Save template to auto-generate.':'Nicio instanta. Salveaza sablonul pentru generare.'):(isEN?'No instances match current filters.':'Nicio instanta cu filtrele curente.'))+
           '</div>';
         } else {
           h+='<table class="dt term-inst"><thead><tr><th>'+(isEN?'Instance':'Instanta')+'</th><th>'+(isEN?'Due date':'Termen')+'</th><th>'+(isEN?'Status':'Status')+'</th><th>'+(isEN?'Actions':'Actiuni')+'</th></tr></thead><tbody>';
@@ -180,10 +184,10 @@ async function rTerm(el){
         '</div>';
     }
     h+='</div></div>';
-  }
+  });
 
   // ── Section: Orphan instances (parent template was deleted) ──
-  const templateNames=new Set(templates.map(t=>t.name));
+  const templateNames=new Set(templates.concat(planGroups).map(t=>t.name));
   const orphansByParent={};
   Object.keys(instancesByParent).forEach(pn=>{
     if(!templateNames.has(pn))orphansByParent[pn]=instancesByParent[pn];
@@ -194,7 +198,7 @@ async function rTerm(el){
     h+='<div class="pn term-sec term-orph"><div class="ph"><h3>'+ico('triangle-alert')+
       (isEN?'Orphan Instances':'Raportari orfane')+' ('+totalOrphans+')</h3></div><div class="pb">'+
       '<div class="ib wrn term-orph-ib">'+
-        (isEN?'These instances have no parent template (template was deleted or renamed). Recreate the template to group them, or delete them all.':'Aceste instante nu au template-parinte (template-ul a fost sters sau redenumit). Recreeaza template-ul pentru a le grupa, sau sterge-le pe toate.')+
+        (isEN?'These instances have no parent template (template was deleted or renamed). Recreate the template to group them, or delete them all.':'Aceste instante nu au sablon-parinte (sablonul a fost sters sau redenumit). Recreeaza sablonul pentru a le grupa, sau sterge-le pe toate.')+
       '</div>';
     orphanParentNames.forEach(pn=>{
       const insts=orphansByParent[pn];
@@ -206,7 +210,7 @@ async function rTerm(el){
             ' <span class="term-meta-i">'+insts.length+' '+(isEN?'instances':'instante')+' · '+done+' '+(isEN?'done':'finalizate')+'</span>'+
             '<div class="term-meta">'+(isEN?'Sample recipient':'Destinatar')+': '+esc(sampleRecipient)+'</div>'+
           '</div>'+
-          '<button class="btn bo bsm" onclick="_termRestoreOrphanTemplate('+_jsArg(pn)+','+_jsArg(sampleRecipient)+')">'+(isEN?'Recreate template':'Recreeaza template')+'</button>'+
+          '<button class="btn bo bsm" onclick="_termRestoreOrphanTemplate('+_jsArg(pn)+','+_jsArg(sampleRecipient)+')">'+(isEN?'Recreate template':'Recreeaza sablonul')+'</button>'+
           '<button class="btn btn-danger bsm" onclick="_termDeleteOrphans('+_jsArg(pn)+')">'+(isEN?'Delete all':'Sterge toate')+'</button>'+
         '</div></div>';
     });
@@ -219,7 +223,7 @@ async function rTerm(el){
     h+='<div class="pn term-sec"><div class="ph"><h3>'+(isEN?'One-time Reports':'Raportari Singulare')+'</h3></div><div class="pb term-scroll">';
     if(standaloneFiltered.length===0){
       // 0.34 (54) - fara nicio raportare singulara mesajul nu e „filtre” (filtrul implicit „Doar nefinalizate” e mereu activ)
-      h+=!standalone.length?emptyState((isEN?'No one-time reports defined.':'Nicio raportare singulara definita.'),{label:(isEN?'Add Report':'Adauga Raportare'),onclick:'editDeadline()'},'calendar')
+      h+=!standalone.length?emptyState((isEN?'No one-time reports defined.':'Nicio raportare singulara definita.'),{label:(isEN?'Add report':'Adauga raportare'),onclick:'editDeadline()'},'calendar')
         :'<div class="es"><p>'+(tf.search||tf.status?(isEN?'No match with current filters.':'Nicio raportare gasita.'):(isEN?'No one-time reports defined.':'Nicio raportare singulara definita.'))+'</p></div>';
     } else {
       h+='<table class="dt"><thead><tr><th>'+(isEN?'Name':'Denumire')+'</th><th>'+(isEN?'Recipient':'Destinatar')+'</th><th>'+(isEN?'Due date':'Termen')+'</th><th>'+(isEN?'Status':'Status')+'</th><th>'+(isEN?'Actions':'Actiuni')+'</th></tr></thead><tbody>';
@@ -255,15 +259,16 @@ function _termExpandAll(expand){
   // Populate based on known templates
   ga('deadlines').then(all=>{
     all.filter(d=>d._isTemplate).forEach(t=>{_termExpanded[t.name]=expand});
+    all.filter(d=>d._planYear).forEach(d=>{_termExpanded['Plan '+d._planYear]=expand});
     render();
   });
 }
 async function _termDeleteTemplate(tId,tName){
-  const all=await ga('deadlines');
+  const all=await ga('deadlines'),u=[];
   for(const d of all){
-    if(d.id===tId||(d._parentName===tName&&!d._isTemplate))await dl('deadlines',d.id);
+    if(d.id===tId||(d._parentName===tName&&!d._isTemplate))await dl('deadlines',d.id,u);
   }
-  render();
+  await delDone(u);
 }
 
 // Orphan recovery: recreate missing parent template from orphan instances
@@ -277,18 +282,18 @@ async function _termRestoreOrphanTemplate(parentName,recipient){
   var freq='singulara';
   if(insts.some(i=>/— S\d+ /.test(i.name||'')))freq='saptamanal';
   else if(insts.some(i=>/— (Ianuarie|Februarie|Martie|Aprilie|Mai|Iunie|Iulie|August|Septembrie|Octombrie|Noiembrie|Decembrie) /.test(i.name||'')))freq='lunar';
-  if(!confirm((isEN?'Recreate parent template ':'Recreez template-ul ')+'"'+parentName+'"'+(isEN?' with frequency ':' cu frecventa ')+freq+'?'))return;
+  if(!confirm((isEN?'Recreate parent template ':'Recreez sablonul ')+'"'+parentName+'"'+(isEN?' with frequency ':' cu frecventa ')+freq+'?'))return;
   await pt('deadlines',{_isTemplate:true,name:parentName,recipient:recipient||'',frequency:freq,day_of_week:0,active_months:[],status:'neinceput'});
   render();
 }
 async function _termDeleteOrphans(parentName){
   const isEN=CFG.lang==='en';
   if(!confirm((isEN?'Delete all orphan instances of ':'Sterg toate instantele orfane ale "')+parentName+'"?'))return;
-  const all=await ga('deadlines');
+  const all=await ga('deadlines'),u=[];
   for(const d of all){
-    if(d._parentName===parentName&&!d._isTemplate)await dl('deadlines',d.id);
+    if(d._parentName===parentName&&!d._isTemplate)await dl('deadlines',d.id,u);
   }
-  render();
+  await delDone(u);
 }
 
 // Scroll-to + flash highlight when navigated from calendar/dashboard
@@ -841,7 +846,7 @@ async function saveCalEvent(id){
   await pt('events',rec);
   logActivity(CFG.lang==='en'?(id?'Edited':'Added')+' event — '+title:(id?'Editat':'Adaugat')+' eveniment — '+title);toastSaved();closeM();render();
 }
-async function deleteCalEvent(id){if(!confirm(CFG.lang==='en'?'Delete this event?':'Stergi acest eveniment?'))return;await dl('events',id);render()}
+async function deleteCalEvent(id){if(!confirm(CFG.lang==='en'?'Delete this event?':'Stergi acest eveniment?'))return;const u=[];await dl('events',id,u);await delDone(u)}
 // Mini-calendar + upcoming 7 days for dashboard
 // 0.34 (R6) - perioada listei „Upcoming”: redeseneaza doar calendarul mic
 function dashCalPeriod(k){window._dashCalPeriod=k;renderDashCalendar().then(function(h){var mc=document.getElementById('dash-mini-cal');if(mc)mc.innerHTML=h})}
@@ -969,14 +974,14 @@ const EU_ZILE=[
 // termen limita, link) ramane; restul vine din profil. Un sablon din profil sters de spital ramane sters (verificat pe gaAll).
 var CAL_PROFILE_FIELDS=['name','recipient','frequency','day_of_week','active_months','day_of_month','month_of_year','observations'];
 // 1.2 (comparatia cu CPIAAM 14.27, grupul 4) - fraza de sub randul de butoane: de unde vin raportarile nationale. In CPIAAM butonul „Termene
-// conform OMS” le adauga; aici vin din profilul tarii (0.40 M7, D1), iar un utilizator roman vedea doar „Termene europene”.
+// conform OMS” le adauga; aici vin din profilul tarii (0.40 M7, D1), iar un utilizator roman vedea doar termenele europene.
 function _calNatNote(isEN){
   var p=profileActive(),n=p?profileList('reports').length:0,go='<a href="#" class="cal-natnote-a" onclick="event.preventDefault();_goCfgTara()">'+(isEN?'Settings, Country tab':'Configurare, fila Tara')+'</a>';
   return '<p class="cal-natnote">'+(n
     ?(isEN?'The '+n+' national '+(n===1?'report comes':'reports come')+' from the country profile ('+esc(p['meta.countryName']||p['meta.country']||'')+') and '+(n===1?'appears':'appear')+' in the list on '+(n===1?'its':'their')+' own. “Add European dates” adds only the European dates.'
-         :(n===1?'Raportarea nationala vine':'Cele '+roNum(n,'raportari nationale')+' vin')+' din profilul tarii ('+esc(p['meta.countryName']||p['meta.country']||'')+') si '+(n===1?'apare singura':'apar singure')+' in lista. Butonul „Termene europene” adauga doar datele europene.')
+         :(n===1?'Raportarea nationala vine':'Cele '+roNum(n,'raportari nationale')+' vin')+' din profilul tarii ('+esc(p['meta.countryName']||p['meta.country']||'')+') si '+(n===1?'apare singura':'apar singure')+' in lista. Butonul „Adauga termenele europene” adauga doar datele europene.')
     :(isEN?'National reports come from the country profile: '+go+'. “Add European dates” adds only the European dates.'
-         :'Raportarile nationale vin din profilul tarii: '+go+'. Butonul „Termene europene” adauga doar datele europene.'))+'</p>';
+         :'Raportarile nationale vin din profilul tarii: '+go+'. Butonul „Adauga termenele europene” adauga doar datele europene.'))+'</p>';
 }
 async function calSyncProfileTemplates(){
   var p=profileActive(),rows=profileList('reports'),country=p?p['meta.country']:'';

@@ -39,7 +39,7 @@ if('serviceWorker' in navigator){
   });
 }
 // 0.30 (D3) - verificarea automata a versiunii la pornire e o setare a calculatorului (CFG.update_check_auto, protectedKeys),
-// pornita implicit; butonul „Verifica update-uri” merge oricum. Cererea de actualizare a service worker-ului (inainte, la incarcarea
+// pornita implicit; butonul „Cauta o versiune noua” merge oricum. Cererea de actualizare a service worker-ului (inainte, la incarcarea
 // scriptului, cand CFG nu era inca citit) pleaca acum tot de aici, deci tot dupa setare. Pagina Securitate o descrie din aceeasi functie.
 function updateCheckAuto(){return CFG.update_check_auto!==false}
 function _updateCheckStartup(){
@@ -154,11 +154,11 @@ function showEmptyDBWarning(){
     (isEN?'<li>You moved the file to another folder</li>':'<li>Ai mutat fisierul in alt folder</li>')+
     (isEN?'<li>The browser cleared its data (Clear Cache)</li>':'<li>Browser-ul a sters datele (Clear Cache)</li>')+
     (isEN?'<li>You reinstalled the browser</li></ul>':'<li>Ai reinstalat browser-ul</li></ul>')+
-    (isEN?'<p class="ied-cok-fs13-b600-m0_0_16">'+ico('save')+'If you have a saved JSON backup, you can import it now without losing anything.</p>':'<p class="ied-cok-fs13-b600-m0_0_16">'+ico('save')+'Daca ai un backup JSON salvat, il poti importa acum fara sa pierzi nimic.</p>')+
+    (isEN?'<p class="ied-cok-fs13-b600-m0_0_16">'+ico('save')+'If you have a saved JSON backup, you can load it now without losing anything.</p>':'<p class="ied-cok-fs13-b600-m0_0_16">'+ico('save')+'Daca ai un backup JSON salvat, il poti incarca acum fara sa pierzi nimic.</p>')+
     '<div class="ied-dflex-g10-jccenter-fwwrap">'+
-    (isEN?'<button onclick="document.getElementById(\'empty-db-warning\').remove();impAll()" class="btn bp">'+ico('folder')+'Import backup</button>':'<button onclick="document.getElementById(\'empty-db-warning\').remove();impAll()" class="btn bp">'+ico('folder')+'Importa Backup</button>')+
-    (isEN?'<button onclick="document.getElementById(\'empty-db-warning\').remove();if(window.showOpenFilePicker)syncReadFile();else impAll()" class="btn bw">'+ico('file-text')+'Load sync file</button>':'<button onclick="document.getElementById(\'empty-db-warning\').remove();if(window.showOpenFilePicker)syncReadFile();else impAll()" class="btn bw">'+ico('file-text')+'Incarca Fisier Sincronizare</button>')+
-    (isEN?'<button onclick="document.getElementById(\'empty-db-warning\').remove()" class="btn bo">New setup</button>':'<button onclick="document.getElementById(\'empty-db-warning\').remove()" class="btn bo">Configurare Noua</button>')+
+    (isEN?'<button onclick="document.getElementById(\'empty-db-warning\').remove();impAll()" class="btn bp">'+ico('folder')+'Load a backup</button>':'<button onclick="document.getElementById(\'empty-db-warning\').remove();impAll()" class="btn bp">'+ico('folder')+'Incarca un backup</button>')+
+    (isEN?'<button onclick="document.getElementById(\'empty-db-warning\').remove();if(window.showOpenFilePicker)syncReadFile();else impAll()" class="btn bw">'+ico('file-text')+'Load the sync file</button>':'<button onclick="document.getElementById(\'empty-db-warning\').remove();if(window.showOpenFilePicker)syncReadFile();else impAll()" class="btn bw">'+ico('file-text')+'Incarca fisierul de sincronizare</button>')+
+    (isEN?'<button onclick="document.getElementById(\'empty-db-warning\').remove()" class="btn bo">Start from scratch</button>':'<button onclick="document.getElementById(\'empty-db-warning\').remove()" class="btn bo">Incepe de la zero</button>')+
     '</div></div>';
   document.body.appendChild(d);
 }
@@ -334,6 +334,7 @@ function showUpgradeNotice(fromVer,atcMig,tombMig,seedMig,dddIv){
         startSyncPoll();
       }
     });
+    abInit();   // „De cand ai lipsit” (dash_absent.js): ora ultimei folosiri, dupa prima afisare
     restoreAttDirHandle();
     _migrateDeseuriToHA().catch(function(){});
     if(typeof _purgeIaamDomiciliu==='function')_purgeIaamDomiciliu().catch(function(){});   // v13.95 (G-64)
@@ -346,7 +347,7 @@ function showUpgradeNotice(fromVer,atcMig,tombMig,seedMig,dddIv){
     setTimeout(function(){if(typeof _calEnsureInstancesForYear!=='function')return;
       var cy=+todayISO().slice(0,4),ys=[A.year];if(cy!==A.year)ys.push(cy);
       ys.reduce(function(p,y){return p.then(function(t){return _calEnsureInstancesForYear(y).then(function(n){return t+(n||0)})})},Promise.resolve(0))
-        .then(function(n){if(n){A._notifDismissedAt=0;buildNotifications()}}).catch(function(){})},2500);
+        .then(function(n){if(n)buildNotifications()}).catch(function(){})},2500);
     setTimeout(_updateCheckStartup,4000);   // 0.30 (D3) - doar cu setarea pornita
     setTimeout(_updateInstallBtn,500);
   } else {

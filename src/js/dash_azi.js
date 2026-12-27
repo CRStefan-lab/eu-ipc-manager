@@ -61,11 +61,12 @@ function azHeroHTML(todo,groups,open,isEN,now,hidden){
 // alertele: un rand pe grup (dashAttentionGroups), pliat; elementele lui la un clic. Grupul deschis ramane deschis la redesenare (_azOpen).
 function azAlertsHTML(groups,isEN){
   if(!groups.length)return '';
+  const snz=almState().snz,nt=u=>{const z=almSnoozedNote(u._keys,snz,isEN);return z?'<small>'+z+'</small>':''};   // amanata din clopotel: ramane aici, cu data
   let nAl=0,nAv=0;groups.forEach(g=>{if(g.cls==='al')nAl+=g.n;else nAv+=g.n});
   return '<section class="az-al" aria-label="'+esc(T('cal_urgent_title')+dashAttentionCount(nAl,nAv,isEN))+'">'+groups.map(g=>
     '<details class="az-g '+g.cls+'" data-g="'+g.k+'"'+(_azOpen[g.k]?' open':'')+' ontoggle="_azOpen[this.dataset.g]=this.open"><summary onclick="this.parentNode.classList.add(\'az-mv\')"><span class="az-ic">'+azIcon(g.k)+'</span><span class="az-gl">'+esc(g.label)+'</span><span class="az-n">'+g.n+'</span>'+
     '<span class="az-chev">'+ico('chevron-down','solo')+'</span></summary><div class="az-gr">'+
-    g.rows.map(u=>'<a href="#" onclick="'+(u._dlId!=null?'_calNavToEvent('+_jsArg(u.link)+','+_jsArg(u._dlId)+')':'nav('+_jsArg(u.link)+')')+';return false"><span>'+esc(u.text)+'</span>'+ico('chevron-right','solo')+'</a>').join('')+'</div></details>').join('')+'</section>';
+    g.rows.map(u=>'<a href="#" onclick="'+(u._dlId!=null?'_calNavToEvent('+_jsArg(u.link)+','+_jsArg(u._dlId)+')':'nav('+_jsArg(u.link)+')')+';return false"><span>'+esc(u.text)+nt(u)+'</span>'+ico('chevron-right','solo')+'</a>').join('')+'</div></details>').join('')+'</section>';
 }
 // „De lucru”: randurile lui dashTodoFrom, plus cele terminate de la ultima afisare (doneK), bifate, la locul lor din AZ_WATCH
 function azTodoHTML(todo,doneK,freshK,y,isEN,hidden){

@@ -54,7 +54,7 @@ const ok = (name, got, want) => { const g = JSON.stringify(got), w = JSON.string
   await pg.goto('http://127.0.0.1:' + port + '/'); await pg.waitForTimeout(2000);
   await pick('demo');
   let nav = pg.waitForNavigation({ timeout: 30000 }).catch(() => null);
-  await pg.getByText('Skip setup', { exact: false }).first().click(); await nav; await pg.waitForTimeout(3500);
+  await pg.getByText('I already have data', { exact: false }).first().click(); await nav; await pg.waitForTimeout(3500);
   let s = await state();
   ok('1. wizard + demo: banda vizibila, marcaj pus, nimic legat, anul 2026', [s.band, s.demo, s.linked, s.file, s.saved, s.year], [true, true, false, '', null, 2026]);
 

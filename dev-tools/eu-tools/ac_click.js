@@ -43,7 +43,8 @@ async function goAuto(p, type, tab) {
 const view = async (p, v) => { if (await p.evaluate(v => _acView !== v, v)) { await p.click(`#app-mn [onclick="_acViewTab('${v}')"]`); await p.waitForTimeout(600); } };
 // cifrele povestii: buton sau nu, cifra mare, eticheta, clasele
 const figs = p => p.evaluate(() => [...document.querySelectorAll('#app-mn .ac-st-big .ac-st-f')].map(c => ({ btn: c.tagName === 'BUTTON', b: c.querySelector('b').innerText.trim(), s: c.querySelector('span').innerText.trim(), cls: c.className })));
-const figClick = async (p, n) => { await view(p, 'sit'); await p.click(`#app-mn .ac-st-big .ac-st-f >> nth=${n}`); await p.waitForTimeout(600); };
+// 1.4 (cifra.js): cifra isi deschide lista sub card; legatura de sub ea duce in Lista filtrata, ce facea cifra pana la 1.3
+const figClick = async (p, n) => { await view(p, 'sit'); if (!await p.locator('.cf-w.on').count() || !await p.evaluate(n => document.querySelectorAll('#app-mn .ac-st-big .ac-st-f')[n].classList.contains('cf-on'), n)) await p.click(`#app-mn .ac-st-big .ac-st-f >> nth=${n}`); await p.click('.cf-f a'); await p.waitForTimeout(600); };
 const story = p => p.evaluate(() => { const t = document.querySelector('#app-mn .ac-st-txt'); return t ? t.innerText.replace(/\s+/g, ' ') : ''; });
 const num = s => s === '—' ? null : parseFloat(String(s).replace(',', '.'));
 // acoperirea din poveste: cu sectii / coloane netestate, linkul deschide panoul si al doilea click il inchide; fara ele, fraza „toate ... testate”, fara link
@@ -167,7 +168,7 @@ const rowText = (p, needle) => p.evaluate(n => { const tr = [...document.querySe
       const pg = () => p.evaluate(() => { const m = (document.querySelector('#app-mn .ac-pag span') || {}).innerText || ''; const x = m.match(/\((\d+)/); return x ? +x[1] : document.querySelectorAll('#ac-tbl table.dt tbody tr').length; });
       await view(p, 'sit');
       const f0 = await figs(p);
-      ok('Povestea: patru cifre; procentul nu e buton, cate / neconforme / se repeta sunt butoane', f0.map(x => x.btn), [false, true, true, true]);
+      ok('Povestea: patru cifre, toate isi deschid lista (1.4)', f0.map(x => x.btn), [true, true, true, true]);
       ok('Povestea: in Situatia nu e niciun tabel de probe si niciun filtru de camp (doar perioada)', await p.evaluate(() => [!!document.getElementById('ac-tbl'), document.querySelectorAll('#app-mn .ac-filters input').length]), [false, 0]);
       // 1.0 G5-a: in engleza pe fila nu ramane niciun „section” sau „Conformity” vizibil; procentul se numeste „compliance”
       if (E) ok('G5-a (EN): eticheta procentului e „compliance”; niciun „section(s)” / „Conformity” in textul filei',
@@ -230,7 +231,7 @@ const rowText = (p, needle) => p.evaluate(n => { const tr = [...document.querySe
       await goAuto(p, 'atp');
       const st = await p.evaluate(async () => { const l = (await ga('atp')).filter(r => r.year === 2026); const s = atpStats(l, 'atp'); return { n: s.n, pct: s.pct, conf: s.conf, nc: s.nc, rec: _atpRecKeys(l.filter(r => atpTestType(r) === 'atp')).size }; });
       const fa = await figs(p), sa = await story(p);
-      ok('P3 ATP: patru cifre; procentul nu e buton, celelalte da', fa.map(c => c.btn), [false, true, true, true]);
+      ok('P3 ATP: patru cifre, cu lista cele care nu sunt 0 (1.4)', fa.map(c => c.btn), fa.map(c => c.b !== '0'));
       ok('P3 ATP: cifrele povestii = atpStats pe anul intreg (perioada „tot anul”): teste, %, NC, NC recurente; conformele in fraza', [+fa[1].b, num(fa[0].b), +fa[2].b, +fa[3].b, sa.includes(st.conf + (E ? ' compliant' : ' conforme'))],
         [st.n, st.pct, st.nc, st.rec, true]);
       const rows = () => p.evaluate(() => [...document.querySelectorAll('#ac-tbl table.dt tbody tr')].map(r => r.innerText));
@@ -263,7 +264,7 @@ const rowText = (p, needle) => p.evaluate(n => { const tr = [...document.querySe
       const su = await p.evaluate(async () => { const l = (await ga('uvcheck')).filter(r => r.year === 2026); const pass = l.filter(r => r.result === 'pass').length;
         return { n: l.length, pct: l.length ? Math.round(pass / l.length * 1000) / 10 : null, pass, fail: l.length - pass, rec: _uvRecKeys(l).size }; });
       const uc = await figs(p);
-      ok('P5 UV: patru cifre; procentul nu e buton, celelalte da', uc.map(c => c.btn), [false, true, true, true]);
+      ok('P5 UV: patru cifre, cu lista cele care nu sunt 0 (1.4)', uc.map(c => c.btn), uc.map(c => c.b !== '0'));
       ok('P5 UV: cifrele povestii = 0.37 pe anul intreg: verificari, %, Fail, NC recurente; trecutele in fraza', [+uc[1].b, num(uc[0].b), +uc[2].b, +uc[3].b, (await story(p)).includes(su.pass + (E ? ' passed' : ' trecute'))],
         [su.n, su.pct, su.fail, su.rec, true]);
       const urows = () => p.evaluate(() => [...document.querySelectorAll('#ac-tbl table.dt tbody tr')].map(r => r.innerText));
@@ -308,7 +309,7 @@ const rowText = (p, needle) => p.evaluate(n => { const tr = [...document.querySe
         return { st, cards, txt, mxNc, caut };
       };
       const s1 = await protSnap();
-      ok('P4 proteine: patru cifre; procentul nu e buton, celelalte da', s1.cards.map(c => c.btn), [false, true, true, true]);
+      ok('P4 proteine: patru cifre, cu lista cele care nu sunt 0 (1.4)', s1.cards.map(c => c.btn), s1.cards.map(c => c.b !== '0'));
       ok('P4 proteine: cifrele povestii = atpStats pe anul intreg: teste, %, NC, „din care N cu atentie” in fraza, NC recurente',
         [+s1.cards[1].b, num(s1.cards[0].b), +s1.cards[2].b, (s1.txt.match(/(?:of which|din care) (\d+)/) || [])[1], +s1.cards[3].b],
         [s1.st.n, s1.st.pct, s1.st.nc, s1.st.caution ? String(s1.st.caution) : undefined, s1.st.rec]);
@@ -400,10 +401,10 @@ const rowText = (p, needle) => p.evaluate(n => { const tr = [...document.querySe
       ok('P6 titlul paginii „' + (E ? 'Quality Control' : 'Autocontrol') + '”; Probe P5: fara subtitlu pe Prezentare, povestea in locul cardurilor', await p.evaluate(() => [document.getElementById('pt').innerText.trim(), !!document.querySelector('#app-mn .ac-sub'), !!document.querySelector('#app-mn .ac-st .ac-st-txt h3'), document.querySelectorAll('#app-mn .kg > button.kc').length]), [E ? 'Quality Control' : 'Autocontrol', false, true, 0]);
       ok('P6 intrarea din meniu = pagina principala: patru cifre de familie in poveste, matricea cu o coloana pe familie', await p.evaluate(() => [_autoType, document.querySelectorAll('#app-mn .ac-st-big > button.ac-st-f').length, document.querySelectorAll('#app-mn .ac-home-mx thead th').length]), ['home', 4, 5]);
       const hub = await p.evaluate(() => [...document.querySelectorAll('#app-mn .ac-st-big > button.ac-st-f')].map(c => ({ on: c.getAttribute('onclick'), kv: c.querySelector('b').innerText.trim(), n: c.querySelector('i').innerText.trim().split(' ')[0] })));
-      ok('P6 cifrele povestii, in ordinea familiilor, deschid fila lor', hub.map(h => h.on), FAMS.map(k => `_acFamTab('${k}')`));
+      ok('P6 cifrele povestii, in ordinea familiilor, isi deschid lista (1.4), cu legatura spre fila lor', hub.map(h => h.on), FAMS.map(() => 'cfOpen(this)'));
       const mod = [];
       for (const k of FAMS) {
-        await p.click(`#app-mn .ac-st-big > button.ac-st-f[onclick="_acFamTab('${k}')"]`); await p.waitForTimeout(800);
+        await p.click(`#app-mn .ac-st-big > button.ac-st-f >> nth=${FAMS.indexOf(k)}`); await p.click('.cf-f a'); await p.waitForTimeout(800);
         const fg = await figs(p);   // Probe P3: povestea in locul cardurilor (0 procentul, 1 cate); procentul comparat ca numar (povestea scrie 80%, cardul 80.0%)
         mod.push(await p.evaluate(() => _autoType) + ' ' + num(fg[0].b.replace('%', '')) + ' ' + fg[1].b);
         await p.click(`#app-mn [onclick="_acFamTab('home')"]`); await p.waitForTimeout(700);

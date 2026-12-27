@@ -6,11 +6,11 @@
 //   2. „Creeaza fisierul”: un fisier nou, scris de aceasta aplicatie, cu datele din backup; pasii il arata ca facut;
 //   3. un fisier CPIAAM ales la reconectare: mesajul e in fereastra aplicatiei; legatura duce la sectiunea 10, butonul la pasi, Escape il inchide;
 //      fisierul nu se scrie; peste o fisa cu date nesalvate, drumul intreaba intai;
-//   4. „Incarca backup” din pasi (impAll) pe un calculator deja folosit, legat la un fisier propriu: mesajul spune ce se inlocuieste; datele si numele spitalului vin din
+//   4. „Incarca un backup” din pasi (impAll) pe un calculator deja folosit, legat la un fisier propriu: mesajul spune ce se inlocuieste; datele si numele spitalului vin din
 //      backup, fisierul propriu se deconecteaza cu tot ce avea in el (si ultima editare), iar pasii cer un fisier nou;
 //   5. legaturile din pasii sectiunii 10 duc la cardurile din Configurare;
 //   6. gasite la verificarea separata: un fisier propriu care asteapta permisiunea nu se uita la refuzul altuia si primeste „Reconecteaza”, nu un al
-//      doilea fisier; pe un calculator cu date „Incarca backup” e o alegere, nu pasul urmator; Anuleaza la „Suprascrii?” nu lasa fisierul ales tinut minte; o antibiograma
+//      doilea fisier; pe un calculator cu date „Incarca un backup” e o alegere, nu pasul urmator; Anuleaza la „Suprascrii?” nu lasa fisierul ales tinut minte; o antibiograma
 //      nesalvata sau o fisa deschisa in timpul importului nu se pierd;
 //   7. un fisier nou ales dupa altul in aceeasi sesiune se scrie (nu ramane gol); peste wizard, butonul refuzului incarca backup-ul; wizard-ul rulat din
 //      nou pe un calculator legat (un fisier real, OPFS) urmeaza drumul de la 4.
@@ -82,10 +82,10 @@ const ok = (name, got, want) => { const g = JSON.stringify(got), w = JSON.string
     ok('… un nume CPIAAM ramas din versiuni vechi se uita dupa refuz', await p.evaluate(() => [CFG.sync_file_name || '', document.getElementById('sync-indicator').className]), ['', 'sync-pill sync-red']);
     // 4 (baza golita, ca pe un calculator nou, dar cu un nume propriu in configurare)
     await p.evaluate(async () => { for (const st of ST) if (st !== 'config') await cl(st); CFG.sync_file_name = ''; await saveCfg(true); localStorage.removeItem(LSP + 'mig_loaded'); await showMigGuide() });
-    ok('4. fara date si fara backup incarcat: butonul plin e „Incarca backup”', await guide(), { done: '0000', main: 'impAll' });
+    ok('4. fara date si fara backup incarcat: butonul plin e „Incarca un backup”', await guide(), { done: '0000', main: 'impAll' });
     await p.evaluate(async () => { closeM(); const h = window.__mk('IPCM_proba.json', ''); window.__trial = h; window.showSaveFilePicker = async () => h; await pt('iaam', { id: 'proba1', year: 2026, patient_initials: 'TT' }); await syncPickFile(); await new Promise(r => setTimeout(r, 500)); closeM();
       CFG.hospital_name = 'Spital de proba'; await saveCfg(); await pt('iaam', { id: 'proba2', year: 2026, patient_initials: 'UU' }); await showMigGuide() });
-    ok('… pe un calculator folosit, cu fisier propriu: „Incarca backup” e o alegere (conturat), nu pasul urmator', [await guide(), await p.evaluate(() => /IPCM_proba\.json/.test(document.getElementById('mov').innerText) && !!document.querySelector('#mov .btn.bo[onclick*="impAll"]'))], [{ done: '0010', main: '_goCfgTara' }, true]);
+    ok('… pe un calculator folosit, cu fisier propriu: „Incarca un backup” e o alegere (conturat), nu pasul urmator', [await guide(), await p.evaluate(() => /IPCM_proba\.json/.test(document.getElementById('mov').innerText) && !!document.querySelector('#mov .btn.bo[onclick*="impAll"]'))], [{ done: '0010', main: '_goCfgTara' }, true]);
     await shot('#mov .md', '5_pasii_calculator_folosit.png');
     const nd = A.dialogs.length, fc = p.waitForEvent('filechooser'); await p.click('#mov .mgd-row .btn[onclick*="impAll"]'); await (await fc).setFiles(BK);
     await p.waitForFunction(() => document.getElementById('mov').classList.contains('sh') && document.querySelector('#mov .mgd-list'), null, { timeout: 40000 });
@@ -108,7 +108,7 @@ const ok = (name, got, want) => { const g = JSON.stringify(got), w = JSON.string
     await p.evaluate(() => { syncReconnect() }); await p.waitForSelector('#go-notice'); await p.waitForTimeout(400);
     ok('6. refuzul unui fisier CPIAAM nu uita fisierul propriu care asteapta permisiunea; indicatorul il numeste pe el', await st(), ['Al_meu.json', 'Al_meu.json', false]);
     await p.evaluate(async () => { closeGoNotice(); localStorage.removeItem(LSP + 'mig_loaded'); await showMigGuide() });
-    ok('… pasii pe un calculator cu date, fara marcaj: „Reconecteaza” e pasul urmator, „Incarca backup” ramane o alegere', [await guide(), await p.evaluate(() => !!document.querySelector('#mov .btn.bo[onclick*="impAll"]'))], [{ done: '0000', main: 'syncReconnect' }, true]);
+    ok('… pasii pe un calculator cu date, fara marcaj: „Reconecteaza” e pasul urmator, „Incarca un backup” ramane o alegere', [await guide(), await p.evaluate(() => !!document.querySelector('#mov .btn.bo[onclick*="impAll"]'))], [{ done: '0000', main: 'syncReconnect' }, true]);
     await p.evaluate(async () => { closeM(); window.__st = null; CFG.sync_file_name = ''; await saveCfg(true); window.confirm = () => false; window.__x = window.__mk('Existent.json', window.__new._t); window.showSaveFilePicker = async () => window.__x; await syncPickFile() });
     ok('… Anuleaza la „Suprascrii?” pe un calculator nelegat: nimic tinut minte, nimic scris', (await st()).concat(await p.evaluate(() => window.__x.writes)), ['', null, false, 0]);
     await p.evaluate(async () => { window.__st = window.__own; CFG.sync_file_name = 'Al_meu.json'; await syncPickFile() });

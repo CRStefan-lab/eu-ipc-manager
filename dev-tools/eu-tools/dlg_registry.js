@@ -26,7 +26,7 @@ const REG = [
   // (_iaamDraft / _iaamGermeni) si nu se salveaza; __iaam(pas, campuri) redeseneaza pasul
   { fn: 'editIAAM', file: 'iaam.js', group: 'D1', root: '#mov', states: iaamSteps('nou', 'null').concat(iaamSteps('editare', IAAM_EDIT)).concat([
     ['nou pas 0 sugar (varsta in luni)', 'await editIAAM(null,0);__iaam(0,{age:0,age_months:5})'],
-    ['nou pas 0 pacient cu IAAM anterior', "await editIAAM(null,0);var r=await __first('iaam',r=>r.patient_initials&&r.date_of_birth&&r.sex);document.getElementById('f-pinit').value=r.patient_initials;document.getElementById('f-dob').value=r.date_of_birth;document.getElementById('f-sex').value=r.sex;await _doIaamMatch(null)"],
+    ['nou pas 0 pacient cu IAAM anterior', "await editIAAM(null,0);var r=await __first('iaam',r=>r.patient_initials&&r.date_of_birth&&r.sex);document.getElementById('f-pinit').value=r.patient_initials;document.getElementById('f-dob').value=r.date_of_birth;document.querySelector('#f-sex input[value='+r.sex+']').checked=true;await _doIaamMatch(null)"],
     ['nou pas 1 internari anterioare', "await editIAAM(null,1);__iaam(1,{prev_admissions:[{hospital:'Spital sintetic',section:'Interne',interval:'01.01-10.01.2026'}]})"],
     ['nou pas 2 debut in ziua 2, buletin de negativare', "await editIAAM(null,2);__iaam(2,{date_admission:'2026-03-01',date_symptom_onset:'2026-03-02',date_confirmed:'2026-03-03',iaam_category:(await __first('iaam',r=>r.iaam_category&&!/COV/.test(r.iaam_category))).iaam_category,bulletins_neg:[{nr:'N1',date:'2026-03-20'}]})"],
     ['nou pas 3 germen de precizat, S / I / R', "await editIAAM(null,3);_iaamGermeni=[{code:_allGermeniFlat().find(x=>needsCustomName(x.c)).c,name:'Alt germen',mdr:'Nu',probe_type:'',susceptibility:[{atb_code:'J01CR02',atb_name:'Amoxicilina-acid clavulanic',result:'S'},{atb_code:'J01DD04',atb_name:'Ceftriaxona',result:'I'},{atb_code:'J01MA02',atb_name:'Ciprofloxacina',result:'R'}]}];__iaam(3)"],
@@ -115,6 +115,7 @@ const REG = [
   { fn: 'editTraining', file: 'instruire.js', group: 'D4', root: '#mov', states: [['nou', 'await editTraining(null)'], ['editare', "await editTraining((await __first('trainings',r=>r.year===A.year&&(r.participants||[]).length)).id)"],
     // D4-0: formatorul vechi scris ca text (fara formatori din lista), fara personal in Configurare, rezultatele testului fara punctaje / fara prag
     ['editare cu formator vechi (text)', "var r=await __first('trainings',r=>r.year===A.year);await pt('trainings',Object.assign({},r,{id:'dlg_tr',trainers:[],trainer:'Formator scris de mana'}),true);await editTraining('dlg_tr')"],
+    ['lista de formatori deschisa', "await editTraining(null);document.querySelector('#mov .instd-dd').open=true;await new Promise(r=>setTimeout(r,120))"],
     ['nou fara personal configurat', 'window.__pers=CFG.personnel;CFG.personnel=[];await editTraining(null)'],
     ['editare, test fara punctaje', "await editTraining((await __first('trainings',r=>r.year===A.year&&(r.participants||[]).length)).id);_instrParticipants.forEach(p=>p.score='');_instrRefreshTest()"],
     ['editare, test fara prag', "await editTraining((await __first('trainings',r=>r.year===A.year&&(r.participants||[]).length)).id);_instrParticipants.forEach((p,i)=>p.score=60+i);document.getElementById('f-tpass').value='';_instrRefreshTest()"]],
@@ -147,6 +148,13 @@ const REG = [
   { fn: 'editRiskPoint', file: 'autocontrol.js', group: 'D4', root: '#mov', states: [['nou', 'await editRiskPoint(null)'], ['editare', "await editRiskPoint((await __first('ipc_registry',r=>r.kind==='risc')).id)"]] },
   { fn: '_showAuditTypeModal', file: 'audituri.js', group: 'D4', root: '#mov', states: [['tipul auditului', '_showAuditTypeModal()']] },
   { fn: '_showIgmReportDialog', file: 'audituri.js', group: 'D4', root: '#mov', states: [['raportul IGM', '_showIgmReportDialog()']] },
+  // planul anual (plan_pagina.js): cate un dialog pe felul randului, nou si editare (starile cu campuri diferite), si aprobarea
+  { fn: 'planEdit', file: 'plan_pagina.js', group: 'D4', root: '#mov', states: [['obiectiv nou', "await planEdit('obj',null)"], ['activitate noua', "await planEdit('act',null)"], ['risc nou', "await planEdit('risk',null)"],
+    ['audit nou', "await planEdit('aud',null)"], ['instruire noua', "await planEdit('trn',null)"],
+    ...['obj', 'act', 'risk', 'perm', 'aud', 'trn', 'res'].map(k => ['editare ' + k, "var M=await planModel(await planLoad(planYear()),CFG.lang==='en');await planEdit('" + k + "',M." + k + "[0].k)"])] },
+  { fn: 'planApproveDlg', file: 'plan_pagina.js', group: 'D4', root: '#mov', states: [['aprobarea planului', 'await planApproveDlg()'],
+    ['aprobarea unei revizii', "var r=await planLoad(planYear());r.rev=[{n:0,date:'2026-12-10',by:'Demo',what:''}];await pt('ipc_registry',r,true);await planApproveDlg()"]],
+    close: "closeM();await __rm('ipc_registry','plan_'+planYear())" },
   { fn: '_showAddObjModal', file: 'obiective.js', group: 'D4', root: '#mov', states: [['obiectiv nou', '_showAddObjModal(A.year)']] },
   { fn: 'editDoc', file: 'documente.js', group: 'D4', root: '#mov', states: [['nou', 'await editDoc(null)'], ['editare', "await editDoc((await __first('documents',r=>1)).id)"]] },
   { fn: 'editIpcReport', file: 'documente.js', group: 'D4', root: '#mov', states: [['nou', 'await editIpcReport(null)'], ['editare', "await editIpcReport((await __first('ipc_registry',r=>r.kind==='raport_sectie')).id)"]] },
@@ -180,14 +188,17 @@ const REG = [
   { fn: 'toggleSyncMenu', file: 'sync.js', group: 'D5', root: '#sync-menu', states: [['meniul sincronizarii', 'toggleSyncMenu()']], close: 'closeSyncMenu()' },
   { fn: 'showAttReconnectBanner', file: 'sync.js', group: 'D5', root: '#att-reconnect-banner', states: [['bannerul atasamentelor',
     "__keep('att_dir_name');sessionStorage.removeItem(LSP+'att_banner_dismissed');CFG.att_dir_name='Atasamente';showAttReconnectBanner()"]], close: "var b=document.getElementById('att-reconnect-banner');if(b)b.remove()" },
-  { fn: 'toggleNotif', file: 'ui.js', group: 'D5', root: '#notif-dd', states: [['notificarile', 'toggleNotif()'],
-    ['fara notificari', 'var k=A.notifications;A.notifications=[];toggleNotif();A.notifications=k'],
+  { fn: 'toggleNotif', file: 'alarms.js', group: 'D5', root: '#notif-dd', states: [['alarmele', 'toggleNotif()'],
+    // 1.4: lista se reface la deschidere, deci starile fara alarme si cu meniul „Amana” deschis se deseneaza dupa ea
+    ['fara alarme', 'toggleNotif().then(function(){A.notifications=[];updateNotifBadge()})'],
+    ['meniul Amana', "toggleNotif().then(function(){var b=document.querySelector('#notif-dd .am-z');if(b)b.click()})"],
     // D5-0: o notificare de sincronizare (link catre detalii, cu „acum N minute”), scoasa la inchidere
     ['cu o sincronizare', "A.notifications.unshift({link:'sync_details',icon:'refresh-cw',text:'Sincronizare: 3 noi',_time:Date.now()-120000,_dlgN:1});toggleNotif()"]],
-    close: "document.getElementById('notif-dd').classList.remove('sh');A.notifications=A.notifications.filter(n=>!n._dlgN)" },
+    close: "document.getElementById('notif-dd').classList.remove('sh');A.notifications=A.notifications.filter(n=>!n._dlgN);buildNotifications()" },
   { fn: 'showUnsavedWarning', file: 'ui.js', group: 'D5', root: '#unsaved-warning', states: [['modificari nesalvate', 'showUnsavedWarning()']], close: "var d=document.getElementById('unsaved-warning');if(d)d.remove()" },
   { fn: 'showGoNotice', file: 'ui.js', group: 'D5', root: '#go-notice', states: [['refuzul unui fisier CPIAAM', "syncRefuseShow(syncRefuseText({version:'14.27'},'CPIAAM_Spital.json','other',CFG.lang==='en',false),CFG.lang==='en')"],
     ['mesaj fara drum', "showGoNotice({title:'Mesaj',text:'Text sintetic'})"]], close: 'closeGoNotice()' },
+  { fn: 'anScurtOpen', file: 'an_scurt.js', group: 'D5', root: '#ys-ov', states: [['anul pe scurt', '__Y=A.year;A.year=2026;await anScurtOpen()'], ['ultimul ecran', '__Y=A.year;A.year=2026;await anScurtOpen();anScurtShow(99)']], close: 'anScurtClose();A.year=__Y' },
   { fn: 'showMigGuide', file: 'ajutor.js', group: 'D5', root: '#mov', states: [['nimic facut', "localStorage.removeItem(LSP+'mig_loaded');showMigGuide()"],
     ['backup incarcat', "localStorage.setItem(LSP+'mig_loaded','2026-01-01');showMigGuide()"]], close: "localStorage.removeItem(LSP+'mig_loaded');closeM()" },
   { fn: 'showGen', file: 'ui.js', group: 'D5', root: '#genov', states: [['se genereaza', "showGen(CFG.lang==='en'?'Generating the document...':'Se genereaza documentul...')"]], close: 'hideGen()' },

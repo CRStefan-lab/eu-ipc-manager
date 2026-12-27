@@ -38,13 +38,13 @@ function _cqProbe(sec){_autoQ='all';_autoChartGrp='all';_acGoFam('micro');_autoP
 function cqActions(isEN){
   var E=function(en,ro){return isEN?en:ro},P=function(p,f){return function(){nav(p);f()}};
   return [
-    {t:E('New HAI case','Caz IAAM nou'),k:'adauga infectie fisa pacient add infection patient',ico:'plus',go:P('iaam',function(){editIAAM(null)})},
-    {t:E('New microbiological sample','Proba microbiologica noua'),k:'adauga autocontrol add quality control',ico:'plus',go:function(){_acGoFam('micro');editAuto(null)}},
-    {t:E('New ATP test','Test ATP nou'),k:'adauga rlu suprafata add surface autocontrol',ico:'plus',go:function(){_acGoFam('atp');editAtp(null)}},
-    {t:E('New outbreak','Focar nou'),k:'adauga declara add epidemic',ico:'plus',go:P('focare',function(){editFocar()})},
-    {t:E('New staff training','Instruire noua'),k:'adauga curs personal pv add course',ico:'plus',go:P('instruire',function(){editTraining()})},
-    {t:E('New document','Document nou'),k:'adauga procedura protocol add procedure',ico:'plus',go:P('documente',function(){editDoc()})},
-    {t:E('New exposure event','Expunere accidentala noua'),k:'adauga intepatura ac aes add needlestick',ico:'plus',go:P('aes',function(){editAES()})},
+    {t:E('Add HAI case','Adauga caz IAAM'),k:'nou new infectie fisa pacient add infection patient',ico:'plus',go:P('iaam',function(){editIAAM(null)})},
+    {t:E('Add microbiological sample','Adauga proba microbiologica'),k:'noua new autocontrol add quality control',ico:'plus',go:function(){_acGoFam('micro');editAuto(null)}},
+    {t:E('Add ATP test','Adauga test ATP'),k:'nou new rlu suprafata add surface autocontrol',ico:'plus',go:function(){_acGoFam('atp');editAtp(null)}},
+    {t:E('Add outbreak','Adauga focar'),k:'nou new declara add epidemic',ico:'plus',go:P('focare',function(){editFocar()})},
+    {t:E('Add staff training','Adauga instruire'),k:'noua new curs personal pv add course',ico:'plus',go:P('instruire',function(){editTraining()})},
+    {t:E('Add document','Adauga document'),k:'nou new procedura protocol add procedure',ico:'plus',go:P('documente',function(){editDoc()})},
+    {t:E('Add exposure event','Adauga expunere accidentala'),k:'noua new intepatura ac aes add needlestick',ico:'plus',go:P('aes',function(){editAES()})},
     {t:E('Download a backup now','Descarca acum un backup'),k:'copie de siguranta salvare json export save copy',ico:'download',stay:true,go:function(){toolbarBackup()}},
     {t:E('Switch day / night','Schimba modul zi / noapte'),k:'intunecat luminos tema dark light mode theme',ico:'moon',stay:true,go:function(){toggleDark()}}
   ];
@@ -53,7 +53,7 @@ function cqActions(isEN){
 var CQ_KEYS={iaam:'infectii nosocomiale cazuri ancheta hai infections cases',focare:'epidemie outbreak cluster',icd:'clostridioides difficile cdi',aes:'intepatura ac needlestick',
   statistici:'om-zile externati paturi numitor zile-pacient patient-days beds',autocontrol:'probe atp uv proteine samples',biocide:'dezinfectant aviz disinfectant',deseuri:'kg recipiente waste',
   pps:'prevalenta helicswin prevalence',consum_atb:'ddd aware access antibiotic',antibiograma:'laborator import rezistenta whonet laboratory resistance',xdr:'mdr candida auris rezistenta',
-  audituri:'igiena mainilor hand hygiene',obiective:'plan tinte targets',instruire:'cursuri training',documente:'proceduri protocoale procedures',calendar:'termene raportari deadlines',
+  audituri:'igiena mainilor hand hygiene',obiective:'plan anual program de prevenire protocoale dosar tinte targets annual plan',instruire:'cursuri training',documente:'proceduri protocoale procedures',calendar:'termene raportari deadlines',
   multian:'comparatie ani years',rapoarte:'word raport anual trimestrial proces-verbal pv report',config:'setari optiuni settings',securitate:'gdpr licente cdn protectia datelor',
   changelog:'versiune noutati changelog','cfg-bkp':'copie de siguranta restaurare incarca restore','cfg-sync':'onedrive google drive fisier comun colega shared file',
   'cfg-dp':'gdpr foaie de observatie hepatita','cfg-aspect':'tema culori noapte colour theme dark','cfg-lang':'romana engleza english','cfg-sec-sp':'paturi compartimente beds',
@@ -136,7 +136,7 @@ function _cqPick(i){
   document.querySelectorAll('#cq-list .cq-i').forEach(function(e){var on=+e.dataset.i===_cqSel;e.classList.toggle('on',on);e.setAttribute('aria-selected',on);if(on)e.scrollIntoView({block:'nearest'})});
   document.getElementById('cq-in').setAttribute('aria-activedescendant','cq-o-'+_cqSel);
 }
-function _cqBusy(){return ['mov','abg-ov','wiz-ov','postwiz-ov','genov','cal-pop-ov','empty-db-warning'].some(function(id){var e=document.getElementById(id),c=e&&getComputedStyle(e);return c&&c.display!=='none'&&c.visibility!=='hidden'&&c.pointerEvents!=='none'})}
+function _cqBusy(){return ['mov','abg-ov','wiz-ov','postwiz-ov','genov','cal-pop-ov','empty-db-warning','ys-ov'].some(function(id){var e=document.getElementById(id),c=e&&getComputedStyle(e);return c&&c.display!=='none'&&c.visibility!=='hidden'&&c.pointerEvents!=='none'})}
 async function cqOpen(){
   var c=document.getElementById('cq'),q=document.getElementById('cq-in');if(!c||_cqBusy())return;
   if(!c.classList.contains('open')){c.classList.add('open');q.setAttribute('aria-expanded','true');var s=++_cqSeq;q.focus();await _cqLoad();if(s!==_cqSeq)return;_cqDraw()}

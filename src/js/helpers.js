@@ -73,6 +73,8 @@ function showToast(msg,ms){
   const t=document.createElement('div');
   t.className='hlp-toast';   // D5a: regula body>div.hlp-toast din styles.css
   t.setAttribute('role','status');
+  // 1.3 (4): deasupra mesajelor inca afisate, ca un mesaj nou sa nu acopere butonul „Anuleaza”
+  const on=[...document.querySelectorAll('.hlp-toast')].map(e=>window.innerHeight-e.getBoundingClientRect().top);if(on.length)t.style.bottom=Math.round(Math.max(...on)+8)+'px';
   t.textContent=msg;document.body.appendChild(t);t._tm=setTimeout(()=>t.remove(),ms||3000);
   return t;
 }
@@ -82,7 +84,7 @@ function showToast(msg,ms){
 // chiar a intrat. Se vedea doar daca randul aparea in tabelul de dedesubt — dar nu apare cand
 // inregistrarea cade sub un filtru activ, intr-o sectiune pliata sau in alt an.
 // `saveHA` din Statistici facea deja asta corect; acum e la fel peste tot.
-// 1.3 (2): bifa desenata in mesaj, iar dupa redesenare randul salvat se lumineaza in lista (svMark, ui.js). more = „Salveaza + Noua”: dialogul se
+// 1.3 (2): bifa desenata in mesaj, iar dupa redesenare randul salvat se lumineaza in lista (svMark, ui.js). more = „Salveaza si adauga alta”: dialogul se
 // redeschide peste lista, deci randurile seriei se arata toate la inchiderea lui.
 function toastSaved(more){const t=showToast(CFG.lang==='en'?'Saved':'Salvat');t.classList.add('sv');t.insertAdjacentHTML('afterbegin',ico('check'));svMark(t,more)}
 
@@ -137,12 +139,12 @@ function _Mf(ro,params){
 
 // Activity log (localStorage, max 20 entries)
 function logActivity(text){
-  const log=JSON.parse(localStorage.getItem(LSP+'activity')||'[]');
+  const log=getActivityLog();
   log.unshift({time:new Date().toISOString(),text:text});
   if(log.length>20)log.length=20;
-  localStorage.setItem(LSP+'activity',JSON.stringify(log));
+  try{localStorage.setItem(LSP+'activity',JSON.stringify(log))}catch(e){console.warn('activity',e)}   // browserul plin: jurnalul nu opreste o salvare reusita
 }
-function getActivityLog(){return JSON.parse(localStorage.getItem(LSP+'activity')||'[]')}
+function getActivityLog(){try{const l=JSON.parse(localStorage.getItem(LSP+'activity')||'[]');return Array.isArray(l)?l:[]}catch(e){return []}}
 
 // A1-35 - eticheta pentru o referinta care nu mai exista in configurare.
 // Inainte, cei patru helperi de mai jos intorceau ID-UL BRUT cand elementul fusese sters, deci
@@ -348,6 +350,18 @@ function fp(n,d){return d>0?(CFG.lang==='en'?(n/d*100).toFixed(1):(n/d*100).toFi
 function nd(){return '<span class="nd">—</span>'}
 // 1.0 G2-b (K4) - un numarator care nu e numar (NaN, undefined, text) da si el „—”: pana la 1.0 fnd(NaN) dadea „—” si i se lipea „%”
 function pctOrDash(n,d,txt){if(!(d>0))return nd();if(txt!==undefined)return txt;var x=+n;if(!isFinite(x))return nd();return fnd(x/d*100,1)+'%'}
+// 1.4 (26.12.2026) - procentul unui audit, sau null cand nu are unul: camp gol, ori niciun punct evaluat (auditurile vechi goale s-au salvat cu 0 %,
+// de dinainte ca _audNeedAnswers sa le opreasca). null nu e 0: auditul se numara, dar nu intra in medie, nu e „sub 80 %” si se afiseaza „—”.
+// Orice medie de audituri trece prin audAvg; cate au ramas in afara o spune audNoPctNote.
+function audPct(r){
+  if(!r||(r.total_items!=null&&r.total_items!==''&&!(+r.total_items>0)))return null;
+  var p=r.compliance_pct;return p==null||p===''||!isFinite(+p)?null:+p;
+}
+function audPctList(l){return (l||[]).map(audPct).filter(function(p){return p!==null})}
+function audAvg(l){var v=audPctList(l);return v.length?v.reduce(function(s,x){return s+x},0)/v.length:null}
+function audNoPct(l){return (l||[]).length-audPctList(l).length}
+function audNoPctNote(l,isEN){var n=audNoPct(l);return !n?'':isEN?n+(n===1?' audit without a percentage is':' audits without a percentage are')+' not counted in the average.':
+  roNum(n,'audituri','audit')+' fara procent nu intra in medie.'}
 // 0.34 (54) - un singur ecran gol: fraza, cel mult o actiune (buton plin) si capitolul din manual. text/note sunt HTML gata
 // tradus; act = {label, onclick, ico} sau null; man = id-ul capitolului (MAN_SECTIONS) sau null; cls = 'es-sm' (caseta mica,
 // in grafice si deasupra unei liste). Casetele „nu corespunde filtrelor” raman simple: acolo actiunea e sa schimbi filtrul.
@@ -378,10 +392,14 @@ function menuDD(label,items,o){o=o||{};
 // (.pn{overflow:hidden}); sub buton, aliniata la dreapta, sau deasupra lui cand nu incape jos. O derulare o inchide (ui.js).
 function _mddPlace(d){
   var l=d.querySelector('.mdd-list'),s=d.querySelector('summary');if(!l||!s)return;
+  l.style.maxHeight='';
   if(!d.open){l.style.position=l.style.top=l.style.left=l.style.right='';return}
   _mddCloseAll(d);
   var r=s.getBoundingClientRect(),w=l.offsetWidth,hgt=l.offsetHeight,top=r.bottom+4;
-  if(top+hgt>window.innerHeight-8&&r.top-hgt-4>8)top=r.top-hgt-4;
+  // 1.4 - sus, lista sta sub bara aplicatiei; o lista lunga (coloanele IAAM) care nu incape nici jos, nici sus urca atat cat sa incapa, iar una
+  // mai lunga decat ecranul se deruleaza in ea
+  var tb=document.querySelector('.tb'),t0=(tb&&!d.closest('#mov')?tb.offsetHeight:0)+8,lim=window.innerHeight-8;
+  if(top+hgt>lim){top=Math.min(r.top-hgt-4,lim-hgt);if(top<t0)top=Math.max(t0,lim-hgt);if(hgt>lim-t0)l.style.maxHeight=(lim-t0)+'px'}
   l.style.position='fixed';l.style.right='auto';l.style.top=Math.round(top)+'px';l.style.left=Math.round(Math.max(8,Math.min(r.right-w,window.innerWidth-w-8)))+'px';
 }
 function _mddClose(el){var d=el&&el.closest?el.closest('details.mdd'):null;if(d)d.open=false}
@@ -540,6 +558,11 @@ function dataLastMonth(recs,y,has){
   (recs||[]).forEach(function(r){if(+r.year!==y||(has&&!has(r)))return;var m=+r.month||(+r.quarter?+r.quarter*3:0);if(m>lm)m=+r.month?0:lm;if(m>mx)mx=m});
   return mx;
 }
+// inceputul unui registru: trimestrul primei lui inregistrari, ca an*12+luna (prima luna a trimestrului); null = nefolosit vreodata. Pe trimestru, nu pe
+// luna: un prim caz in februarie nu inseamna ca registrul a inceput in februarie. ym(r) = [an, luna] sau null. regMonths: lunile ms ale anului y in
+// care registrul exista deja (o luna de dinaintea lui nu e un 0, ci o lipsa: nu intra intr-o comparatie cu anul trecut).
+function regStart(recs,ym){var a=null;(recs||[]).forEach(function(r){var x=ym(r);if(!x||!+x[0]||!(+x[1]>=1&&+x[1]<=12))return;var k=+x[0]*12+(+x[1])-((+x[1]-1)%3);if(a===null||k<a)a=k});return a}
+function regMonths(ms,y,start){return start===null?[]:ms.filter(function(m){return y*12+m>=start})}
 // 1.3 - o luna in care nu s-a introdus nimic nu e un 0 pe un grafic lunar (null: linia se opreste, bara lipseste, media si limitele de control
 // nu o numara). Pana la 1.2 regula 0.7 oprea graficul la luna de azi, deci in decembrie, cu date pana in septembrie, oct si nov cadeau la 0.
 // monthsEntered(serie, has): o luna ramane cand are o valoare > 0 sau cand has(luna 1..12) spune ca s-a introdus ceva.
@@ -552,17 +575,24 @@ function iaamMonthsEntered(arr,hp){
   if(hp.none){var e=(arr||[]).reduce(function(m,v,i){return +v>0?i+1:m},0);return monthsEntered(arr,function(m){return m<=e})}
   return monthsEntered(arr,function(m){return hp.months.indexOf(m)>=0})
 }
-// stBox: caseta intreaga. o = {title (HTML), paras: [HTML, ...] (cele goale nu se scriu, cel mult cinci), figs: [{v, l, sub, st ('ok' / 'wn' /
-// 'al' / ''), on (onclick; fara = cifra simpla)}], id (optional, pentru o actualizare pe loc)}
+// stBox: caseta intreaga. o = {title (HTML), paras: [HTML, ...] (cele goale nu se scriu, cel mult cinci), figs (stFigs), id (optional, pentru o
+// actualizare pe loc)}
 function stBox(o){
-  var CF={ok:' ac-st-f-ok',wn:' ac-st-f-wn',al:' ac-st-f-al'};
-  var h='<div class="ac-st"'+(o.id?' id="'+esc(o.id)+'"':'')+'><div class="ac-st-txt"><h3>'+o.title+'</h3>'+
-    (o.paras||[]).filter(Boolean).slice(0,5).map(function(p){return '<p>'+p+'</p>'}).join('')+'</div><div class="ac-st-big">';
-  (o.figs||[]).forEach(function(f){
+  var k=o.id||A.page;
+  return '<div class="ac-st"'+(o.id?' id="'+esc(o.id)+'"':'')+' data-cf="'+esc(k)+'"><div class="ac-st-txt"><h3>'+o.title+'</h3>'+
+    (o.paras||[]).filter(Boolean).slice(0,5).map(function(p){return '<p>'+p+'</p>'}).join('')+'</div>'+stFigs(o.figs,k)+'</div>';
+}
+// stFigs: cifrele din dreapta. figs = [{v, l, sub, st ('ok' / 'wn' / 'al' / ''), open (lista care se deschide din cifra, cifra.js: functie fara parametri, chemata
+// la apasare), on (onclick; fara lista = face direct actiunea)}]; fara amandoua = cifra simpla. key = data-cf al casetei (_cfReg: functiile de deschis)
+var _cfReg={};
+function stFigs(figs,key){
+  var CF={ok:' ac-st-f-ok',wn:' ac-st-f-wn',al:' ac-st-f-al'};figs=figs||[];
+  _cfReg[key]=figs.map(function(f){return f.open||null});
+  return '<div class="ac-st-big">'+figs.map(function(f,i){
     var c='ac-st-f'+(CF[f.st]||''),in_='<b>'+f.v+'</b><span>'+f.l+'</span>'+(f.sub?'<i>'+f.sub+'</i>':'');
-    h+=f.on?'<button type="button" class="'+c+'" onclick="'+f.on+'">'+in_+'</button>':'<div class="'+c+'">'+in_+'</div>';
-  });
-  return h+'</div></div>';
+    if(f.open)return '<button type="button" class="'+c+'" data-i="'+i+'" aria-expanded="false" onclick="cfOpen(this)">'+in_+'<span class="cf-ch">'+ico('chevron-down','solo')+'</span></button>';
+    return f.on?'<button type="button" class="'+c+'" onclick="'+f.on+'">'+in_+'</button>':'<div class="'+c+'">'+in_+'</div>';
+  }).join('')+'</div>';
 }
 // stPct: procentul afisat, intreg fara zecimale, altfel o zecimala (ca _acStPct), cu „%”; „—” fara numitor
 function stPct(n,d){if(!(d>0))return nd();var x=n/d*100;return fnd(x,Math.round(x*10)%10?1:0)+'%'}
@@ -631,6 +661,15 @@ function germenName(code){for(const g of GERMENI_LIST)for(const it of g.items)if
 var IAAM_DEVICE_SITES={dd_urinar:/^UTI-[AB]$/,dd_ventil:/^(PN[1-5]|IAP|NEO-PNEU)$/,dd_cvc:/^(BSI|BSI-CRI|CRI3-CVC|NEO-LCBI|NEO-CNSB)$/};
 function iaamCatCode(r){var c=(r&&(r.iaam_category||r.infection_type))||'';return (typeof LEGACY_CODE_MAP!=='undefined'&&LEGACY_CODE_MAP[c])||c}
 function iaamDeviceSiteOk(r,devId){var re=IAAM_DEVICE_SITES[devId];return re?re.test(iaamCatCode(r)):true}
+// are cazul dispozitivul bifat (dispozitive invazive sau factori de risc)? Cuvintele obiectivelor CAUTI / CLABSI / VAP, mutate aici din obiective.js ca
+// povestea masurilor (masuri.js) sa numere la fel. Editia are listele semanate in engleza sau in romana, deci se cauta amandoua; `iot` si `eti` doar
+// ca un cuvant intreg (v13.94, G-34: „Antib-iot-erapie” nu e intubatie).
+var IAAM_DEVICE_WORDS={dd_urinar:['suv','sonda urin','cateter urin','urinary catheter',/\biuc\b/],dd_cvc:['cvc','cateter venos central','central venous catheter'],
+  dd_ventil:[/\biot\b/,'intubatie','ventilatie mecanica','ventilat',/\beti\b/,'intubation','mechanical ventilation']};
+function iaamHasDevice(r,devId){
+  var pool=[].concat(r.invasive_devices||[],r.risk_factors||[]).map(function(x){return String(x||'').toLowerCase()});
+  return pool.some(function(x){return (IAAM_DEVICE_WORDS[devId]||[]).some(function(w){return w instanceof RegExp?w.test(x):x.indexOf(w)>=0})});
+}
 // 1.0 G0-b (N6) - codurile infectiilor de cateter venos periferic sunt salvate ca CRI1-CVP / CRI2-CVP / CRI3-CVP (CVP = cateter venos
 // periferic, prescurtarea romaneasca), iar lista ECDC (helicwin_code_map.js, din ReferencePPS.mdb) le are CRI1-PVC / CRI2-PVC / CRI3-PVC.
 // Cheia salvata ramane (LEGACY_CODE_MAP traduce deja PVC -> CVP la citire); cu fisa de caz ECDC (methodOf('haiCaseForm')==='ecdc') codul
@@ -678,6 +717,19 @@ function atbLabel(atc,fallback){
     if(n)return String(n).trim();
   }
   return fallback||(typeof atbName==='function'?atbName(atc):atc);
+}
+// 1.4 - infectie sau colonizare (pasul 3 al fisei); fara raspuns '' (documentul scrie semnul lui de necompletat)
+function iaamTypeLabel(r){
+  if(r.active_type==='colonizare')return CFG.lang==='en'?'Colonisation':'Colonizare';
+  return r.active_type==='infectie'?(CFG.lang==='en'?'Active infection':'Infectie activa'):'';
+}
+// 1.4 - contactii de salon: 'nu' (raspuns), 'da' (raspuns sau lista completata), '' (fara raspuns). Textul „Fara contacti de salon” din
+// fisele vechi ramane „nu”: acolo nu se mai poate deosebi raspunsul de valoarea pusa de aplicatie.
+function iaamContactsAnswer(r){
+  if(r.no_contacts)return 'nu';
+  if(Array.isArray(r.contacts))return r.contacts.some(function(c){return c&&(c.initials||(c.fo&&dpUseFo()))})||r.has_contacts?'da':'';
+  const t=typeof r.contacts==='string'?r.contacts.trim():'';
+  return t==='Fara contacti de salon'?'nu':(t||r.has_contacts?'da':'');
 }
 function atbOpts(){let h=(CFG.lang==='en'?'<option value="">— Select antibiotic —</option>':'<option value="">— Selecteaza antibiotic —</option>');(typeof getAtbList==='function'?getAtbList():ATB_LIST).forEach(g=>{h+='<optgroup label="'+esc(g.g)+'">';g.items.forEach(it=>{h+='<option value="'+esc(it.a)+'">'+esc(atbLabel(it.a,it.n))+' ('+esc(it.a)+')</option>'});h+='</optgroup>'});return h}
 

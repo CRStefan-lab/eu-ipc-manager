@@ -462,7 +462,7 @@ function syncRefuseShow(text,isEN){
   var wz=document.getElementById('wiz-ov'),inWiz=!!(wz&&wz.style.display==='flex');
   showGoNotice({title:isEN?'This synchronisation file cannot be used here':'Fisierul de sincronizare nu se poate folosi aici',text:text,
     link:has&&!inWiz?{text:lk,fn:function(){_goSecuritate(10)}}:null,
-    go:!has?null:inWiz?{label:isEN?'Load backup':'Incarca backup',fn:wizSkipImport}:{label:isEN?'Show the steps':'Arata-mi pasii',fn:showMigGuide}});
+    go:!has?null:inWiz?{label:isEN?'Load a backup':'Incarca un backup',fn:wizSkipImport}:{label:isEN?'Show the steps':'Arata-mi pasii',fn:showMigGuide}});
 }
 // Mesajul refuzului, o data pe sesiune pentru acelasi fisier si aceeasi cauza (sondajul il intalneste la fiecare citire).
 var _syncRefuseShown={};
@@ -492,7 +492,7 @@ async function _syncPickRefused(fh){
   }
   return true;
 }
-// Wizard-ul („Sari peste wizard — Incarca datele salvate”): fisierul altei aplicatii se incarca (calea de trecere), dar nu se leaga.
+// Wizard-ul („Am deja date: incarca un backup”): fisierul altei aplicatii se incarca (calea de trecere), dar nu se leaga.
 function wizForeignNote(d,isEN){
   var w=syncFileWriter(d)||(isEN?'another application':'alta aplicatie');
   return isEN?'The file was written by '+w+'. Its data was loaded, but it did not become the synchronisation file: the two applications do not use the same file. Create a new synchronisation file from the synchronisation indicator at the top.'
@@ -780,6 +780,7 @@ const arrayKeys=['sections','biocide_products','waste_recipients','probe_types',
 // hospital_code_pps (notate la 0.29: nu le scrie si nu le citeste nimic) au iesit din lista.
 const protectedKeys=['ai_api_key','hospital_name','hospital_short','current_user','author_name','sync_file_name','file_location','setup_complete','lang','dark_mode','att_dir_name','last_backup','sync_log','sync_poll_interval',
   'ai_provider','ai_model','ai_endpoint','dash_period','dash_widgets','dash_start_hidden','dash_view','dash_sec','tutorial_shown','_ppsPreS4BackupDone',
+  'iaam_cols',   // 1.4 (tabelele) - coloanele listei de cazuri IAAM
   'theme','theme_menu',   // 1.2 (PLAN_TEME) - tema de culori si meniul, alese pe fiecare calculator, ca dark_mode
   'update_check_auto'];   // 0.30 (D3) - verificarea versiunii la pornire, pe calculator
 // 0.29 (3) - ce din configurare ar prelua celalalt calculator daca am rescrie fisierul: fara cheile protejate si locale, fara id-uri si
@@ -998,6 +999,8 @@ async function _importFromHandle(fh,skipReload,mode,noWriteBack){
       if(_sk==='config'||!d[_sk]||!Array.isArray(d[_sk]))continue;
       d[_sk].forEach(function(rec){
         _remapFields.forEach(function(f){if(rec[f]&&_idRemap[rec[f]])rec[f]=_idRemap[rec[f]]});
+        // instruirea urmarita printr-un audit (masuri.js) tine id-ul categoriei dupa prefix: 'aud:' + id
+        if(typeof rec.follow==='string'&&rec.follow.indexOf('aud:')===0&&_idRemap[rec.follow.slice(4)])rec.follow='aud:'+_idRemap[rec.follow.slice(4)];
         if(rec.applicable_probes&&Array.isArray(rec.applicable_probes)){
           rec.applicable_probes=rec.applicable_probes.map(function(id){return _idRemap[id]||id});
         }
@@ -1031,7 +1034,7 @@ async function _importFromHandle(fh,skipReload,mode,noWriteBack){
     }
   }
   // ── Smart Merge ──
-  var report={added:0,updated:0,deleted:0,kept:0,conflicts:0,byUser:{}};
+  var report={added:0,updated:0,deleted:0,kept:0,conflicts:0,byUser:{}},_arr=[],_known=0;
   for(const s of ST){
     if(s==='config')continue;
     var fileRecs=d[s];
@@ -1082,7 +1085,12 @@ async function _importFromHandle(fh,skipReload,mode,noWriteBack){
     // m7 din dev-tools/eu-tools/sync2). Acum: o singura tranzactie pe store, doar inregistrarile aduse de fisier, fiecare recitita in
     // tranzactie si scrisa doar daca cea din baza nu e intre timp mai noua. Rezultatul, fara salvari concurente, e acelasi (testul mixed).
     await _mergeWriteStore(s,fromFile,_gen);
+    _known+=localRecs.length+fileRecs.length-ids.length;   // aflate si aici, si in fisier
+    fromFile.forEach(function(r){if(!r._deleted)_arr.push([s,r.id,!localMap[r.id]])});
   }
+  // „De cand ai lipsit” (dash_absent.js): cand a ajuns aici fiecare inregistrare. Un fisier care n-are nimic in comun cu baza e legat prima data (sau
+  // e un alt fisier): tot ce aduce e istoria lui, nu noutati.
+  if(_known&&mode!=='replace'&&typeof abArrived==='function'){try{abArrived(_arr)}catch(e){console.warn('Arrival note at merge:',e)}}   // un necaz aici nu opreste imbinarea
   _syncUnlinkedStop(_gen);
   // v12.56: seed pre-write baseline so subsequent syncWrite can detect if the file was
   // updated externally between our read and our write. Without this, writes could clobber
@@ -1352,6 +1360,7 @@ function toggleUserMenu(){
 function setCurrentUser(name){
   CFG.current_user=name;saveCfg();
   var m=document.getElementById('user-menu');if(m)m.remove();
-  updateUserPill();
+  updateUserPill();updateNotifBadge();   // amanarile sunt ale celui ales
+  if(A.page==='dashboard'&&!_userIsEditing())render();   // salutul si „De cand ai lipsit” sunt ale celui ales
 }
 

@@ -22,7 +22,7 @@ function importHelicsWinMDB(){
     (isEN?'<div class="fg"><label>HelicsWinNet PPS export <code>.mdb</code> file</label>':'<div class="fg"><label>Fișier <code>.mdb</code> HelicsWinNet PPS export</label>')+
     '<input type="file" id="f-hw-mdb" accept=".mdb,.accdb,.zip"></div>'+
     '<div id="hw-mdb-status" class="ppsd-fs12-ctxtL-mt8"></div>',
-  (isEN?'<button class="btn bo" onclick="closeM()">Cancel</button>':'<button class="btn bo" onclick="closeM()">Anulează</button>'));
+  (isEN?'<button class="btn bo" onclick="closeM()">Cancel</button>':'<button class="btn bo" onclick="closeM()">Anuleaza</button>'));
   document.getElementById('f-hw-mdb').onchange = processPpsMdb;
 }
 
@@ -338,11 +338,20 @@ function _ppsStoryHTML(data,t,allPps,meta,ir,isEN){
     if(tot)P.push((ml.length?(E?'Resistance markers: ':'Markeri de rezistenta: ')+stList(ml.map(function(m){return [m.sh,mk[m.k].pos+(E?' of ':' din ')+mk[m.k].n]}),'al',E,E?['markers','marker']:['markeri','marker'],'ppsShowIRDetails()')
       :stW('ok',E?'No resistance marker of the ECDC protocol':'Niciun marker de rezistenta din protocolul ECDC'))+'. '+stA('ppsShowIRDetails()',E?'ECDC details':'Detalii ECDC')+'.');
   }
+  // 1.4: lista care se deschide din fiecare cifra (cifra.js): sectiile studiului, fiecare cu partea ei; apasata, sectia isi deschide fisa
+  var bars=function(k,d){return cfBars(data.filter(function(r){return +r[d]>0||+r[k]>0}).sort(function(a,b){var q=function(r){return +r[d]>0?(+r[k]||0)/r[d]:-1};return q(b)-q(a)||(+b[d]||0)-(+a[d]||0)}).map(function(r){return {l:sl(r),k:+r[k]||0,d:+r[d]||0,go:'editPPS('+_jsArg(r.id)+')'}}),{keep:1,w:w})};
+  var opn=function(v,a,al,b,bl,k,d,l){return v!=null&&function(){return {t:cfHow(p1(v)),s:E?'by ward, the highest share first':'pe sectii, cu procentul cel mai mare intai',
+    h:cfCalc([{v:fn(a),l:al},':',{v:fn(b),l:bl},'=',{v:p1(v),l:l}])+bars(k,d)}}},pl=cfW(t.pat,'patients surveyed','patient surveyed','pacienti evaluati','pacient evaluat');
   return stBox({title:title,paras:P,figs:[
-    {v:p1(hai),l:E?'HAI prevalence':'prevalenta IAAM',st:cH.cls==='b'?'':cH.cls,sub:haiP!=null?fnd(haiP,1)+'% in '+py:''},
-    {v:p1(au),l:E?'on antibiotics':'cu antibiotice',st:cA.cls==='b'?'':cA.cls,sub:auP!=null?fnd(auP,1)+'% in '+py:''},
-    {v:p1(doc),l:E?'documented indication':'indicatie documentata',st:doc==null?'':okD?'ok':'wn',sub:docP!=null?fnd(docP,1)+'% in '+py:''},
-    {v:t.pat,l:E?'patients surveyed':'pacienti evaluati',sub:q?q.pat+' in '+py:''}]});
+    {v:p1(hai),l:E?'HAI prevalence':'prevalenta IAAM',st:cH.cls==='b'?'':cH.cls,sub:haiP!=null?fnd(haiP,1)+'% in '+py:'',
+      open:opn(hai,t.hai,E?'HAI':'IAAM',t.pat,pl,'iaam_found','patients',E?'HAI prevalence':'prevalenta IAAM')},
+    {v:p1(au),l:E?'on antibiotics':'cu antibiotice',st:cA.cls==='b'?'':cA.cls,sub:auP!=null?fnd(auP,1)+'% in '+py:'',
+      open:opn(au,t.au,cfW(t.au,'patients on antibiotics','patient on antibiotics','pacienti cu antibiotice','pacient cu antibiotice'),t.pat,pl,'patients_au','patients',E?'on antibiotics':'cu antibiotice')},
+    {v:p1(doc),l:E?'documented indication':'indicatie documentata',st:doc==null?'':okD?'ok':'wn',sub:docP!=null?fnd(docP,1)+'% in '+py:'',
+      open:opn(doc,t.doc,E?'with the indication documented':'cu indicatia documentata',t.rx,cfW(t.rx,'prescriptions','prescription','prescriptii','prescriptie'),'documented','prescriptions',E?'documented indication':'indicatie documentata')},
+    {v:t.pat,l:E?'patients surveyed':'pacienti evaluati',sub:q?q.pat+' in '+py:'',
+      open:t.pat>0&&function(){return {t:E?'Where the '+t.pat+' '+enPl(t.pat,'patient','patients')+' '+enPl(t.pat,'was','were'):t.pat===1?'Unde era pacientul':'Unde erau cei '+roNum(t.pat,'pacienti'),s:E?'by ward, on the day of the survey':'pe sectii, in ziua studiului',
+        h:cfBars(data.filter(function(r){return +r.patients>0}).sort(function(a,b){return b.patients-a.patients}).map(function(r){return {l:sl(r),n:+r.patients,go:'editPPS('+_jsArg(r.id)+')'}}),{keep:1,w:w})}}}]});
 }
 // 1.0+ J5d (sistemul J) - pagina PPS pe clase (styles.css, „PPS (J5)”), cu aceleasi valori; asezarea ramane. Dialogul „Detalii ECDC” (ppsShowIRDetails) fara card plin; dialogurile raman pentru trecerea prin dialoguri.
 async function rPPS(el){
@@ -369,7 +378,7 @@ async function rPPS(el){
       (isEN?'File: <code>':'Fisier: <code>')+esc(irRec._sourceFile||'')+'</code> · '+
       (isEN?'Imported: '+new Date(irRec._importedAt).toLocaleDateString('en-GB'):'Importat: '+new Date(irRec._importedAt).toLocaleDateString('ro-RO'))+'</div>'+
       (isEN?'<div><button class="btn bo bsm" onclick="ppsShowIRDetails()">ECDC details</button> ':'<div><button class="btn bo bsm" onclick="ppsShowIRDetails()">Detalii ECDC</button> ')+
-      (isEN?'<button class="btn btn-danger bsm" onclick="ppsDeleteIR()" title="Delete IR import">'+ico('trash-2','solo')+'</button></div></div>':'<button class="btn btn-danger bsm" onclick="ppsDeleteIR()" title="Sterge import IR">'+ico('trash-2','solo')+'</button></div></div>');
+      (isEN?'<button class="btn btn-danger bsm" onclick="ppsDeleteIR()" title="Delete the HelicsWin import">'+ico('trash-2','solo')+'</button></div></div>':'<button class="btn btn-danger bsm" onclick="ppsDeleteIR()" title="Sterge importul HelicsWin">'+ico('trash-2','solo')+'</button></div></div>');
   }
 
   // ── Povestea (1.2+, in locul celor patru carduri) ──
@@ -393,10 +402,10 @@ async function rPPS(el){
   // v0.13 - la dreapta, ca pe toate paginile: importurile (verzi), exportul (chihlimbariu), apoi actiunea principala.
   // Importul .mdb ramane primul, fiind drumul recomandat; nu mai e plin, ca sa ramana un singur buton plin pe pagina.
   h+='<div class="act-row"><span class="act-sp"></span>'+
-    '<button class="btn bs bsm" onclick="importHelicsWinMDB()">'+ico('save')+'Import HelicsWin .mdb (ECDC)</button>'+
-    (isEN?'<button class="btn bs bsm" onclick="importHelicsWin()" title="Legacy: CSV/Excel/XML — prefer .mdb">'+ico('folder-open')+'Import CSV/XML</button>':'<button class="btn bs bsm" onclick="importHelicsWin()" title="Legacy: CSV/Excel/XML — prefera .mdb">'+ico('folder-open')+'Import CSV/XML</button>')+
-    '<button class="btn bw bsm" onclick="exportPPSWord()">'+ico('file-text')+'Export Word</button>'+
-    (isEN?'<button class="btn bp" onclick="editPPS()">+ Add ward manually</button></div>':'<button class="btn bp" onclick="editPPS()">+ Adauga Sectie manual</button></div>');
+    '<button class="btn bs bsm" onclick="importHelicsWinMDB()">'+ico('save')+(isEN?'Import from HelicsWin (.mdb)':'Importa din HelicsWin (.mdb)')+'</button>'+
+    (isEN?'<button class="btn bs bsm" onclick="importHelicsWin()" title="Older route; the HelicsWin .mdb file is preferred">'+ico('folder-open')+'Import from CSV, Excel or XML</button>':'<button class="btn bs bsm" onclick="importHelicsWin()" title="Varianta veche; e de preferat fisierul .mdb din HelicsWin">'+ico('folder-open')+'Importa din CSV, Excel sau XML</button>')+
+    '<button class="btn bw bsm" onclick="exportPPSWord()">'+ico('file-text')+(isEN?'Download report (Word)':'Descarca raportul (Word)')+'</button>'+
+    (isEN?'<button class="btn bp" onclick="editPPS()">+ Add ward</button></div>':'<button class="btn bp" onclick="editPPS()">+ Adauga sectie</button></div>');
 
   // ── Pacientii cu antibiotice, pe sectii ──
   if(totPat>0)h+=_ppsAuChart(data,_pt,isEN);
@@ -405,7 +414,7 @@ async function rPPS(el){
   h+='<div class="pn"><div class="pb pps-scroll">';
   if(data.length===0){
     h+=esAct((isEN?'<div class="es"><p>No PPS records for '+A.year+'. Add manually or import from HelicsWin.</p></div>':'<div class="es"><p>Nicio inregistrare PPS pentru '+A.year+'. Adauga manual sau importa din HelicsWin.</p></div>'),
-      {label:'Import HelicsWin .mdb (ECDC)',onclick:'importHelicsWinMDB()',ico:'save'},'pps');   // 0.34 (54)
+      {label:(isEN?'Import from HelicsWin (.mdb)':'Importa din HelicsWin (.mdb)'),onclick:'importHelicsWinMDB()',ico:'save'},'pps');   // 0.34 (54)
   } else {
     h+=(isEN?'<table class="dt" id="pps-sec-tbl"><thead><tr><th>Ward</th><th>PPS date</th><th>N patients</th><th>On AB</th><th>AU%</th><th>HAI</th><th>Prescriptions</th><th>Doc. ind.</th><th>Actions</th></tr></thead><tbody>':'<table class="dt" id="pps-sec-tbl"><thead><tr><th>Sectie</th><th>Data PPS</th><th>N pacienti</th><th>Cu AB</th><th>AU%</th><th>IAAM</th><th>Prescriptii</th><th>Ind. doc.</th><th>Actiuni</th></tr></thead><tbody>');
     data.forEach(r=>{
@@ -994,11 +1003,11 @@ async function ppsShowIRDetails(){
 
 async function ppsDeleteIR(){
   if(!confirm(CFG.lang==='en'?'Delete IR import for year '+A.year+'? Auto-generated per-section records will also be deleted. Manual records are not affected.':'Sterge importul IR pentru anul '+A.year+'? Inregistrarile pe sectii generate automat vor fi si ele sterse. Inregistrarile manuale nu sunt afectate.'))return;
-  const all=await ga('pps');
+  const all=await ga('pps'), u=[];
   for(const r of all){
-    if(r.year===A.year && (r.type==='pps_ir' || r._fromIR)) await dl('pps', r.id);
+    if(r.year===A.year && (r.type==='pps_ir' || r._fromIR)) await dl('pps', r.id, u);
   }
-  render();
+  await delDone(u);
 }
 
 

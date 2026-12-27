@@ -987,6 +987,13 @@ async function _xdrMdrCmp(d,isEN){
   var t=xdrMDRSummary(d).total,tp=xdrMDRSummary({rezultate:dp.rezultate.filter(function(r){return _xdrMonth(r)<=mx})}).total,a=pc(t),b=pc(tp);
   return {t:t,tp:tp,p:a,pp:b,tr:stTrend(a,b,'pp','down',isEN,1),mx:mx,perP:(q?(isEN?'Q':'T')+q+' ':mx<12?periodLabel(1,mx)+' ':'')+y};
 }
+// 1.4 - „cel putin MDR”, din cifra (paginile XDR si Antibiograma): calculul si grupele de germeni; M = _xdrMdrCmp, more = legatura de jos
+function _xdrMdrPanel(d,M,more){
+  var E=CFG.lang==='en',T=M.t;
+  return {t:cfHow(fnd(M.p,1)+'%'),s:E?'the organisms with the most MDR isolates first':'germenii cu cele mai multe izolate MDR primii',
+    h:cfCalc([{v:fn(T.mdrPlus),l:E?'at least MDR':'cel putin MDR'},':',{v:fn(T.clasificate),l:E?'classifiable isolates':'izolate clasificabile'},'=',{v:fnd(M.p,1)+'%',l:E?'at least MDR':'cel putin MDR'}])+
+      cfBars(xdrMDRSummary(d).germeni.filter(function(g){return g.clasificate>0}).map(function(g){return {l:g.nume,k:g.mdrPlus,d:g.clasificate}}),{w:E?['organisms','organism']:['germeni','germen'],more:more})};
+}
 async function _xdrStoryHTML(d,inRegistru,isEN){
   var E=isEN,y=d.an,K=d.kpi,n=K.raportabile,per=(d.trimestru?(E?'Q':'T')+d.trimestru+' ':'')+y;
   var auth=E?esc(cpv('authorities.publicHealthDir')):esc(phDir('n')),iso=function(k){return E?k+' '+enPl(k,'isolate','isolates'):roNum(k,'izolate','izolat')};
@@ -1016,11 +1023,21 @@ async function _xdrStoryHTML(d,inRegistru,isEN){
   // (5) profilul tarii fara raportare la un singur caz
   if(!xdrSingleCase()&&K.xdr+K.pdr)P.push(E?'The country profile asks for XDR and suspected PDR to be reported only as an outbreak: XDR '+K.xdr+', suspected PDR '+K.pdr+'.'
     :'Profilul tarii cere raportarea XDR si a suspiciunii de PDR doar ca focar: XDR '+K.xdr+', suspiciune PDR '+K.pdr+'.');
+  // 1.4: lista care se deschide din fiecare cifra (cifra.js)
+  var newest=function(a,b){return String(b.date||'').localeCompare(String(a.date||''))},al=function(r){return inRegistru[r.iso_key]};
+  var row=function(r,x){return Object.assign({id:r.iso_id,a:r.date?fmtDate(r.date):'',b:_xdrSecName(r.section),s:r.sample_type,cl:r.clasa==='CAURIS'?'':xdrClassLabel(r.clasa),c:r.organism,d:r.patient_initials||'—'},x)};
+  var rapL=rap.slice().sort(function(a,b){return (al(a)?1:0)-(al(b)?1:0)||newest(a,b)}),posL=d.rezultate.filter(function(r){return r.clasa==='posibil_XDR'}).sort(newest);
   return stBox({title:title,paras:P,figs:[
-    {v:n,l:E?'to report':'de raportat',st:n?'al':'',sub:xdrSingleCase()?(isEN?'XDR + suspected PDR + C. auris':'XDR + suspiciune PDR + C. auris'):'C. auris'},
-    {v:K.posibil,l:E?'possible XDR':'posibil XDR',st:K.posibil?'wn':'',sub:isEN?'extended antibiogram needed':'de completat antibiograma',on:"_xdrGo('posibil')"},
-    {v:p1!=null?fnd(p1,1)+'%':nd(),l:E?'at least MDR':'cel putin MDR',st:tr?(tr.cls==='b'?'':tr.cls):'',sub:p0!=null?fnd(p0,1)+'% in '+M.perP:'',on:"_xdrGo('mdr')"},
-    {v:K.clasificate,l:E?'classified':'clasificate',sub:(isEN?'of ':'din ')+(E?iso(d.total):roNum(d.total,'izolate','izolat')),on:"_xdrGo('toate')"}]});
+    {v:n,l:E?'to report':'de raportat',st:n?'al':'',sub:xdrSingleCase()?(isEN?'XDR + suspected PDR + C. auris':'XDR + suspiciune PDR + C. auris'):'C. auris',
+      open:n>0&&function(){return {t:iso(n)+(E?' to report':' de raportat'),s:E?'those not in the register first, then the newest':'intai cele neinscrise in registru, apoi cele mai noi',
+        h:cfRows(rapL.map(function(r){var a=al(r);return row(r,{go:a?'xdrEditAlert('+_jsArg(a.id)+')':'xdrAddAlert('+_jsArg(r.iso_key)+')',d:a?xdrStatusLabel(a.status):(E?'not in the register':'neinscris'),st:a?'':'wn'})}),{js:"_xdrGo('alerte')",n:n})}}},
+    {v:K.posibil,l:E?'possible XDR':'posibil XDR',st:K.posibil?'wn':'',sub:isEN?'extended antibiogram needed':'de completat antibiograma',
+      open:K.posibil>0&&function(){return {t:iso(K.posibil)+(E?' with possible XDR':' posibil XDR'),s:E?'the newest first':'cele mai noi primele',h:cfRows(posL.map(function(r){return row(r,{cl:''})}),{js:"_xdrGo('posibil')",n:K.posibil})}}},
+    {v:p1!=null?fnd(p1,1)+'%':nd(),l:E?'at least MDR':'cel putin MDR',st:tr?(tr.cls==='b'?'':tr.cls):'',sub:p0!=null?fnd(p0,1)+'% in '+M.perP:'',
+      open:p1!=null&&function(){return _xdrMdrPanel(d,M,{js:"_xdrGo('mdr')",l:E?'See the MDR overview':'Vezi situatia MDR'})}},
+    {v:K.clasificate,l:E?'classified':'clasificate',sub:(isEN?'of ':'din ')+(E?iso(d.total):roNum(d.total,'izolate','izolat')),
+      open:K.clasificate>0&&function(){return {t:E?'How the '+iso(K.clasificate)+' '+enPl(K.clasificate,'was','were')+' classified':K.clasificate===1?'Cum s-a incadrat izolatul':'Cum s-au incadrat cele '+iso(K.clasificate),s:E?'by class':'pe clase',
+        h:cfBars(cfCount(d.rezultate.filter(function(r){return !!r.clasificare}),function(r){return r.clasa},xdrClassLabel),{more:{js:"_xdrGo('toate')",l:E?'See all isolates':'Vezi toate izolatele'}})}}}]});
 }
 
 // 1.0+ J5b (sistemul J) - pagina XDR pe clase (styles.css, „XDR (J5)”): asezarea ramane cea de azi; pe element raman doar culoarea calculata din
@@ -1081,7 +1098,7 @@ async function rXDR(el){
     tabBar([[0,isEN?'Whole year':'Anul intreg'],[1,isEN?'Q1':'T1'],[2,isEN?'Q2':'T2'],[3,isEN?'Q3':'T3'],[4,isEN?'Q4':'T4']].map(function(p){return {id:p[0],label:p[1],onclick:'setXdrQ('+p[0]+')'}}),_xdrQ,'pill','tb-inline');
   h+='</div>'+
     '<button class="btn bs bsm" style="margin-left:auto;margin-bottom:14px" onclick="importLabCSV()">'+ico('folder-open')+
-    (isEN?'Import laboratory data':'Import date laborator')+'</button>'+
+    (isEN?'Import laboratory results':'Importa rezultate de laborator')+'</button>'+
   '</div>';
   if(_xdrQ&&d.faraData){
     h+='<div class="ib wrn xdr-t12"><span>'+
@@ -1095,7 +1112,7 @@ async function rXDR(el){
     ['mdr',isEN?'MDR — overview':'Multirezistenta (MDR)'],
     ['registru',isEN?'Alert register':'Registrul de alerte'],
     ['toate',isEN?'All isolates':'Toate izolatele'],
-    ['diagnostic',isEN?'Parsing diagnostics':'Diagnostic potrivire'],
+    ['diagnostic',isEN?'Name check':'Verificarea denumirilor'],
     ['referinta',isEN?'Reference tables':'Tabele de referinta']];
   // v0.10 - sapte taburi: mai strans, fiecare pe un rand; 0.33 (60) - tabBar, handlerul de azi
   var _tn={alerte:d.kpi.raportabile};   // 1.2: cate sunt de raportat, pe fila (cardurile stau doar pe ea); mai multe numere nu incap pe un rand la 1366 px
@@ -1199,8 +1216,8 @@ function _xdrTabAlerte(d,inRegistru,isEN){
       '<p class="xdr-note">'+(isEN?'The engine classifies what the laboratory module already holds — import the antibiograms first.'
         :'Motorul clasifica ce exista deja in modulul de laborator — importa intai antibiogramele.')+'</p>'+
       // Butonul importa DIRECT, nu trimite pe alta pagina sa cauti acolo butonul.
-      '<button class="btn bp" onclick="importLabCSV()">'+ico('folder-open')+(isEN?'Import laboratory data':'Import date laborator')+'</button> '+
-      '<button class="btn bo" onclick="nav(\'antibiograma\')">'+(isEN?'Local antibiogram':'Antibiograma Locala')+'</button>'+_esTail(null,'xdr')+'</div>';
+      '<button class="btn bp" onclick="importLabCSV()">'+ico('folder-open')+(isEN?'Import laboratory results':'Importa rezultate de laborator')+'</button> '+
+      '<button class="btn bo" onclick="nav(\'antibiograma\')">'+(isEN?'See the local antibiogram':'Vezi antibiograma locala')+'</button>'+_esTail(null,'xdr')+'</div>';
   }
   if(!rap.length){
     return '<div class="es"><p><strong>'+(isEN?'No XDR / suspected PDR / C. auris case.':'Niciun caz XDR / suspiciune PDR / C. auris.')+'</strong></p>'+
@@ -1208,7 +1225,7 @@ function _xdrTabAlerte(d,inRegistru,isEN){
         :'Actiune: anunta '+esc(phDir('n'))+' prin e-mail ca nu exista alerte noi pe perioada.')+'</p></div>';
   }
   var h='<div class="xdr-actr"><button class="btn bw bsm" onclick="xdrExportAlerte()">'+
-    (isEN?'Export the '+esc(cpv('authorities.publicHealthDir'))+' register (Excel)':'Export registrul '+esc(phDir('a'))+' (Excel)')+'</button></div>';
+    (isEN?'Download the '+esc(cpv('authorities.publicHealthDir'))+' register (Excel)':'Descarca registrul '+esc(phDir('a'))+' (Excel)')+'</button></div>';
   h+='<div class="pn"><div class="pb xdr-scroll"><table class="dt"><thead><tr>'+
     '<th>#</th><th>'+(isEN?'Bulletin':'Buletin')+'</th><th>'+(isEN?'Organism':'Microorganism')+'</th><th>'+(isEN?'Classification':'Incadrare')+'</th>'+
     '<th>'+(isEN?'Ward':'Sectia')+'</th><th>'+(isEN?'Sample':'Proba')+'</th><th>'+(isEN?'Date':'Data')+'</th>'+
@@ -1247,7 +1264,7 @@ function _xdrTabPosibil(d,isEN){
     (isEN?'These isolates look extensively resistant, but the definition cannot be applied to them — either too few categories were tested, or the key categories are missing, or the batch records only resistances. <strong>They are not reported to '+esc(cpv('authorities.publicHealthDir'))+' in this state.</strong> Send the list below to the laboratory and ask for the missing categories.'
          :'Izolatele de mai jos par extensiv rezistente, dar definitia nu li se poate aplica — ori s-au testat prea putine categorii, ori lipsesc categoriile-cheie, ori lotul contine doar rezistentele. <strong>In starea asta nu se raporteaza la '+esc(phDir('n'))+'.</strong> Trimite lista laboratorului si cere categoriile care lipsesc.')+'</span></div>'+
     '<div class="xdr-actr"><button class="btn bo bsm" onclick="xdrExportPosibil()">'+
-    (isEN?'Export the request (Excel)':'Export solicitarea (Excel)')+'</button></div>';
+    (isEN?'Download the request (Excel)':'Descarca solicitarea (Excel)')+'</button></div>';
   h+='<div class="pn"><div class="pb xdr-scroll"><table class="dt"><thead><tr>'+
     '<th>#</th><th>'+(isEN?'Bulletin':'Buletin')+'</th><th>'+(isEN?'Organism':'Microorganism')+'</th><th>'+(isEN?'Sample':'Proba')+'</th>'+
     '<th>'+(isEN?'Date':'Data')+'</th><th>'+(isEN?'Categories tested':'Categorii testate')+'</th><th>'+(isEN?'Key categories missing':'Categorii-cheie lipsa')+'</th></tr></thead><tbody>';
@@ -1502,11 +1519,11 @@ function _xdrTabRegistru(alerte,isEN,dAn){
     return '<div class="es"><p>'+(isEN?'The alert register is empty for ':'Registrul de alerte e gol pentru ')+A.year+'.</p>'+
       '<p class="xdr-note">'+(isEN?'Entries are added from the “To report to '+esc(cpv('authorities.publicHealthDir'))+'” tab, with the classification already filled in — or by hand, for a case that did not come through the laboratory import.'
         :'Inregistrarile se adauga din tabul „De raportat la '+esc(phDir('n'))+'", cu incadrarea deja completata — sau manual, pentru un caz care nu a venit prin importul de laborator.')+'</p>'+
-      '<button class="btn bp" onclick="xdrEditAlert()">+ '+(isEN?'Manual entry':'Inregistrare manuala')+'</button></div>';
+      '<button class="btn bp" onclick="xdrEditAlert()">+ '+(isEN?'Add alert':'Adauga alerta')+'</button></div>';
   }
   var h='<div class="xdr-bar">'+
-    '<button class="btn bo bsm" onclick="xdrExportRegistru()">'+(isEN?'Export the register (Excel)':'Export registrul (Excel)')+'</button>'+
-    '<button class="btn bp" onclick="xdrEditAlert()">+ '+(isEN?'Manual entry':'Inregistrare manuala')+'</button></div>';
+    '<button class="btn bo bsm" onclick="xdrExportRegistru()">'+(isEN?'Download the register (Excel)':'Descarca registrul (Excel)')+'</button>'+
+    '<button class="btn bp" onclick="xdrEditAlert()">+ '+(isEN?'Add alert':'Adauga alerta')+'</button></div>';
   h+=_xdrPlayHTML(alerte,isEN);
   h+='<div class="pn"><div class="pb xdr-scroll"><table class="dt"><thead><tr>'+
     '<th>#</th><th>'+(isEN?'Initials':'Initiale')+'</th><th>'+(isEN?'Organism':'Microorganism')+'</th><th>'+(isEN?'Class':'Incadrare')+'</th>'+

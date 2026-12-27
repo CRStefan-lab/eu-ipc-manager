@@ -67,6 +67,18 @@ const ok = (name, got, want) => { const g = JSON.stringify(got), w = JSON.string
       ok('4. card ' + g4.id + ': pliat -> click il deschide (sageata rotita) -> click il inchide',
         [s0[0], s1[0], s1[1] !== 'none' && s1[1] !== s0[1], s2[0]], [false, true, true, false]);
     }
+    // 4b (1.4). Peste 40 de sectii: tabelul „sectii x probe”, masurat cat cardul e pliat, ramane de derulat pana la „Salveaza” dupa ce cardul se deschide
+    const nSec = await p.evaluate(() => { const n = CFG.sections.length; for (let i = 0; i < 26; i++) CFG.sections.push({ id: 's_t' + i, name: 'Sectie test ' + i, type: 'sectie', beds: 10 }); _cfgIntroOpen = {}; return n; });
+    await tab('dateintro'); await p.waitForTimeout(400);
+    const big = await p.evaluate(() => { const pn = [...document.querySelectorAll('#app-mn .pn.pn-collapsed')].find(x => [...x.querySelectorAll('table.dt')].some(t => t.tBodies[0] && t.tBodies[0].rows.length >= 40)); if (!pn) return null; pn.setAttribute('data-cbig', '1'); return true; });
+    ok('4b. cardul cu tabelul lung porneste pliat', big, true);
+    if (big) {
+      await clk('#app-mn [data-cbig] > .ph > h3'); await p.waitForTimeout(400);
+      ok('4b. dupa deschidere ultimul rand si butonul de salvare se pot aduce pe ecran', await p.evaluate(() => { const pn = document.querySelector('[data-cbig]'), t = [...pn.querySelectorAll('table.dt')].find(x => x.tBodies[0].rows.length >= 40);
+        const seen = e => { e.scrollIntoView({ block: 'center' }); const r = e.getBoundingClientRect(), h = document.elementFromPoint(r.left + Math.min(20, r.width / 2), r.top + r.height / 2); return !!h && (e.contains(h) || h.contains(e) && h.closest('table') === t); };
+        return [seen(t.tBodies[0].rows[t.tBodies[0].rows.length - 1].cells[0]), seen([...pn.querySelectorAll('button')].pop())]; }), [true, true]);
+    }
+    await p.evaluate(n => { CFG.sections.length = n; _cfgIntroOpen = {}; }, nSec);
     // 3. resetul complet
     await tab('date');
     const z0 = await vis('#cfg-reset-full');

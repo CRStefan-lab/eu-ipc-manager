@@ -39,7 +39,7 @@ function sitTarget(objs,kind,v){
   });
   if(!o)return null;
   var u=_objUnit(o);
-  return {txt:(o.operator==='gte'?'≥ ':'≤ ')+fn(+o.target)+(u==='%'?'%':u==='\u2030'?'':u?' '+_objUnitLabel(u):''),st:v==null?'neinregistrat':_getObjStatus(v,o.target,o.operator)};
+  return {t:+o.target,op:o.operator,txt:(o.operator==='gte'?'≥ ':'≤ ')+fn(+o.target)+(u==='%'?'%':u==='\u2030'?'':u?' '+_objUnitLabel(u):''),st:v==null?'neinregistrat':_getObjStatus(v,o.target,o.operator)};
 }
 // sectiile dupa schimbare: [{id, p, c}] din cazurile aceleiasi perioade (cur, prev), cele mai multe cazuri primele. Cheia = sectia fisei (r.section),
 // ca in povestea paginii IAAM si in vederea „Pe sectie”.
@@ -54,20 +54,26 @@ function sitWardState(w){var d=w.c-w.p;if(Math.abs(d)<3||Math.abs(d)<w.p/2)retur
 // Toate datele vederii, o singura data. y = anul din bara de sus.
 async function dashSitData(y){
   const d=await collectAllData(y),pd=y-1,hp=d.haP,ha=await getHospitalActivity(y),haPv=await getHospitalActivity(pd);
-  const ia=iaamRateCases(d.ia),pAll=iaamRateCases(d.pIa);
+  const allI=await ga('iaam'),ia=iaamRateCases(d.ia),pAll=iaamRateCases(d.pIa),rs=regStart(allI,r=>[r.year,r.month]);
   // luni = lunile cu zile-pacient ale anului (haPeriod); fara niciuna, pana la ultima luna cu cazuri (nu pana la luna de azi)
   const e=dataLastMonth(ia,y)||d.lm,ms=hp&&!hp.none?hp.months:_haR(1,Math.max(e,1));
-  const cur=haInMonths(ia,ms),prev=haInMonths(pAll,ms),per=ms.length===12?'':haMonthsLabel(ms);
+  // comparatia cu anul trecut: doar cand registrul IAAM exista deja in toate lunile (regStart, ca in Raportul Anual; altfel lunile de dinaintea lui ar
+  // parea „0 cazuri”) si cand in anul ales s-a introdus ceva (un an abia inceput nu e o scadere la 0). Registru inceput la mijloc: `part`, pe lunile comune.
+  const cm=regMonths(ms,pd,rs),hasP=pAll.length>0&&cm.length===ms.length&&(ia.length>0||!!(hp&&!hp.none));
+  const cur=haInMonths(ia,ms),prev=hasP?haInMonths(pAll,ms):[],per=ms.length===12?'':haMonthsLabel(ms);
   const omz=(h,L)=>L.reduce((t,m)=>{const mo=h.months[m-1];return t+(mo&&_haEntered(mo.omzile)?+mo.omzile:0)},0);
-  const msP=hp&&!hp.none?ms.filter(m=>{const mo=haPv.months[m-1];return mo&&+mo.omzile>0}):[],same=msP.length>0&&msP.length===ms.length;
+  const msP=hp&&!hp.none?cm.filter(m=>{const mo=haPv.months[m-1];return mo&&+mo.omzile>0}):[],same=msP.length>0&&msP.length===ms.length;
   const days=_zilePacient(d.omZile,d.de),rate=ratePer1000(cur.length,days);
-  const rateP=pAll.length&&same?ratePer1000(prev.length,omz(haPv,ms)):null;
+  const rateP=hasP&&same?ratePer1000(prev.length,omz(haPv,ms)):null;
+  const inM=L=>L.filter(r=>msP.indexOf(+r.month)>=0);
   // o parte din luni: cifrele pe lunile comune (yoyPartNote), fara sageata
-  const part=pAll.length&&!same&&msP.length&&omz(ha,msP)>0?yoyPartNote(msP,y,fnd(haInMonths(ia,msP).length/omz(ha,msP)*1000,2),fnd(haInMonths(pAll,msP).length/omz(haPv,msP)*1000,2),CFG.lang==='en'):'';
+  const part=pAll.length&&!same&&msP.length&&omz(ha,msP)>0?yoyPartNote(msP,y,fnd(inM(ia).length/omz(ha,msP)*1000,2),fnd(inM(pAll).length/omz(haPv,msP)*1000,2),CFG.lang==='en'):'';
   const cnt=L=>_sitMonths(m=>L.filter(r=>+r.month===m).length);
-  const ibm=iaamMonthsEntered(cnt(ia),hp).map((v,i)=>i>=d.lm&&!v?null:v),pbm=pAll.length?iaamMonthsEntered(cnt(pAll),await haPeriod(pd,1,12)):Array(12).fill(null);
+  const ibm=iaamMonthsEntered(cnt(ia),hp).map((v,i)=>i>=d.lm&&!v?null:v),pbm=pAll.length?iaamMonthsEntered(cnt(pAll),await haPeriod(pd,1,12)).map((v,i)=>pd*12+i+1<rs?null:v):Array(12).fill(null);
   const outb=await ga('outbreaks'),open=outb.filter(f=>f.status!=='inchis'&&(+f.year===y||(+f.year<y&&y===new Date().getFullYear())));
-  return {y,d,ia,pAll,cur,prev,ms,per,rate,rateP,days,part,ha,haPv,ibm,pbm,omz,hp,outb:outb.filter(f=>+f.year===y||open.indexOf(f)>=0),open,late:open.reduce((n,f)=>n+(f.actions||[]).filter(focActionLate).length,0),
+  const byId={},iaId={};if(open.length)allI.forEach(r=>{byId[r.id]=r});ia.forEach(r=>{iaId[r.id]=1});
+  // un focar scris in alt an, cu cazuri in anul ales, e tot focarul acelor cazuri
+  return {y,byId,d,ia,pAll,hasP,cur,prev,ms,per,rate,rateP,days,part,ha,haPv,ibm,pbm,omz,hp,outb:outb.filter(f=>+f.year===y||open.indexOf(f)>=0||(f.case_ids||[]).some(id=>iaId[id])),open,late:open.reduce((n,f)=>n+(f.actions||[]).filter(focActionLate).length,0),
     trRate:stTrend(rate,rateP,'rel','down',CFG.lang==='en',2),objs:d.objectives,wards:sitWards(cur,prev)};
 }
 function _haR(a,b){const o=[];for(let m=a;m<=b;m++)o.push(m);return o}
@@ -86,10 +92,12 @@ async function dashSitRows(S,isEN){
   // antibiotice: aceleasi functii ca povestea paginii Consum
   const atb=(await ga('atb_consum')).filter(r=>+r.year===y||+r.year===y-1),aM=_dddMonths(atb,y,_haR(1,d.lm));
   const dR=await dddPeriod(atb,y,'',aM),dY=aM.length?await dddYoY(atb,y,'',dR):{same:false,months:[]},dX=aM.length?dddAccessYoY(atb,y,aM):null,of=yy=>atb.filter(r=>+r.year===yy);
+  // Access al anului ales, pe toate lunile lui cu consum (1.4: si cand anul trecut nu are consum deloc; pana atunci randul ramanea „—”)
+  const aT=aM.length?buildConsumMatrix(of(y).filter(r=>aM.indexOf(+r.month)>=0),y,null,null,null,null).totals:null;
   const dS=(yy,h)=>_sitMonths(m=>dddRateOn(of(yy),dddPeriodFrom(atb,h,yy,'',[m]))),aS=yy=>_sitMonths(m=>{const L=of(yy).filter(r=>+r.month===m);if(!L.length)return null;const t=buildConsumMatrix(L,yy,null,null,null,null).totals;return t.j01DDD>0?t.pctAccess:null});
   const dc=dddRateOn(of(y),dR),dpn=!dY.same&&dY.cur!=null&&dY.prev!=null?yoyPartNote(dY.months,y,fnd(dY.cur,2),fnd(dY.prev,2),E):'';
   R.push({dw:'kpi',k:'ddd',l:E?'Antibiotics, DDD per 100 patient-days':'Antibiotice, DDD la 100 zile-pacient',v:dc,p:dY.same?dY.prev:null,dec:2,mode:'rel',good:'down',go:"nav('consum_atb')",per:mL(dR.months),note:dpn,ser:aM.length?dS(y,S.ha):null});
-  R.push({dw:'kpi',k:'access',l:E?'Access antibiotics (AWaRe)':'Antibiotice Access (AWaRe)',v:dX&&dX.curT.j01DDD>0?(dX.same?dX.curT.pctAccess:buildConsumMatrix(of(y).filter(r=>aM.indexOf(+r.month)>=0),y,null,null,null,null).totals.pctAccess):null,p:dX&&dX.same?dX.prev:null,dec:1,u:'%',mode:'pp',good:'up',go:"nav('consum_atb')",per:mL(aM),x:E?'of the DDD J01 and AWaRe non-J01':'din DDD J01 si AWaRe non-J01',ser:aM.length?aS(y):null});
+  R.push({dw:'kpi',k:'access',l:E?'Access antibiotics (AWaRe)':'Antibiotice Access (AWaRe)',v:aT&&aT.j01DDD>0?aT.pctAccess:null,p:dX&&dX.same?dX.prev:null,dec:1,u:'%',mode:'pp',good:'up',go:"nav('consum_atb')",per:mL(aM),x:E?'of the DDD J01 and AWaRe non-J01':'din DDD J01 si AWaRe non-J01',ser:aM.length?aS(y):null});
   // autocontrol: o familie pe rand, fara total intre metode (acFamCount); microbiologicul ramane pe cheia indicatorilor-cheie
   const at=await ga('atp'),uv=await ga('uvcheck'),SRC={micro:await ga('autocontrol'),atp:at.filter(r=>atpTestType(r)==='atp'),prot:at.filter(r=>atpTestType(r)==='protein'),uv};
   AC_FAMS.forEach(k=>{
@@ -99,9 +107,9 @@ async function dashSitRows(S,isEN){
       x:a.n?a.n+' '+(a.n===1?(k==='micro'?(E?'sample':'proba'):k==='uv'?(E?'check':'verificare'):'test'):_acFamUnit(k,E))+(a.nc?', '+a.nc+(E?' non-compliant':a.nc===1?' neconforma':' neconforme'):''):'',ser:sr(A_)});
   });
   // audituri si instruire
-  const au=d.audits,auPA=(await ga('audits')).filter(r=>r.year===y-1),aE=au.reduce((x,r)=>Math.max(x,_audMonth(r)),0),auP=auPA.filter(r=>{const m=_audMonth(r);return m>=1&&m<=aE});
-  const avg=L=>L.length?L.reduce((s,r)=>s+(r.compliance_pct||0),0)/L.length:null,auS=L=>_sitMonths(m=>avg(L.filter(r=>_audMonth(r)===m)));
-  R.push({dw:'audKpi',k:'audits',l:E?'Average audit compliance':'Conformitatea medie a auditurilor',v:avg(au),p:avg(auP),dec:1,u:'%',mode:'pp',good:'up',go:"nav('audituri')",per:lbl(aE),x:au.length?(E?au.length+(au.length===1?' audit':' audits'):roNum(au.length,'audituri','audit')):'',ser:auS(au)});
+  const au=d.audits,auPA=(await ga('audits')).filter(r=>r.year===y-1),aE=_audAvgMonth(au),auP=_audUpTo(auPA,aE);
+  const auNo=audNoPct(au),auS=L=>_sitMonths(m=>audAvg(L.filter(r=>_audMonth(r)===m)));   // 1.4: auditurile fara procent nu intra in medie (audAvg) si se spun
+  R.push({dw:'audKpi',k:'audits',l:E?'Average audit compliance':'Conformitatea medie a auditurilor',v:audAvg(au),p:audAvg(auP),dec:1,u:'%',mode:'pp',good:'up',go:"nav('audituri')",per:lbl(aE),x:au.length?(E?au.length+(au.length===1?' audit':' audits'):roNum(au.length,'audituri','audit'))+(auNo?', '+auNo+(E?' without a percentage':' fara procent'):''):'',ser:auS(au)});
   const tc=await trainingCoverage(y),tp=await trainingCoverage(y-1),nT=d.trainings.length;
   R.push({dw:'audKpi',k:'training',l:E?'Staff trained':'Personal instruit',v:tc.pct,p:tp.pct,dec:1,u:'%',nocmp:true,go:"nav('instruire')",x:tc.target?tc.trained+(E?' of ':' din ')+tc.target:nT?(E?nT+(nT===1?' session':' sessions'):roNum(nT,'instruiri','instruire')):'',note:E?'Last year is the whole year.':'Anul trecut e anul intreg.'});
   // deseuri si biocide: cantitati, deci fara culoare pe schimbare
@@ -117,7 +125,7 @@ async function dashSitRows(S,isEN){
   // documente si capacitate
   const t0=todayStart(),docs=await ga('documents'),ok=docs.filter(x=>{if(!x.date_expiry)return true;const t=parseDate(x.date_expiry);return t&&t>=t0}).length;
   R.push({dw:'docsKpi',k:'docs',l:E?'Valid documents, today':'Documente valabile, azi',v:docs.length?ok:null,p:null,dec:0,neu:true,go:"nav('documente')",x:docs.length?(E?'of ':'din ')+docs.length:''});
-  R.push({dw:'kpi',k:'beds',l:E?'Weighted beds':'Paturi ponderate',v:getTotalWeightedBeds(y),p:getTotalWeightedBeds(y-1),dec:0,neu:true,go:"nav('config')"});
+  R.push({dw:'kpi',k:'beds',l:E?'Weighted beds':'Paturi ponderate',v:getTotalWeightedBeds(y)||null,p:getTotalWeightedBeds(y-1)||null,dec:0,neu:true,go:"nav('config')"});
   R.forEach(r=>{r.tg=sitTarget(S.objs,r.k,r.v);
     r.tr=r.neu||r.nocmp||r.p==null||r.v==null?null:stTrend(r.v,r.p,r.mode,r.good,E,r.dec)});
   return R;
@@ -130,7 +138,7 @@ function _sitRowHTML(r,perMain,isEN,dw){
   if(r.v!=null&&r.p!=null&&!r.nocmp){const D=Math.pow(10,r.dec),x=(Math.round(r.v*D)-Math.round(r.p*D))/D;   // diferenta cifrelor afisate
     ch=x===0?'<span class="ac-st-m">=</span>':'<span class="'+(r.tr&&r.tr.cls==='ok'?'ac-st-ok':r.tr&&r.tr.cls==='wn'?'ac-st-wn':'ac-st-m')+'">'+(x>0?'↑ ':'↓ ')+nr(x)+(r.mode==='pp'?'<i class="sit-u">'+(E?'pp':'p.p.')+'</i>':'')+'</span>'}
   const T=r.tg,TC={conform:['ac-st-ok','✓',E?'met':'atinsa'],atentie:['ac-st-wn','!',E?'close to the target':'aproape de tinta'],neconform:['ac-st-al','!!',E?'not met':'neatinsa'],neinregistrat:['ac-st-m','',E?'no value yet':'fara valoare']}[T?T.st:'']||null;
-  const sub=[r.x||'',r.per&&r.per!==perMain&&r.v!=null?r.per:''].filter(Boolean).join(' · ');
+  const sub=[r.x||'',r.per&&r.per!==perMain&&(r.v!=null||r.p!=null)?r.per:''].filter(Boolean).join(' · ');
   return '<tr data-dw="'+r.dw+'" data-k="'+r.k+'"'+(dw[r.dw]===false?' class="hidden"':'')+'><td class="sit-n"><a href="#" onclick="event.preventDefault();'+r.go+'">'+esc(r.l)+'</a>'+(sub?'<small>'+esc(sub)+'</small>':'')+'</td>'+
     '<td class="sit-v">'+f(r.v)+'</td><td class="sit-p"'+(r.note?' title="'+esc(r.note)+'"':'')+'>'+f(r.p)+'</td><td>'+ch+'</td>'+
     '<td class="sit-s">'+sitBars(r.ser,r,E)+'</td>'+
@@ -147,7 +155,7 @@ function dashGoFoc(id){_focOpen[id]=true;nav('focare')}
 // Povestea: titlul (rata fata de anul trecut + sectia care a urcat cel mai mult), cel mult cinci propozitii in ordine fixa, patru cifre.
 function dashSitStory(S,rows,isEN){
   const E=isEN,y=S.y,P=[],by={};rows.forEach(r=>{by[r.k]=r});
-  const per=(S.per?S.per+' ':'')+y,perP=(S.per?S.per+' ':'')+(y-1),hasP=S.pAll.length>0,tr=S.trRate,cs=n=>E?n+(n===1?' case':' cases'):roNum(n,'cazuri','caz');
+  const per=(S.per?S.per+' ':'')+y,perP=(S.per?S.per+' ':'')+(y-1),hasP=S.hasP,tr=S.trRate,cs=n=>E?n+(n===1?' case':' cases'):roNum(n,'cazuri','caz');
   const Per=per.charAt(0).toUpperCase()+per.slice(1),up=hasP?S.wards.filter(w=>sitWardState(w)==='al').sort((a,b)=>(b.c-b.p)-(a.c-a.p))[0]:null;
   let t=Per+': ';
   if(tr)t+=tr.cls==='b'?(E?'HAI about the same as last year':'IAAM aproape ca anul trecut'):tr.cls==='ok'?stW('ok',E?'fewer HAI than last year':'mai putine IAAM decat anul trecut'):stW('wn',E?'more HAI than last year':'mai multe IAAM decat anul trecut');
@@ -181,11 +189,24 @@ function dashSitStory(S,rows,isEN){
   const nOut=S.d.iaOut&&S.hp&&!S.hp.none&&S.d.iaOut.n?haOutsideNote(S.d.iaOut.n,S.d.iaOut.missing,y,E):'';
   if(nOut){if(P.length<5)P.push(nOut);else P[0]+=' '+nOut}
   const c=classifyObjectives(S.objs),ev=c.total-c.unregistered,m=iaamMdrStats(S.cur),mp=iaamMdrStats(S.prev);
+  // 1.4: lista care se deschide din fiecare cifra (cifra.js); legatura duce la pagina ei
+  const pg=(js,ro,en)=>({js,l:E?'Open the '+en+' page':'Deschide pagina '+ro}),newest=(a,b)=>(+b.month||0)-(+a.month||0)||String(b.date_confirmed||'').localeCompare(String(a.date_confirmed||''));
+  const mdrL=S.cur.filter(r=>r.mdr).sort(newest),oSt={neconform:0,atentie:1,conform:2},left=(S.objs||[]).filter(o=>o._status in oSt).sort((a,b)=>oSt[a._status]-oSt[b._status]||String(a.code||'').localeCompare(String(b.code||''),undefined,{numeric:true}));
   return stBox({title:t,paras:P,figs:[
-    {v:S.rate!=null?fnd(S.rate,2):nd(),l:E?'HAI per 1000 patient-days':'IAAM la 1000 zile-pacient',st:tr?tr.cls:'',sub:S.rateP!=null?fnd(S.rateP,2)+' in '+perP:'',on:"nav('iaam')"},
-    {v:ev?c.achieved+(E?' of ':' din ')+ev:nd(),l:E?'objectives met':'obiective atinse',sub:ev?[c.partial?c.partial+(E?' close':' aproape'):'',c.unmet?c.unmet+(E?' not met':c.unmet===1?' neatins':' neatinse'):''].filter(Boolean).join(', '):'',on:"nav('obiective')"},
-    {v:m.mdr,l:E?'cases with MDR organisms':'cazuri cu germeni MDR',sub:hasP?mp.mdr+' in '+perP:'',on:"dashGoIaam('mdr','da')"},
-    {v:op.length,l:E?(op.length===1?'open outbreak':'open outbreaks'):(op.length===1?'focar deschis':'focare deschise'),st:op.length?'al':'',sub:op.length===1?(op[0].sections||[]).slice(0,2).map(s=>rSec(s)).map(esc).join(', '):'',on:"nav('focare')"}]});
+    {v:S.rate!=null?fnd(S.rate,2):nd(),l:E?'HAI per 1000 patient-days':'IAAM la 1000 zile-pacient',st:tr?tr.cls:'',sub:S.rateP!=null?fnd(S.rateP,2)+' in '+perP:'',
+      open:S.rate!=null&&(()=>({t:cfHow(fnd(S.rate,2)),s:(E?'the rate in ':'rata pe ')+per,
+        h:cfCalc([{v:fn(S.cur.length),l:cfW(S.cur.length,'HAI cases','HAI case','cazuri IAAM','caz IAAM')},':',{v:fn(S.days),l:E?'patient-days':'zile-pacient'},'× 1000 =',{v:fnd(S.rate,2),l:E?'per 1000 patient-days':'la 1000 zile-pacient'}])+
+          cfBars(cfMonths(S.cur,S.ms),{cap:13,more:pg("nav('iaam')",'IAAM','HAI')})}))},
+    {v:ev?c.achieved+(E?' of ':' din ')+ev:nd(),l:E?'objectives met':'obiective atinse',sub:ev?[c.partial?c.partial+(E?' close':' aproape'):'',c.unmet?c.unmet+(E?' not met':c.unmet===1?' neatins':' neatinse'):''].filter(Boolean).join(', '):'',
+      open:ev>0&&(()=>({t:E?'The '+ev+' evaluated '+(ev===1?'objective':'objectives'):ev===1?'Obiectivul evaluat':'Cele '+roNum(ev,'obiective evaluate'),s:E?'those not met first, then those close to the target':'intai cele neatinse, apoi cele aproape de tinta',
+        h:cfRows(left.map(o=>objCfRow(o,E,'_objExpanded['+_jsArg(o.id)+']=true;_objFilter=\'toate\';nav(\'obiective\')')),pg("_objFilter='toate';nav('obiective')",'Obiective','Objectives'))}))},
+    {v:m.mdr,l:E?'cases with MDR organisms':'cazuri cu germeni MDR',sub:hasP?mp.mdr+' in '+perP:'',
+      open:m.mdr>0&&(()=>({t:cs(m.mdr)+(E?' with MDR organisms':' cu germeni MDR'),s:E?'the newest first':'cele mai noi primele',
+        h:cfRows(mdrL.map(r=>({go:'editIAAM('+_jsArg(r.id)+')',id:r.id,a:MO[r.month-1],b:rSec(r.section),s:rInf(r.iaam_category||r.infection_type),c:_arrLen(r.germeni)?r.germeni.map(g=>g.name).join(', '):r.organism||'—',d:r.patient_initials||'—'})),
+          pg("dashGoIaam('mdr','da')",'IAAM','HAI'))}))},
+    {v:op.length,l:E?(op.length===1?'open outbreak':'open outbreaks'):(op.length===1?'focar deschis':'focare deschise'),st:op.length?'al':'',sub:op.length===1?(op[0].sections||[]).slice(0,2).map(s=>rSec(s)).map(esc).join(', '):'',
+      open:op.length>0&&(()=>({t:E?op.length+' '+(op.length===1?'open outbreak':'open outbreaks'):roNum(op.length,'focare deschise','focar deschis'),s:E?'tap one to open it':'apasa pe unul ca sa-l deschizi',
+        h:cfRows(op.map(f=>focCfRow(f,E,'dashGoFoc('+_jsArg(f.id)+')',S.byId)),pg("nav('focare')",'Focare','Outbreaks'))}))}]});
 }
 // Graficul pe luni: titlul spune luna peste limita de control (si focarul ei), altfel ca nicio luna n-a trecut
 function dashSitMonthTitle(S,isEN){
@@ -198,7 +219,7 @@ function dashSitMonthTitle(S,isEN){
   return (E?mn(ov[0])+' was above the control limit: '+n+(n===1?' case':' cases'):mn(ov[0])+' a trecut de limita de control: '+roNum(n,'cazuri','caz'))+(o&&o.n>=n/2?(E?', '+o.n+' of them in one outbreak':', '+o.n+' dintr-un focar'):'');
 }
 function dashSitWardTitle(S,isEN){
-  const E=isEN,W=S.wards;if(!S.pAll.length)return E?'HAI cases by ward':'Cazuri IAAM pe sectie';
+  const E=isEN,W=S.wards;if(!S.hasP)return E?'HAI cases by ward':'Cazuri IAAM pe sectie';
   const up=W.filter(w=>sitWardState(w)==='al').sort((a,b)=>(b.c-b.p)-(a.c-a.p))[0],dn=W.filter(w=>sitWardState(w)==='ok').sort((a,b)=>(a.c-a.p)-(b.c-b.p))[0],q=w=>esc(rSec(w.id));
   if(up&&dn)return E?q(up)+' rose the most, '+q(dn)+' fell the most':'Cea mai mare crestere: '+q(up)+'. Cea mai mare scadere: '+q(dn);
   if(up)return (E?'The largest rise: ':'Cea mai mare crestere: ')+q(up);
@@ -207,7 +228,7 @@ function dashSitWardTitle(S,isEN){
 }
 // sectiile, cate un rand: cercul gol = anul trecut, plin = anul acesta; coordonatele in procente, deci textul nu se scaleaza. Cel mult zece randuri.
 function dashSitWardsHTML(S,isEN){
-  const E=isEN,W=S.wards.slice(0,10),mx=Math.max.apply(null,W.map(w=>Math.max(w.c,w.p)).concat([1])),X=v=>(2+v/mx*94).toFixed(1)+'%',hasP=S.pAll.length>0,rest=S.wards.length-W.length;
+  const E=isEN,W=S.wards.slice(0,10),mx=Math.max.apply(null,W.map(w=>Math.max(w.c,w.p)).concat([1])),X=v=>(2+v/mx*94).toFixed(1)+'%',hasP=S.hasP,rest=S.wards.length-W.length;
   if(!W.length)return '<div class="es es-chart"><p>'+(E?'No HAI cases in this period.':'Niciun caz IAAM in aceasta perioada.')+'</p></div>';
   return '<div>'+W.map(w=>{const s=hasP?sitWardState(w):'',c=s==='al'?' sit-al':s==='ok'?' sit-ok':'',dif=hasP&&w.p!==w.c;
     return '<button type="button" class="sit-wr'+c+'" onclick="dashSitGoSec('+_jsArg(w.id)+')"><span class="sit-wn">'+esc(rSec(w.id))+'</span>'+
@@ -219,10 +240,10 @@ async function dashSitGoSec(id){CFG.dash_sec=id;await dashOrder('sectie')}
 
 async function dashSitHTML(y,isEN){
   const E=isEN,S=await dashSitData(y),rows=await dashSitRows(S,E),dw=CFG.dash_widgets||{},H=k=>dw[k]===false?' hidden':'';
-  const per=(S.per?S.per+' ':'')+y,hasP=S.pAll.length>0,hasC=rows.some(r=>r.p!=null&&r.k!=='beds');
+  const per=(S.per?S.per+' ':'')+y,hasP=S.hasP,pL=S.pbm.some(v=>v!=null),hasC=rows.some(r=>r.p!=null&&r.k!=='beds');
   A._dashChartData={ibm:S.ibm,pbm:S.pbm,ia:S.ia,MO,y};
   return '<div class="dash-section'+H('sitStory')+'" data-dw="sitStory">'+dashSitStory(S,rows,E)+'</div>'+
-    '<div class="sit-ch"><div class="sit-c dash-section'+H('charts')+'" data-dw="charts"><h4>'+dashSitMonthTitle(S,E)+'</h4><p class="sit-s0">'+(E?'HAI cases by month'+(hasP?'; the grey line is '+(y-1):''):'Cazuri IAAM pe luna'+(hasP?'; linia gri e '+(y-1):''))+'</p><div class="cc"><canvas id="c1"></canvas></div>'+
+    '<div class="sit-ch"><div class="sit-c dash-section'+H('charts')+'" data-dw="charts"><h4>'+dashSitMonthTitle(S,E)+'</h4><p class="sit-s0">'+(E?'HAI cases by month'+(pL?'; the grey line is '+(y-1):''):'Cazuri IAAM pe luna'+(pL?'; linia gri e '+(y-1):''))+'</p><div class="cc"><canvas id="c1"></canvas></div>'+
       '<div id="c1-legend" class="sit-lg"></div></div>'+
     '<div class="sit-c dash-section'+H('desChart')+'" data-dw="desChart"><h4>'+dashSitWardTitle(S,E)+'</h4><p class="sit-s0">'+(E?'HAI cases by ward, '+per+(hasP?'; the empty circle is '+(y-1):''):'Cazuri IAAM pe sectie, '+per+(hasP?'; cercul gol e '+(y-1):''))+'</p>'+dashSitWardsHTML(S,E)+'</div></div>'+
     '<div class="sit-c dash-section" id="dash-sit-tbl"><h4>'+(E?'All indicators, one row each':'Toti indicatorii, pe un rand fiecare')+'</h4><p class="sit-s0">'+(!hasC?(E?per+'. There are no comparable data for '+(y-1)+'; the target is the SMART objective.':per.charAt(0).toUpperCase()+per.slice(1)+'. Pentru '+(y-1)+' nu sunt date de comparat; tinta e obiectivul SMART.'):E?per+' against the same months of '+(y-1)+'. The bars are the months of '+y+', measured from zero; the target is the SMART objective.':per.charAt(0).toUpperCase()+per.slice(1)+' fata de aceleasi luni din '+(y-1)+'. Barele sunt lunile din '+y+', masurate de la zero; tinta e obiectivul SMART.')+'</p>'+

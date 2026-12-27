@@ -169,6 +169,20 @@ var PROFILE_SCHEMA=[
     {key:'ai.nationalContext',type:'text',max:600,label:['Context national pentru asistentul AI','National context for the AI assistant'],
       where:['Promptul analizei AI a IAAM, dupa reperele europene.','The prompt of the HAI AI analysis, after the European benchmarks.']}
   ]},
+  // Planul anual (plan_doc.js): pe ce acte se sprijina si daca are rubrica de viza. Exceptie declarata de la regula 0.28, ca la glosar:
+  // numele si textul in romana, optionale, afisate doar in romana.
+  {id:'plan',label:['Planul anual','Annual plan'],fields:[
+    {key:'plan.basis',type:'list',max:10,unique:'name',label:['Baza planului anual (acte)','Basis of the annual plan (acts)'],
+      where:['Planul anual (Word), capitolul „Scop si baza”; fara randuri: cadrul general european. Cadrul OMS se scrie mereu.','The annual plan (Word), chapter “Purpose and basis”; without rows: the general European framework. The WHO framework is always listed.'],
+      item:[
+        {key:'name',type:'str',max:120,req:true,label:['Actul','Act']},
+        {key:'text',type:'text',max:400,req:true,label:['Ce cere','What it requires']},
+        {key:'nameRo',type:'str',max:120,label:['Actul in romana (optional)','Act in Romanian (optional)']},
+        {key:'textRo',type:'text',max:400,label:['Ce cere, in romana (optional)','What it requires, in Romanian (optional)']}
+      ]},
+    {key:'plan.visa',type:'bool',label:['Rubrica de viza a autoritatii de sanatate publica pe planul anual','Endorsement box of the public health authority on the annual plan'],
+      where:['Coperta planului anual (Word); se poate schimba pentru fiecare plan.','The cover of the annual plan (Word); it can be changed for each plan.']}
+  ]},
   // 0.40 (M3, D5) - numele echipei in texte, in formele cerute de fraza (_team, helpers.js), si eticheta din numele Raportului Anual si al
   // PV-ului. Toate trei formele sau niciuna (V7). Fara profil: cele ale editiei (COUNTRY.app, prin PROFILE_PATH_ALIAS).
   {id:'team',label:['Echipa','Team'],fields:[

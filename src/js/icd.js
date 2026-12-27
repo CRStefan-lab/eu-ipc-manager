@@ -325,11 +325,30 @@ async function icdUnitSheet(year){
   // 0.36 (C14-3) - editia EU: numaratorul si randurile Form H (spitalizatii, recidivele separat); incidenta HA pe HA fara recidive
   if(_icdEcdc())out.formH=icdFormH(all);
   // Incidenta nosocomiala la 10.000 zile-pacient (numitorul cerut de metodologie)
-  var nNoso=out.formH?out.formH.ha:out.nosocomiale;
-  out.incidentaNoso=(out.omZile>0)?Math.round(nNoso/out.omZile*10000*100)/100:null;
+  // 1.4 (decizia userului, 24.12.2026) - incidenta doar pe lunile cu zile-pacient introduse (haPeriod, ca la IAAM si expuneri): cazurile celorlalte luni
+  // ar umfla-o. Randurile sintezei raman ale anului intreg. rataNoso = {n, omz, out, later, label, months, missing}; out = cazurile din lunile fara
+  // zile-pacient, later = cele cu data debutului dupa luna de azi (o data scrisa gresit), amandoua in afara ratei.
+  var nNoso=out.formH?out.formH.ha:out.nosocomiale,hp=await haPeriod(year,1,12),omzR=0;
+  if(!hp.none)hp.months.forEach(function(m){omzR+=+ha.months[m-1].omzile||0});
+  var nHA=function(l){return out.formH?icdFormH(l).ha:l.filter(function(r){return icdClassOf(r)==='nosocomial'}).length};
+  var nR=hp.none?nNoso:nHA(_icdInMonths(all,hp.months)),nK=hp.none?nNoso:nHA(_icdInMonths(all,hp.months.concat(hp.missing)));
+  out.rataNoso={n:nR,omz:omzR,out:nK-nR,later:nNoso-nK,label:hp.label,months:hp.none?[]:hp.months,missing:hp.none?[]:hp.missing};
+  out.incidentaNoso=(omzR>0)?Math.round(nR/omzR*10000*100)/100:null;
   // Pozitivitatea testarii — indicator de intensitate, NU incidenta
   out.pozitivitate=(out.probeTestate>0&&out.probePozitive!=null)?Math.round(out.probePozitive/out.probeTestate*1000)/10:null;
   return out;
+}
+
+// cazurile din lunile date, dupa data debutului (un caz fara data citibila ramane, ca un caz IAAM fara luna)
+function _icdInMonths(list,ms){return list.filter(function(r){var m=+String(r.date_onset||'').slice(5,7);return !(m>=1&&m<=12)||ms.indexOf(m)>=0})}
+// fraza cazurilor lasate in afara incidentei, aceeasi pe pagina si in Word; '' cand nu sunt
+function icdRateOutNote(f,isEN){
+  var R=f.rataNoso,L=R.later?(isEN?R.later+' healthcare-associated '+enPl(R.later,'case has','cases have')+' an onset date in the future and '+enPl(R.later,'is','are')+' not in the incidence: check the date.'
+    :(R.later===1?'1 caz are':roNum(R.later,'cazuri')+' au')+' data debutului in viitor si nu intra in incidenta: verifica data.'):'';
+  if(!(R.out>0))return L;
+  var one=R.missing.length===1,lb=haMonthsLabel(R.missing)+' '+f.an;
+  return isEN?R.out+' healthcare-associated '+enPl(R.out,'case','cases')+' in '+lb+' '+enPl(R.out,'is','are')+' not in the incidence: patient-days are not entered for '+(one?'that month':'those months')+' yet.'+(L?' '+L:'')
+    :(f.formH?roNum(R.out,'cazuri asociate ingrijirilor','caz asociat ingrijirilor'):roNum(R.out,'cazuri nosocomiale','caz nosocomial'))+' din '+lb+' nu intra in incidenta: zilele-pacient nu sunt introduse inca pentru '+(one?'acea luna':'acele luni')+'.'+(L?' '+L:'');
 }
 
 // ═══ PAGINA ═══
@@ -359,11 +378,23 @@ async function _icdStoryHTML(all,fisa,isEN){
   if(fisa.pozitivitate!==null)P.push((E?'Of '+fn(fisa.probeTestate)+' stool samples tested, ':'Din '+roNum(fisa.probeTestate,'probe de scaun testate','proba de scaun testata')+', ')+
     '<b>'+fisa.probePozitive+'</b> '+(E?enPl(fisa.probePozitive,'was','were')+' positive':(fisa.probePozitive===1?'a fost pozitiva':'au fost pozitive'))+' ('+stPct(fisa.probePozitive,fisa.probeTestate)+').');
   else P.push((E?'The stool samples tested are not entered: ':'Probele de scaun testate nu sunt introduse: ')+stA('icdEditLab()',E?'enter them':'introdu-le')+'.');
+  var R=fisa.rataNoso,outN=fisa.incidentaNoso!==null?icdRateOutNote(fisa,E):'';if(outN)P.push(outN);
+  // 1.4: lista care se deschide din fiecare cifra (cifra.js); originea pe aceeasi regula ca numaratoarea (icdFormH, respectiv icdUnitSheet)
+  var newest=function(a,b){return String(b.date_onset||'').localeCompare(String(a.date_onset||''))},isRec=function(r){return fh?icdIsRecurrenceECDC(r):icdRecOf(r)};
+  var of=fh?all.filter(function(r){return r.source==='sectie'}):all,by=function(c){return of.filter(function(r){return (!fh||!isRec(r))&&icdClassOf(r)===c}).sort(newest)},recL=of.filter(isRec).sort(newest);
+  var row=function(r){var c=icdClassOf(r);return {go:'editICD('+_jsArg(r.id)+')',id:r.id,a:r.date_onset?fmtDate(r.date_onset):'',b:r.section?rSec(r.section):'—',s:r.source?icdSourceName(r.source):'',c:c?icdClassName(c):(E?'not classified':'neincadrat'),d:r.patient_initials||'—'}};
+  var rows=function(l){return cfRows(l.map(row),l.length>CF_ROWS&&{js:"_icdStF('cls','')",l:E?'Show all cases in the table':'Arata toate cazurile in tabel'})},n1=E?'the newest first':'cele mai noi primele',haL=by('nosocomial'),caL=by('comunitar');
   return stBox({title:title,paras:P,figs:[
-    {v:all.length,l:E?'CDI cases':'cazuri ICD',sub:prevAll.length?(prevAll.length+(E?' in all of ':' in tot anul ')+(y-1)):'',on:"_icdStF('cls','')"},
-    {v:K.ha,l:fh?(E?'healthcare-associated':'asociate ingrijirilor'):(E?'healthcare-associated':'nosocomiale'),sub:fisa.incidentaNoso!==null?indFmt(fisa.incidentaNoso)+(E?' / 10,000 patient-days':' / 10.000 zile-pacient'):(E?'no patient-days':'fara om-zile')},
-    {v:K.ca,l:E?'community':'comunitare',sub:K.ua+(fh?(E?' of unknown association':' cu asociere necunoscuta'):(E?' indeterminate':' nedeterminate'))},
-    {v:K.rec,l:E?enPl(K.rec,'recurrence','recurrences'):K.rec===1?'recidiva':'recidive',sub:(E?'of '+K.of:'din '+K.of)}]});
+    {v:all.length,l:E?'CDI cases':'cazuri ICD',sub:prevAll.length?(prevAll.length+(E?' in all of ':' in tot anul ')+(y-1)):'',
+      open:all.length>0&&function(){return {t:E?'Where the '+cs(all.length)+' '+enPl(all.length,'was','were'):all.length===1?'Unde a fost cazul':'Unde au fost cele '+cs(all.length),s:E?'by ward':'pe sectii',
+        h:cfBars(cfCount(all,function(r){return r.section},rSec,null,cfNoWard(E)),{w:E?['wards','ward']:['sectii','sectie'],more:{js:"_icdStF('cls','')",n:all.length}})}}},
+    {v:K.ha,l:fh?(E?'healthcare-associated':'asociate ingrijirilor'):(E?'healthcare-associated':'nosocomiale'),sub:fisa.incidentaNoso!==null?indFmt(fisa.incidentaNoso)+(E?' / 10,000 patient-days':' / 10.000 zile-pacient'):(E?'no patient-days':'fara om-zile'),
+      open:haL.length>0&&function(){return {t:cs(haL.length)+(fh?(E?', healthcare-associated':', asociate ingrijirilor'):(E?', healthcare-associated':(haL.length===1?' nosocomial':' nosocomiale'))),s:n1,
+        h:(fisa.incidentaNoso!==null?cfCalc([{v:fn(R.n),l:cfW(R.n,'cases','case','cazuri','caz')},':',{v:fn(R.omz),l:E?'patient-days':'zile-pacient'},E?'× 10,000 =':'× 10.000 =',{v:indFmt(fisa.incidentaNoso),l:E?'per 10,000 patient-days':'la 10.000 zile-pacient'}])+(outN?'<p class="cf-n">'+outN+'</p>':''):'')+rows(haL)}}},
+    {v:K.ca,l:E?'community':'comunitare',sub:K.ua+(fh?(E?' of unknown association':' cu asociere necunoscuta'):(E?' indeterminate':' nedeterminate')),
+      open:caL.length>0&&function(){return {t:cs(caL.length)+(E?', community':(caL.length===1?' comunitar':' comunitare')),s:n1,h:rows(caL)}}},
+    {v:K.rec,l:E?enPl(K.rec,'recurrence','recurrences'):K.rec===1?'recidiva':'recidive',sub:(E?'of '+K.of:'din '+K.of),
+      open:recL.length>0&&function(){return {t:E?recL.length+' '+enPl(recL.length,'recurrence','recurrences'):roNum(recL.length,'recidive','recidiva'),s:n1,h:rows(recL)}}}]});
 }
 // 1.0+ J7d (sistemul J) - Registrul ICD pe clase icd-* (styles.css, „J7d”), aceleasi valori; cardul plin „Total cazuri ICD” (aprobat de user la
 // 04.12.2026). Dialogul cazului (editICD, _icdPreview) si cel al laboratorului raman pentru trecerea prin dialoguri.
@@ -401,10 +432,10 @@ async function rICD(el){
 
   // v0.13 - randul de actiuni: la stanga datele agregate, la dreapta exportul si actiunea principala
   h+='<div class="act-row">'+
-      '<button class="btn bo bsm" onclick="icdEditLab()">'+(isEN?'Stool samples tested':'Probe de scaun testate')+'</button>'+
+      '<button class="btn bo bsm" onclick="icdEditLab()">'+(isEN?'Fill in samples tested':'Completeaza probele testate')+'</button>'+
     '<span class="act-sp"></span>'+
-      '<button class="btn bw bsm" onclick="genICDUnitSheetWord()">'+(_icdEcdc()?(isEN?'Hospital summary (Word)':'Sinteza spitalului (Word)'):(isEN?'Unit sheet (Word)':'Fisa unitatii (Word)'))+'</button>'+
-    '<button class="btn bp" onclick="editICD()">+ '+(isEN?'New CDI case':'Caz ICD nou')+'</button></div>';
+      '<button class="btn bw bsm" onclick="genICDUnitSheetWord()">'+(_icdEcdc()?(isEN?'Download hospital summary (Word)':'Descarca sinteza spitalului (Word)'):(isEN?'Download unit sheet (Word)':'Descarca fisa unitatii (Word)'))+'</button>'+
+    '<button class="btn bp" onclick="editICD()">+ '+(isEN?'Add CDI case':'Adauga caz ICD')+'</button></div>';
 
   h+='<div id="icd-tbl">'+_icdTableHTML(all)+'</div>';
 
@@ -754,6 +785,8 @@ async function genICDUnitSheetWord(){
         f.pozitivitate===null?(isEN?'— (lab totals not filled in)':'— (totalurile de laborator necompletate)'):indFmt(f.pozitivitate,' %')],W2,true)
     ]}));
     children.push(wSp(120));
+    var outN=f.incidentaNoso!==null?icdRateOutNote(f,isEN):'';
+    if(outN)children.push(wP(outN,{size:18,bold:true}));
     children.push(wP(isEN
       ?'The total of tested samples is an indicator of testing intensity, not a denominator for incidence. A small number of tests with a high positivity rate indicates under-testing, not a low incidence.'
       :'Totalul probelor testate este un indicator de intensitate a testarii, nu numitor de incidenta. Un numar mic de teste cu pozitivitate mare indica subtestare, nu incidenta scazuta.',

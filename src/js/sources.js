@@ -138,7 +138,7 @@ var SOURCES=[
  usedFor:{en:'Code lists of the HelicsWin.Net export (PPS import)',ro:'listele de coduri ale exportului HelicsWin.Net (importul PPS)'}},
 {id:'profile_ro',name:'National legislation and reference values in the Romanian country profile',publisher:'Romania (national authorities)',edition:'profiles/RO.json',date:'',
  checkUrl:'https://legislatie.just.ro/',cadence:'irregular',lastChecked:'2026-12-02',resurse:[],ref:null,
- code:[{file:'profiles/RO.json',at:'"meta.country"',mark:'"RO"'}],cites:[],
- usedFor:{en:'Romanian methods, deadlines and reference values, when the hospital loads profiles/RO.json',ro:'metodele, termenele si valorile de referinta romanesti, cand spitalul incarca profiles/RO.json'},
+ code:[{file:'profiles/RO.json',at:'"meta.country"',mark:'"RO"'}],cites:['act 1092/2006'],
+ usedFor:{en:'Romanian methods, deadlines and reference values, when the hospital loads profiles/RO.json; the Romanian acts named in the annual plan (Government Decision 1092/2006, art. 24, on vaccination)',ro:'metodele, termenele si valorile de referinta romanesti, cand spitalul incarca profiles/RO.json; actele romanesti numite in planul anual (HG 1092/2006, art. 24, despre vaccinare)'},
  note:{en:'Each value carries its source in the profile; four have no document in Resurse (HAI rate, MDR threshold, QC compliance, kg per patient-day; their sources are named in the profile).',ro:'Fiecare valoare isi are sursa in profil; patru nu au document in Resurse (rata IAAM, pragul MDR, conformitatea autocontrolului, kg pe zi-pacient; sursele lor sunt numite in profil).'}}
 ];

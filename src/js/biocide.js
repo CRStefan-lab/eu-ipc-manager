@@ -123,10 +123,11 @@ async function _bioStoryHTML(allData,v,isEN){
   var mx=dataLastMonth(allData,y,function(r){return r.type==='iesire'})||dataLastMonth(allData,y);
   var prev=(await ga('biocide')).filter(function(r){return r.year===y-1}),perP=mx?periodLabel(1,mx)+' '+(y-1):'',iP=mx?val(prev,'intrare',mx):0,eP=mx?val(prev,'iesire',mx):0;
   // stocul pe produs, ca in sumar: miscarile anului + produsele din catalog fara nicio miscare
-  var G={};(CFG.biocide_products||[]).forEach(function(p){G[p.id]={n:p.name||p.id,q:0}});
-  allData.forEach(function(r){var k=r.product_id||'name:'+(r.product_name||'—'),g=G[k]||(G[k]={n:r.product_id?rBioProd(r.product_id):(r.product_name||'—'),q:0});
+  var G={};(CFG.biocide_products||[]).forEach(function(p){G[p.id]={n:p.name||p.id,q:0,u:p.unit,v:0,c:0,i:0}});
+  allData.forEach(function(r){var k=r.product_id||'name:'+(r.product_name||'—'),g=G[k]||(G[k]={n:r.product_id?rBioProd(r.product_id):(r.product_name||'—'),q:0,u:r.unit,v:0,c:0,i:0}),w=+r.value_lei||0;
+    if(r.type==='iesire'){g.c+=w;g.v-=w}else if(r.type==='intrare'){g.i+=w;g.v+=w}else if(r.type==='stoc_initial')g.v+=w;
     g.q+=(r.type==='iesire'?-1:(r.type==='intrare'||r.type==='stoc_initial')?1:0)*(+r.quantity||0)});
-  var L=Object.keys(G).map(function(k){return {k:k,n:G[k].n,s:bioStockState(G[k].q)}}),out=L.filter(function(x){return x.s===0}),low=L.filter(function(x){return x.s===1});
+  var L=Object.keys(G).map(function(k){return {k:k,n:G[k].n,q:G[k].q,u:G[k].u,s:bioStockState(G[k].q)}}),out=L.filter(function(x){return x.s===0}),low=L.filter(function(x){return x.s===1});
   var ls=function(l,cls){return stList(l.map(function(x){return [x.n,'','bioSumarFocus('+_jsArg(x.k)+')']}),cls,E,E?['products','product']:['produse','produs'])};
   var P=[];
   P.push((E?'Consumption: ':'Consumul: ')+'<b>'+mon(v.ies)+'</b>'+(mx?(E?' in ':' in ')+periodLabel(1,mx)+' '+y:'')+(eP>0?' ('+mon(eP)+' in '+perP+')':'')+
@@ -136,13 +137,22 @@ async function _bioStoryHTML(allData,v,isEN){
   if(out.length)P.push((E?'Out of stock: ':'Fara stoc: ')+ls(out,'al')+'.');
   if(low.length)P.push((E?'Running low, fewer than 5 units left: ':'Pe terminate, sub 5 unitati: ')+ls(low,'wn')+'.');
   if(!out.length&&!low.length)P.push(stW('ok',E?(L.length===1?'The product is in stock':'All '+L.length+' products are in stock'):(L.length===1?'Produsul are stoc':'Toate cele '+roNum(L.length,'produse')+' au stoc'))+'.');
+  // 1.4: lista care se deschide din fiecare cifra (cifra.js); g = campul din G (v stocul, c consumul, i intrarile), in valoare
+  var foc=function(k){return 'bioSumarFocus('+_jsArg(k)+')'},pw=E?['products','product']:['produse','produs'],first=E?'by product; tap one to see its movements':'pe produse; apasa pe unul ca sa-i vezi miscarile';
+  var byP=function(g){return cfBars(Object.keys(G).filter(function(k){return Math.abs(G[k][g])>=0.005}).map(function(k){return {l:G[k].n,n:G[k][g],go:foc(k)}}).sort(function(a,b){return b.n-a.n}),{own:1,w:pw,fmt:function(x){return fn(Math.round(x))+' '+CUR}})};
+  var v2=function(x){return fnd(x,2)};
   return stBox({title:(E?'Biocide stock: ':'Stocul de biocide: ')+stW('b',mon(fin))+(d===0?(E?', the same as at the start of the year':', cat la inceputul anului')
       :(E?', '+fn(Math.abs(d))+(d>0?' more':' less')+' than at the start of the year':', cu '+fn(Math.abs(d))+(d>0?' mai mult':' mai putin')+' decat la inceputul anului')),
     paras:P,figs:[
-    {v:fn(Math.round(fin)),l:cur+(E?', closing stock':', stoc final'),sub:(E?'opening stock ':'stoc initial ')+mon(v.si)},
-    {v:fn(Math.round(v.ies)),l:cur+(E?', consumption':', consum'),sub:eP>0?mon(eP)+' in '+perP:''},
-    {v:fn(Math.round(v.intr)),l:cur+(E?', receipts':', intrari'),sub:iP>0?mon(iP)+' in '+perP:''},
-    {v:out.length+low.length,l:E?'products out of stock or low':'produse fara stoc sau pe terminate',st:out.length?'al':low.length?'wn':'',sub:(E?'of '+L.length:'din '+L.length)}]});
+    {v:fn(Math.round(fin)),l:cur+(E?', closing stock':', stoc final'),sub:(E?'opening stock ':'stoc initial ')+mon(v.si),
+      open:function(){return {t:cfHow(fn(Math.round(fin))+' '+CUR),s:first,h:cfCalc([{v:v2(v.si),l:E?'opening stock':'stoc initial'},'+',{v:v2(v.intr),l:E?'receipts':'intrari'},'−',{v:v2(v.ies),l:E?'consumption':'consum'},'=',{v:v2(fin),l:CUR+(E?', closing stock':', stoc final')}])+byP('v')}}},
+    {v:fn(Math.round(v.ies)),l:cur+(E?', consumption':', consum'),sub:eP>0?mon(eP)+' in '+perP:'',
+      open:v.ies>0&&function(){return {t:E?'What was used, '+fn(Math.round(v.ies))+' '+CUR:'Ce s-a consumat, '+fn(Math.round(v.ies))+' '+CUR,s:first,h:byP('c')}}},
+    {v:fn(Math.round(v.intr)),l:cur+(E?', receipts':', intrari'),sub:iP>0?mon(iP)+' in '+perP:'',
+      open:v.intr>0&&function(){return {t:E?'What was received, '+fn(Math.round(v.intr))+' '+CUR:'Ce a intrat, '+fn(Math.round(v.intr))+' '+CUR,s:first,h:byP('i')}}},
+    {v:out.length+low.length,l:E?'products out of stock or low':'produse fara stoc sau pe terminate',st:out.length?'al':low.length?'wn':'',sub:(E?'of '+L.length:'din '+L.length),
+      open:out.length+low.length>0&&function(){var M=out.concat(low);return {t:E?M.length+' '+(M.length===1?'product':'products')+' to order':roNum(M.length,'produse de comandat','produs de comandat'),s:E?'out of stock first, then the ones running low':'intai cele fara stoc, apoi cele pe terminate',
+        h:cfRows(M.map(function(x){return {go:_cfJs(foc(x.k),1),b:x.n,c:x.s?(E?'running low':'pe terminate'):(E?'out of stock':'fara stoc'),d:fn(x.q)+' '+bioUnitLabel(x.u||''),st:x.s?'wn':'al'}}))}}}]});
 }
 async function rBio(el){
   var isEN=CFG.lang==='en';
@@ -196,7 +206,7 @@ async function rBio(el){
       (isEN?'<option value="">All movements</option><option value="stoc_initial"':'<option value="">Toate miscarile</option><option value="stoc_initial"')+(bf.type==='stoc_initial'?' selected':'')+(isEN?'>Opening stock</option><option value="intrare"':'>Stoc initial</option><option value="intrare"')+(bf.type==='intrare'?' selected':'')+(isEN?'>Receipt</option><option value="iesire"':'>Intrare</option><option value="iesire"')+(bf.type==='iesire'?' selected':'')+(isEN?'>Issue</option></select>':'>Iesire</option></select>')+
     '<select onchange="_bioFilters.month=this.value;render()">'+
       (isEN?'<option value="">All months</option>':'<option value="">Toate lunile</option>')+MO.map((m,i)=>'<option value="'+(i+1)+'"'+(bf.month===(i+1)+''?' selected':'')+'>'+m+'</option>').join('')+'</select>'+
-    '<button class="btn bo bsm" onclick="_bioFilters={search:\'\',type:\'\',month:\'\',tp:\'\',aviz:\'\'};render()">Reset</button>'+
+    '<button class="btn bo bsm" onclick="_bioFilters={search:\'\',type:\'\',month:\'\',tp:\'\',aviz:\'\'};render()">'+(isEN?'Clear filters':'Scoate filtrele')+'</button>'+
   '</div>';
   // 1.0+ J2b (W1 b) - filtrele rapide pe tip (in locul listei derulante), cu numarul de produse din catalog; tipurile fara produs nu apar
   (function(){
@@ -208,14 +218,14 @@ async function rBio(el){
     h+='<div class="bio-tp-pills">'+tabBar(items,bf.tp||'','pill','tb-inline')+'</div>';
   })();
   h+='<div class="act-row">'+
-      (isEN?'<button class="btn bo bsm" onclick="bioExpandAll()">Expand all</button>':'<button class="btn bo bsm" onclick="bioExpandAll()">Extinde tot</button>')+
-      (isEN?'<button class="btn bo bsm" onclick="bioCollapseAll()">Collapse all</button>':'<button class="btn bo bsm" onclick="bioCollapseAll()">Restrange tot</button>')+
+      (isEN?'<button class="btn bo bsm" onclick="bioExpandAll()">Expand all</button>':'<button class="btn bo bsm" onclick="bioExpandAll()">Deschide toate</button>')+
+      (isEN?'<button class="btn bo bsm" onclick="bioCollapseAll()">Collapse all</button>':'<button class="btn bo bsm" onclick="bioCollapseAll()">Inchide toate</button>')+
     '<span class="act-sp"></span>'+
     // v0.13 - la dreapta, ca pe toate paginile: importul, exportul (ghidul), apoi actiunea principala
-      (isEN?'<button class="btn bs" onclick="importBiocideBalanceExcel()" title="Import stock balance XLSX">'+ico('upload')+'Import Excel</button>':'<button class="btn bs" onclick="importBiocideBalanceExcel()" title="Import balanta stocuri XLSX">'+ico('upload')+'Import Excel</button>')+
+      (isEN?'<button class="btn bs" onclick="importBiocideBalanceExcel()" title="Import stock balance XLSX">'+ico('upload')+'Import stock balance (Excel)</button>':'<button class="btn bs" onclick="importBiocideBalanceExcel()" title="Import balanta stocuri XLSX">'+ico('upload')+'Importa balanta (Excel)</button>')+
       // v0.15 EU - ghidul e scris pe ordinul romanesc de biocide; in editia EU e ascuns (decizia userului b5)
-      ((methodOf('biocideGuide')===false)?'':(isEN?'<button class="btn bw" onclick="genGhidBiocideOpenWizard()" title="Generate a printable A4 HTML biocide usage guide">'+ico('file-text')+'Generate guide</button>':'<button class="btn bw" onclick="genGhidBiocideOpenWizard()" title="Genereaza ghid utilizare biocide HTML imprimabil A4">'+ico('file-text')+'Genereaza Ghid</button>'))+
-      (isEN?'<button class="btn bp" onclick="editBio()">+ New entry</button>':'<button class="btn bp" onclick="editBio()">+ Inregistrare</button>')+
+      ((methodOf('biocideGuide')===false)?'':(isEN?'<button class="btn bw" onclick="genGhidBiocideOpenWizard()" title="Generate a printable A4 HTML biocide usage guide">'+ico('file-text')+'Biocide guide</button>':'<button class="btn bw" onclick="genGhidBiocideOpenWizard()" title="Genereaza ghid utilizare biocide HTML imprimabil A4">'+ico('file-text')+'Ghidul de biocide</button>'))+
+      (isEN?'<button class="btn bp" onclick="editBio()">+ Add movement</button>':'<button class="btn bp" onclick="editBio()">+ Adauga miscare</button>')+
   '</div>';
   // Grupeaza pe produs
   const groups={};
@@ -296,7 +306,7 @@ async function rBio(el){
     (nOK>0?' • <span class="bio-st-g">'+nOK+' OK</span>':'');
   // v12.100 - toggle filtrate vs toate (default = toate, ignora filtrele de mai sus)
   var hasActiveFilter=!!(bf.search||bf.type||bf.month||bf.tp||bf.aviz);
-  var toggleBtn=hasActiveFilter?(isEN?'<button class="btn bo bsm" onclick="event.stopPropagation();event.preventDefault();bioSumarToggle()" style="margin-left:10px" title="Switch between all products and only those in the active filter">':'<button class="btn bo bsm" onclick="event.stopPropagation();event.preventDefault();bioSumarToggle()" style="margin-left:10px" title="Comuta intre toate produsele si doar cele din filtrul activ">')+(_bioSumarShowAll?(isEN?'Show: All':'Arata: Toate'):(isEN?'Show: Filtered':'Arata: Filtrate'))+'</button>':'';
+  var toggleBtn=hasActiveFilter?(isEN?'<button class="btn bo bsm" onclick="event.stopPropagation();event.preventDefault();bioSumarToggle()" style="margin-left:10px" title="Switch between all products and only those in the active filter">':'<button class="btn bo bsm" onclick="event.stopPropagation();event.preventDefault();bioSumarToggle()" style="margin-left:10px" title="Comuta intre toate produsele si doar cele din filtrul activ">')+(_bioSumarShowAll?(isEN?'Show filtered products only':'Arata doar produsele filtrate'):(isEN?'Show all products':'Arata toate produsele'))+'</button>':'';
   var modeLabel=hasActiveFilter?(_bioSumarShowAll?(isEN?'<span class="bio-note">(ignores filters)</span>':'<span class="bio-note">(ignora filtrele)</span>'):(isEN?'<span class="bio-note av">(filtered only)</span>':'<span class="bio-note av">(doar filtrate)</span>')):'';
   if(sumar.length>0){
     h+='<details class="pn bio-sum"'+(_bioSumarOpen?' open':'')+' ontoggle="bioSumarToggleOpen(event)">'+
@@ -409,12 +419,12 @@ async function rBio(el){
         ico('clipboard-list','solo')+
         (isEN?'<strong>Product authorisations</strong>':'<strong>Avize produs</strong>')+
         '<span class="bio-sec-s">'+avizSummaryLine+'</span>'+
-        (g.pid?'<button class="btn bo bsm" onclick="event.preventDefault();event.stopPropagation();bioAddAviz('+_jsArg(g.pid)+(isEN?')">+ New authorisation</button>':')">+ Aviz nou</button>'):'')+
+        (g.pid?'<button class="btn bo bsm" onclick="event.preventDefault();event.stopPropagation();bioAddAviz('+_jsArg(g.pid)+(isEN?')">+ Add authorisation</button>':')">+ Adauga aviz</button>'):'')+
         (isEN?'<span class="bio-muted">\u25BE edit</span>':'<span class="bio-muted">\u25BE editare</span>')+
       '</summary>'+
       '<div class="bio-sec-b">';
     if(!prod||!prod.avize||prod.avize.length===0){
-      avizPanel+=isEN?'<div class="bio-muted bio-i">No authorisation registered'+(prod?' — add one with the “+ New authorisation” button above':'')+'</div>':'<div class="bio-muted bio-i">Niciun aviz inregistrat'+(prod?' — adauga prin butonul „+ Aviz nou" de mai sus':'')+'</div>';
+      avizPanel+=isEN?'<div class="bio-muted bio-i">No authorisation registered'+(prod?' — add one with the “+ Add authorisation” button above':'')+'</div>':'<div class="bio-muted bio-i">Niciun aviz inregistrat'+(prod?' — adauga prin butonul „+ Adauga aviz" de mai sus':'')+'</div>';
     } else {
       avizPanel+='<table class="bio-mini">'+
         (isEN?'<tr><th>Authorisation No.</th><th>Issued</th><th>Expiry</th><th>Status</th><th></th></tr>':'<tr><th>Nr. Aviz</th><th>Emitere</th><th>Expirare</th><th>Status</th><th></th></tr>');
@@ -511,7 +521,7 @@ async function rBio(el){
             (isEN?'<div class="bio-legacy-h">Old documents on movements (legacy): ':'<div class="bio-legacy-h">Documente vechi pe miscari (legacy): ')+legacyCount+'</div>'+
             (isEN?'<div>The documents are attached to each movement separately (the old way). Click to move them to product level (deduplicated) - cleaner and easier to manage.</div>':'<div>Documentele apar pe fiecare miscare individual (vechiul mod). Click pentru a le muta la nivel de produs (deduplicat) - rezultat mai curat si mai usor de gestionat.</div>')+
           '</div>'+
-          '<button class="btn bo bsm" style="white-space:nowrap" onclick="bioMigrateDocsToProduct('+_jsArg(prod.id)+(isEN?')">'+ico('refresh-cw')+'Move to product</button>':')">'+ico('refresh-cw')+'Migreaza la produs</button>')+
+          '<button class="btn bo bsm" style="white-space:nowrap" onclick="bioMigrateDocsToProduct('+_jsArg(prod.id)+(isEN?')">'+ico('refresh-cw')+'Move to product</button>':')">'+ico('refresh-cw')+'Muta la produs</button>')+
         '</div>';
       }
       BIO_ATT_TYPES.forEach(function(t){
@@ -559,7 +569,7 @@ async function rBio(el){
     h+='<span class="bio-ph-chip">'+rows.length+(isEN?' movements</span>':' miscari</span>');
     h+=(isEN?'<span class="bio-ph-stock">Stock: ':'<span class="bio-ph-stock">Stoc: ')+fn(gFinalQ)+' '+umLabel+'</span>';
     // 1.0+ J2b (W1 c) - miscare noua pentru acest produs: dialogul de azi, cu produsul ales
-    if(g.pid)h+='<button class="btn bo bsm" onclick="event.stopPropagation();editBio(null,'+_jsArg(g.pid)+')">'+(isEN?'+ Movement':'+ Miscare')+'</button>';
+    if(g.pid)h+='<button class="btn bo bsm" onclick="event.stopPropagation();editBio(null,'+_jsArg(g.pid)+')">'+(isEN?'+ Add movement':'+ Adauga miscare')+'</button>';
     // v12.79 — edit pencil pentru proprietati produs (doar daca are product_id)
     if(g.pid)h+='<button onclick="event.stopPropagation();bioEditProduct('+_jsArg(g.pid)+(isEN?')" title="Edit product properties (name, PT, unit, manufacturer)" class="bio-icobtn bio-ph-edit">&#9998;</button>':')" title="Editeaza proprietati produs (nume, TP, UM, producator)" class="bio-icobtn bio-ph-edit">&#9998;</button>');
     h+='</div>';
@@ -623,7 +633,7 @@ function bioQuickAddProduct(){
   // v13.97 (G-27c) - si valorile TASTATE in formularul de miscare (existau doar in DOM si se pierdeau)
   try{['f-qty','f-val','f-tp','f-mo','f-lot','f-um','f-bio-mfr','f-bio-dist','f-bio-ptype'].forEach(function(id){var el=document.getElementById(id);if(el)_bioRecSnapshot['_dom_'+id]=el.value})}catch(e){}
   openM(isEN?'+ New catalogue product':'+ Produs nou in catalog',h,
-    (isEN?'<button class="btn bp" onclick="bioQuickAddProductSave()">Save product</button>':'<button class="btn bp" onclick="bioQuickAddProductSave()">Salveaza produs</button>')+
+    (isEN?'<button class="btn bp" onclick="bioQuickAddProductSave()">Save</button>':'<button class="btn bp" onclick="bioQuickAddProductSave()">Salveaza</button>')+
     (isEN?'<button class="btn bo" onclick="bioQuickAddProductCancel()">Cancel</button>':'<button class="btn bo" onclick="bioQuickAddProductCancel()">Anuleaza</button>'));
   attachDirtyTracking();
   setTimeout(function(){var el=document.getElementById('bqap-name');if(el)el.focus()},100);
@@ -698,7 +708,7 @@ async function editBio(id,pid){
     (isEN?'<div class="fr"><div class="fg"><label>Product</label>':'<div class="fr"><div class="fg"><label>Produs</label>')+
       '<div class="biod-dflex-g6-aistretch">'+
         (isEN?'<select id="f-prod" onchange="bioProdChanged()" class="biod-f1"><option value="">— Select product —</option>':'<select id="f-prod" onchange="bioProdChanged()" class="biod-f1"><option value="">— Selecteaza produs —</option>')+prods+'</select>'+
-        (isEN?'<button class="btn bo bsm biod-wsnowrap" onclick="bioQuickAddProduct()" title="Create a new product in the catalogue">+ New product</button>':'<button class="btn bo bsm biod-wsnowrap" onclick="bioQuickAddProduct()" title="Creeaza produs nou in catalog">+ Produs nou</button>')+
+        (isEN?'<button class="btn bo bsm biod-wsnowrap" onclick="bioQuickAddProduct()" title="Create a new product in the catalogue">+ Add product</button>':'<button class="btn bo bsm biod-wsnowrap" onclick="bioQuickAddProduct()" title="Creeaza produs nou in catalog">+ Adauga produs</button>')+
       '</div>'+
       // v0.10 - campul de text liber (produs in afara catalogului) sta ascuns in spatele unui link; apare deschis doar cand
       // miscarea are deja un astfel de produs. Inainte erau trei cai vizibile de a alege produsul, deci produse duplicate.
@@ -900,7 +910,7 @@ function bioEditProduct(pid){
     (isEN?'<div class="fr"><div class="fg"><label>Manufacturer</label><input id="bep-mfr" value="':'<div class="fr"><div class="fg"><label>Producator</label><input id="bep-mfr" value="')+esc(p.manufacturer||'')+'" class="biod-w100p-p6_10-bd1_solid_varbrd-r6"></div>'+
     (isEN?'<div class="fg"><label>Distributor</label><input id="bep-dist" value="':'<div class="fg"><label>Distribuitor</label><input id="bep-dist" value="')+esc(p.distributor||'')+'" class="biod-w100p-p6_10-bd1_solid_varbrd-r6"></div></div></div>'+
     // AVIZE
-    (isEN?'<div class="biod-mb14"><h4 class="biod-fs13-cneutral-m0_0_8-bb1_solid_varb">BPR AUTHORISATIONS <button class="btn bo bsm biod-ml8" onclick="bioAddAviz(':'<div class="biod-mb14"><h4 class="biod-fs13-cneutral-m0_0_8-bb1_solid_varb">AVIZE BPR <button class="btn bo bsm biod-ml8" onclick="bioAddAviz(')+_jsArg(pid)+');bioEditProduct('+_jsArg(pid)+(isEN?')">+ Authorisation</button></h4>':')">+ Aviz</button></h4>')+
+    (isEN?'<div class="biod-mb14"><h4 class="biod-fs13-cneutral-m0_0_8-bb1_solid_varb">BPR AUTHORISATIONS <button class="btn bo bsm biod-ml8" onclick="bioAddAviz(':'<div class="biod-mb14"><h4 class="biod-fs13-cneutral-m0_0_8-bb1_solid_varb">AVIZE BPR <button class="btn bo bsm biod-ml8" onclick="bioAddAviz(')+_jsArg(pid)+');bioEditProduct('+_jsArg(pid)+(isEN?')">+ Add authorisation</button></h4>':')">+ Adauga aviz</button></h4>')+
     avizHtml+'</div>'+
     // DOCUMENTE PRODUS
     (isEN?'<div class="biod-mb14"><h4 class="biod-fs13-cneutral-m0_0_8-bb1_solid_varb2">PRODUCT DOCUMENTS':'<div class="biod-mb14"><h4 class="biod-fs13-cneutral-m0_0_8-bb1_solid_varb2">DOCUMENTE PRODUS')+
@@ -1010,7 +1020,7 @@ function _bioMergeSectionHtml(pid,p){
     opts+='<option value="'+esc(op.id)+'"'+(defaultSel===op.id?' selected':'')+'>'+esc(op.name||op.id)+scoreStr+'</option>';
   });
   // v12.94 — sectiune COLAPSATA default (ascunsa pana cand user da click; rar folosit)
-  return (isEN?'<details class="biod-mb14-bgwarnbg-bd1_solid_varcwa-r8"><summary class="biod-curpointer-p10_12-fs12-b700-cwarnin">'+ico('triangle-alert')+'MERGE WITH ANOTHER PRODUCT (advanced option) <span class="biod-fs11-b400-cwarnink">- click to expand</span></summary><div class="biod-p0_12_12_12"><div class="biod-fs11-cwarnink-mb8">Use ONLY if you entered this product as a duplicate of an existing one. Choose the target product from the dropdown - ALL movements, authorisations and documents here will be moved to that product, and this product will be deleted.</div><div class="fr biod-aiflexend"><div class="fg"><label class="biod-fs11-cwarnink">Target product</label><select id="bep-merge-target" class="biod-w100p-p6_10-bd1_solid_varcwa-r6-fs1">':'<details class="biod-mb14-bgwarnbg-bd1_solid_varcwa-r8"><summary class="biod-curpointer-p10_12-fs12-b700-cwarnin">'+ico('triangle-alert')+'FUZIONEAZA CU ALT PRODUS (optiune avansata) <span class="biod-fs11-b400-cwarnink">- click pentru a expanda</span></summary><div class="biod-p0_12_12_12"><div class="biod-fs11-cwarnink-mb8">Foloseste DOAR daca ai introdus acest produs ca duplicat al altuia existent. Alege produsul destinatie din dropdown - TOATE miscarile, avizele si documentele de aici vor fi mutate la acel produs, iar acest produs va fi sters.</div><div class="fr biod-aiflexend"><div class="fg"><label class="biod-fs11-cwarnink">Produs destinatie</label><select id="bep-merge-target" class="biod-w100p-p6_10-bd1_solid_varcwa-r6-fs1">')+opts+'</select></div><button class="btn btn-danger bsm biod-wsnowrap" onclick="bioMergeProduct('+_jsArg(pid)+(isEN?')">'+ico('link')+'Merge</button></div></div></details>':')">'+ico('link')+'Fuzioneaza</button></div></div></details>');
+  return (isEN?'<details class="biod-mb14-bgwarnbg-bd1_solid_varcwa-r8"><summary class="biod-curpointer-p10_12-fs12-b700-cwarnin">'+ico('triangle-alert')+'MERGE WITH ANOTHER PRODUCT (advanced option) <span class="biod-fs11-b400-cwarnink">- click to expand</span></summary><div class="biod-p0_12_12_12"><div class="biod-fs11-cwarnink-mb8">Use ONLY if you entered this product as a duplicate of an existing one. Choose the target product from the dropdown - ALL movements, authorisations and documents here will be moved to that product, and this product will be deleted.</div><div class="fr biod-aiflexend"><div class="fg"><label class="biod-fs11-cwarnink">Target product</label><select id="bep-merge-target" class="biod-w100p-p6_10-bd1_solid_varcwa-r6-fs1">':'<details class="biod-mb14-bgwarnbg-bd1_solid_varcwa-r8"><summary class="biod-curpointer-p10_12-fs12-b700-cwarnin">'+ico('triangle-alert')+'FUZIONEAZA CU ALT PRODUS (optiune avansata) <span class="biod-fs11-b400-cwarnink">- click pentru a expanda</span></summary><div class="biod-p0_12_12_12"><div class="biod-fs11-cwarnink-mb8">Foloseste DOAR daca ai introdus acest produs ca duplicat al altuia existent. Alege produsul destinatie din dropdown - TOATE miscarile, avizele si documentele de aici vor fi mutate la acel produs, iar acest produs va fi sters.</div><div class="fr biod-aiflexend"><div class="fg"><label class="biod-fs11-cwarnink">Produs destinatie</label><select id="bep-merge-target" class="biod-w100p-p6_10-bd1_solid_varcwa-r6-fs1">')+opts+'</select></div><button class="btn btn-danger bsm biod-wsnowrap" onclick="bioMergeProduct('+_jsArg(pid)+(isEN?')">'+ico('link')+'Merge products</button></div></div></details>':')">'+ico('link')+'Uneste produsele</button></div></div></details>');
 }
 // v12.91 — Sectiune PROPRIETATI PROTOCOL (substante active, valabilitate dupa deschidere, apa, avertismente)
 function _bioProtocolSectionHtml(pid,p){
@@ -1039,7 +1049,7 @@ function _bioProtocolSectionHtml(pid,p){
     (isEN?'<div class="biod-fs11-cinfo-mb6"><strong>Generic protocol templates</strong> (classified by active substance, per '+esc(cpv('termsEn.disinfectionOrder'))+'). Not tied to a specific brand.</div>':'<div class="biod-fs11-cinfo-mb6"><strong>Template-uri generice protocol</strong> (clasificare dupa substanta activa'+((methodOf('biocideGuide')===false)?'':', conform Ord. 1761/2021')+'). Nu sunt asociate cu un brand specific.</div>')+
     '<div class="biod-dflex-g6-aicenter">'+
       '<select id="bep-tpl-choose" class="biod-f1-p6_10-bd1_solid_varbrd-r6-fs12">'+tplOpts+'</select>'+
-      '<button class="btn bp bsm" onclick="bioApplyTemplateByKey('+_jsArg(pid)+(isEN?')" style="white-space:nowrap">Apply template</button>':')" style="padding:6px 14px;font-size:11px;white-space:nowrap">Aplica template</button>')+
+      '<button class="btn bp bsm" onclick="bioApplyTemplateByKey('+_jsArg(pid)+(isEN?')" style="white-space:nowrap">Apply template</button>':')" style="padding:6px 14px;font-size:11px;white-space:nowrap">Aplica sablonul</button>')+
     '</div>'+
     (isEN?'<div class="biod-fs11-cinfo-mt4">Apply fills ONLY the empty fields - your manual edits are kept.</div>':'<div class="biod-fs11-cinfo-mt4">Aplica suprascrie DOAR campurile goale - editarea ta manuala este pastrata.</div>')+
   '</div>';
@@ -1065,7 +1075,7 @@ function _bioUsageProfilesSectionHtml(pid,p){
   var rows='';
   var pidEsc=_jsArg(pid);
   if(profiles.length===0){
-    rows=(isEN?'<div class="biod-tacenter-ctxtL-fstitalic-p14-fs11-b">No usage profile. Click “+ Add profile” or “Apply template” above.</div>':'<div class="biod-tacenter-ctxtL-fstitalic-p14-fs11-b">Niciun profil de utilizare. Click „+ Adauga profil" sau „Aplica template" de mai sus.</div>');
+    rows=(isEN?'<div class="biod-tacenter-ctxtL-fstitalic-p14-fs11-b">No usage profile. Click “+ Add profile” or “Apply template” above.</div>':'<div class="biod-tacenter-ctxtL-fstitalic-p14-fs11-b">Niciun profil de utilizare. Click „+ Adauga profil" sau „Aplica sablonul" de mai sus.</div>');
   } else {
     profiles.forEach(function(pr,i){
       var useSel=useOpts.replace('value="'+esc(pr.use||'')+'"','value="'+esc(pr.use||'')+'" selected');
@@ -1547,22 +1557,6 @@ function addBioAviz(prodIdx){
   p.avize.push({nr:'',date_issued:'',date_expiry:''});
   saveCfg();editBioAvize(prodIdx);
 }
-function getBioExpiredAvize(){
-  var results=[];   // 1.0+ J2a - starea avizului: bioAvizState (ca pagina si dashboard-ul)
-  (CFG.biocide_products||[]).forEach(function(p){
-    // v13.96 (G-53) - `in_stock` e scris doar din Configurare; produsele create din modul sau importate
-    // nu-l au si clopotelul tacea, desi dashboard-ul si calendarul alertau. Doar `false` explicit exclude.
-    if(p.in_stock===false)return;
-    (p.avize||[]).forEach(function(a){
-      if(!a.date_expiry)return;
-      var st=bioAvizState(a.date_expiry);
-      if(st==='expired')results.push({product:p.name,aviz:a.nr,date:a.date_expiry,status:'expired'});
-      else if(st==='soon')results.push({product:p.name,aviz:a.nr,date:a.date_expiry,status:'expiring'});
-    });
-  });
-  return results;
-}
-
 // ═════════════════════════════════════════════════════════════
 // v12.61 — Import Excel Balanta de Stocuri (Romanian pharmacy/accounting format)
 // ═════════════════════════════════════════════════════════════

@@ -38,17 +38,17 @@ function secBedDays(sec,year,m1,m2,months){
     var lo=ps>a?ps:a,hi=pe<b?pe:b,d=Math.round((hi-lo)/864e5)+1;if(d>0)tot+=d*(+p.beds||0)});
   return tot;
 }
-// secOccupancyDetail: {pct, n, of} — n = lunile cu om-zile introduse din cele `of` ale perioadei; pct null fara paturi sau fara nicio luna introdusa.
+// secOccupancyDetail: {pct, n, of, ms} — n = lunile cu om-zile introduse (ms) din cele `of` ale perioadei; pct null fara paturi sau fara nicio luna introdusa.
 function _haEntered(v){return v!=null&&v!==''&&isFinite(+v)}
 // 0.43 (N1) - valoarea unei casute din Statistici: un 0 scris se arata 0 (saveHA il salveaza 0, dar `v||''` il afisa gol); null / gol = casuta
 // goala. Doar afisarea: cititorii (getOmZileForPeriod, ratele, deseuri.js, icd.js, aes.js) raman pe `if(v)` / > 0, deci 0 nu e numitor.
 function _haVal(v){return _haEntered(v)?String(+v):''}
 async function secOccupancyDetail(secId,year,m1,m2){
-  var of=m2-m1+1,sec=(CFG.sections||[]).find(function(s){return s.id===secId});if(!sec)return {pct:null,n:0,of:of};
+  var of=m2-m1+1,sec=(CFG.sections||[]).find(function(s){return s.id===secId});if(!sec)return {pct:null,n:0,of:of,ms:[]};
   var ha=await getHospitalActivity(year),omz=0,ms=[];
   for(var m=m1;m<=m2;m++){var mo=ha.months[m-1];var sd=mo&&(mo.sections||[]).find(function(x){return x.section_id===secId});if(sd&&_haEntered(sd.omzile)){omz+=+sd.omzile;ms.push(m)}}
   var bd=ms.length?secBedDays(sec,year,m1,m2,ms):0;
-  return {pct:bd>0?omz/bd*100:null,n:ms.length,of:of};
+  return {pct:bd>0?omz/bd*100:null,n:ms.length,of:of,ms:ms};
 }
 async function secOccupancy(secId,year,m1,m2){return (await secOccupancyDetail(secId,year,m1,m2)).pct}
 // 1.0 G3 (N2 ii; INVESTIGATIE_1.0.md §9 si §9.1, aprobate de user) - perioada ratei IAAM: lunile M(y) cu zile-pacient introduse (_haEntered: si un 0
@@ -73,7 +73,7 @@ function haInMonths(list,ms){var set={};(ms||[]).forEach(function(m){set[m]=1});
 function haOutsideNote(n,missing,y,isEN){
   if(!n||!missing||!missing.length)return '';var lb=haMonthsLabel(missing)+' '+y,one=missing.length===1;
   return isEN?(n===1?'1 case':n+' cases')+' in '+lb+(n===1?' is':' are')+' not in the rate or the comparison: patient-days are not entered for '+(one?'that month':'those months')+' yet.'
-    :(n===1?'1 caz':n+' cazuri')+' din '+lb+' nu '+(n===1?'intra':'intra')+' in rata si in comparatie: zilele-pacient nu sunt introduse inca pentru '+(one?'acea luna':'acele luni')+'.';
+    :roNum(n,'cazuri','caz')+' din '+lb+' nu intra in rata si in comparatie: zilele-pacient nu sunt introduse inca pentru '+(one?'acea luna':'acele luni')+'.';
 }
 async function getOmZileForPeriod(year,monthStart,monthEnd){
   var ha=await getHospitalActivity(year);
@@ -344,7 +344,7 @@ async function rStatistici(el){
   //   room; • dialysis patients (outpatients).”)
   // Totalul il scrie userul; aplicatia nu-l calculeaza si nu scade nimic din el (un comutator ar scadea de doua ori ce userul a lasat deja afara).
   // 1.2 (paginile incarcate) - suma sectiilor sta intr-o coloana langa om-zile (nu intr-un rand sub fiecare luna), iar un singur buton
-  // „Preia suma sectiilor”, deasupra tabelului, o scrie in casutele lunilor unde difera (fara salvare). Coloana apare doar cand exista
+  // „Foloseste suma sectiilor”, deasupra tabelului, o scrie in casutele lunilor unde difera (fara salvare). Coloana apare doar cand exista
   // date pe sectii.
   var _hsum=_haSumInfo(ha);
   h=h.replace(/<div class="st-scroll"><table class="dt st-sm"><thead><tr>$/,_haSumBar(_hsum,isEN)+'<div class="st-scroll"><table class="dt st-sm st-sumtbl"><thead><tr>');
@@ -408,7 +408,7 @@ async function rStatistici(el){
   var ind=await computeOMSIndicators(year,iaAll);
   h+='<div class="pn st-mt14"><div class="ph"><h3>'+(isEN?'Indicators':'Indicatori')+
     (isEN?' <span class="st-lbl">(incidence per discharges, rates per 1000 device-days)</span></h3>':' <span class="st-lbl">(incidenta pe externati, rate la 1000 zile-dispozitiv)</span></h3>')+
-    (isEN?'<button class="btn bw bsm" onclick="exportIndicatoriSite()" title="Export for publication on the hospital website">'+ico('file-text')+'Export for website</button></div><div class="pb">':'<button class="btn bw bsm" onclick="exportIndicatoriSite()" title="Export pentru publicare pe site-ul unitatii">'+ico('file-text')+'Export pentru site</button></div><div class="pb">');
+    (isEN?'<button class="btn bw bsm" onclick="exportIndicatoriSite()" title="Page for publication on the hospital website">'+ico('file-text')+'Download website page</button></div><div class="pb">':'<button class="btn bw bsm" onclick="exportIndicatoriSite()" title="Pagina pentru publicare pe site-ul unitatii">'+ico('file-text')+'Descarca pagina pentru site</button></div><div class="pb">');
   // 1.2+ (graficele, 23.12.2026) - opt cifre pe doua randuri, in locul a zece carduri in doua panouri (rata IAAM aparea de doua ori)
   var _fg=function(v,l,s){return '<div class="ac-st-f"><b>'+v+'</b><span>'+l+'</span>'+(s?'<i>'+s+'</i>':'')+'</div>'};
   h+='<div class="ch-figs st-mb12">'+
@@ -605,7 +605,7 @@ function _haSumBar(s,isEN){
   if(s.part)h+=' '+(isEN?'* = partial sum: some wards have no data in that month (their names on hover); it is not copied into the total.':'* = suma partiala: unele sectii nu au date in luna aceea (numele lor la mouse); nu se scrie in total.');
   if(s.dayN)h+=(s.any?' ':'')+(isEN?'Day hospital: ':'Spitalizare de zi: ')+fn(s.day)+(isEN?' patient-days (for information, not part of the total)':' om-zile (informativ, nu intra in total)');
   h+='</span>';
-  if(s.take)h+='<button class="btn bo bsm" onclick="_haTakeSumAll()">'+(isEN?'Use the ward sum':'Preia suma sectiilor')+'</button>';
+  if(s.take)h+='<button class="btn bo bsm" onclick="_haTakeSumAll()">'+(isEN?'Use the ward sum':'Foloseste suma sectiilor')+'</button>';
   return h+'</div>';
 }
 // Scrie suma sectiilor in casutele lunilor unde difera de ce e scris acum in casuta (fara salvare: userul apasa Salveaza).
@@ -658,8 +658,8 @@ async function clearHA(){
   var year=A.year;
   var data=await ga('hospital_activity');
   var rec=data.find(function(r){return r.year===year});
-  if(rec)await dl('hospital_activity',rec.id);
-  showToast(CFG.lang==='en'?'Deleted!':'Sters!');render();
+  const u=[];if(rec)await dl('hospital_activity',rec.id,u);
+  await delDone(u);
 }
 
 // ═══ v13.53 — Export pentru publicare pe site-ul unitatii ═══

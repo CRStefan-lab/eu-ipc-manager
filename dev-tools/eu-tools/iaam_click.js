@@ -3,9 +3,9 @@
 // iaam_click.js (refacerea vizuala, J4) — lista cazurilor IAAM pe sistemul J, prin click, pe demo-ul englezesc:
 //   W2. doua grupuri de pastile, Completare (All / Complete / Incomplete) si MDR (All / MDR only / Non-MDR), cu toate valorile; numarul de pe
 //       fiecare pastila = randurile listei dupa click, si in combinatie (o pastila din fiecare grup, plus un filtru de sectie); Reset le scoate;
-//       luna e scrisa o data pe serie, doar cand lista e sortata dupa luna (J4e, F1; pe alta sortare, pe fiecare rand); „Edit” cu text deschide fisa cazului; un singur card plin (Total cases), neutru.
+//       luna e scrisa pe fiecare rand (1.4), ingrosata pe primul caz al seriei si cu linia seriei doar cand lista e sortata dupa luna (J4e, F1); „Edit” cu text deschide fisa cazului; un singur card plin (Total cases), neutru.
 //   W4. formularul de caz: cei 10 pasi cu starea de azi (calcIaamCompletion) spusa prin forma (iw-st-green / -yellow / -grey, title cu cuvantul),
-//       pasul curent marcat (aria-current), „optional” exact pe pasii fara req; bara de jos: un singur buton plin („Urmatorul: <pasul>”), la ultimul
+//       pasul curent marcat (aria-current), niciun pas „optional” (26.12.2026); bara de jos: un singur buton plin („Urmatorul: <pasul>”), la ultimul
 //       pas „Salveaza si inchide” e cel plin; „Inapoi: <pasul>” de la al doilea pas; „Salveaza si inchide” dintr-un pas intermediar salveaza fisa si
 //       inchide dialogul (comportamentul de pana acum, numai numele e nou).
 // Uz: node dev-tools/eu-tools/iaam_click.js <dist> <port>     (iesire 1 daca pica ceva)
@@ -58,7 +58,9 @@ const ok = (name, got, want) => { const g = JSON.stringify(got), w = JSON.string
   // luna o data pe serie
   const mo = await p.$$eval('#app-mn .iaam-dt tbody tr', trs => trs.map(t => t.querySelector('.iaam-mo').textContent));
   const months = await p.evaluate(() => ga('iaam').then(a => a.filter(r => r.year === A.year).sort((x, y) => x.month - y.month).map(r => MO[r.month - 1])));
-  ok('W2: luna scrisa doar pe primul caz al fiecarei serii', mo, months.map((m, i) => i === 0 || months[i - 1] !== m ? m : ''));
+  ok('luna scrisa pe fiecare rand (1.4)', mo, months);
+  const mo1 = () => p.$$eval('#app-mn .iaam-dt tbody tr', trs => trs.filter(t => t.querySelector('.iaam-mo-1')).map(t => t.querySelector('.iaam-mo').textContent)), first = months.filter((m, i) => i === 0 || months[i - 1] !== m);
+  ok('W2: luna ingrosata doar pe primul caz al fiecarei serii', await mo1(), first);
   // J4e (F1): pe alta sortare decat luna, luna e scrisa pe fiecare rand si nu exista linii de serie; inapoi pe luna, regula seriei
   for (const col of ['germen', 'section', 'completion']) {
     await p.evaluate(async c => { _iaamSort = { col: c, dir: 'asc' }; await render() }, col); await p.waitForTimeout(250);
@@ -66,7 +68,7 @@ const ok = (name, got, want) => { const g = JSON.stringify(got), w = JSON.string
     ok('F1: sortata dupa ' + col + ', luna pe fiecare rand, fara linii de serie', r, [0, 0]);
   }
   await p.evaluate(async () => { _iaamSort = { col: 'month', dir: 'asc' }; await render() }); await p.waitForTimeout(250);
-  ok('F1: inapoi pe luna, luna din nou o data pe serie', await p.$$eval('#app-mn .iaam-dt tbody tr', trs => trs.map(t => t.querySelector('.iaam-mo').textContent)), months.map((m, i) => i === 0 || months[i - 1] !== m ? m : ''));
+  ok('F1: inapoi pe luna, primul caz al seriei din nou marcat', await mo1(), first);
   // Edit cu text
   await p.click('#app-mn .iaam-dt tbody tr >> nth=0 >> .iaam-edit'); await p.waitForTimeout(600);
   ok('W2: „Edit” cu text deschide fisa cazului', await p.evaluate(() => !!document.getElementById('iw-nav')), true);
@@ -86,10 +88,10 @@ const ok = (name, got, want) => { const g = JSON.stringify(got), w = JSON.string
       const bf = [...document.querySelectorAll('#iw-footer .btn')];
       return { n: items.length, st: items.map(i => (i.querySelector('.iw-st').className.match(/iw-st-(\w+)/) || [])[1]), comp,
         titles: items.map(i => i.querySelector('.iw-st').title), cur: items.map((i, k) => i.getAttribute('aria-current') === 'step' ? k : -1).filter(k => k >= 0),
-        opt: items.map((i, k) => i.querySelector('.iw-nav-opt') ? k : -1).filter(k => k >= 0), optWant: IAAM_SECTIONS.map((x, k) => x.req ? -1 : k).filter(k => k >= 0),
+        opt: items.filter(i => /optional/.test(i.textContent)).length + (/optional/.test(document.getElementById('iw-hdr').textContent) ? 1 : 0),
         filled: bf.filter(b => b.classList.contains('bp')).map(b => b.textContent.trim()), all: bf.map(b => b.textContent.trim()) } }, st);
     ok('W4 (pasul ' + (st + 1) + '): 10 pasi, starea = calcIaamCompletion, prin forma, cu title', [w.n, w.st.join(), w.titles.every(t => /^(Complete|Partial|Not filled in)$/.test(t))], [10, w.comp.join(), true]);
-    ok('W4 (pasul ' + (st + 1) + '): pasul curent marcat; „optional” exact pe pasii fara req', [w.cur, w.opt], [[st], w.optWant]);
+    ok('W4 (pasul ' + (st + 1) + '): pasul curent marcat; niciun pas „optional”', [w.cur, w.opt], [[st], 0]);
     const names = await p.evaluate(() => IAAM_SECTIONS.map(x => x.nameEN));
     ok('W4 (pasul ' + (st + 1) + '): un singur buton plin (' + (st < 9 ? '„Next: <pasul>”' : '„Save and close”') + '); „Previous: <pasul>” de la al doilea pas',
       [w.filled, w.all.some(t => t.indexOf('Previous: ' + (names[st - 1] || '')) === 2), w.all.filter(t => /Save and close/.test(t)).length],

@@ -340,6 +340,27 @@
     "outbreak.minCases": 3,
     "termsEn.outbreakThreshold": "is the one required by the order",
     "ai.nationalContext": "For Romania: INSP reports MRSA ~50%, 3GC-NS Enterobacterales ~60%, CAR-NS Klebsiella ~40% (recent years).",
+    "plan.basis": [
+      {
+        "name": "Order 1101/2016",
+        "text": "annual plan prepared by the infection prevention department, approved by the steering committee and reviewed at the end of the year (Annex 1, ch. II)",
+        "nameRo": "Ordinul 1101/2016",
+        "textRo": "planul anual întocmit de CPIAAM, aprobat de Comitetul director și analizat la sfârșitul anului (Anexa 1, cap. II)"
+      },
+      {
+        "name": "Order 1761/2021",
+        "text": "cleaning and disinfection programme, risk map, environmental sampling in risk areas included in the annual plan",
+        "nameRo": "Ordinul 1761/2021",
+        "textRo": "programul de curățenie și dezinfecție, harta riscurilor, autocontrolul în zonele de risc cuprinse în planul anual"
+      },
+      {
+        "name": "Order 1226/2012",
+        "text": "healthcare waste management plan and staff training",
+        "nameRo": "Ordinul 1226/2012",
+        "textRo": "planul de gestionare a deșeurilor medicale și instruirea personalului"
+      }
+    ],
+    "plan.visa": true,
     "team.name": "CPIAAM",
     "team.nameGen": "CPIAAM",
     "team.nameShort": "CPIAAM",

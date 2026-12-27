@@ -16,12 +16,15 @@
 //                      rata celuilalt (1.0 G5-c, K7)
 //   secdays            aceeasi sectie creata pe ambele calculatoare: zilele-pacient pe sectie introduse pe fiecare intra in totalul
 //                      sectiei pe celalalt (1.0 G5, verificarea Fable a lui G5-c)
+//   undo               o stergere ajunsa deja pe celalalt calculator, anulata: inregistrarea revine intreaga pe amandoua (1.3, 4)
+//   follow             instruirea urmarita printr-un audit: categoria creata pe ambele calculatoare, povestea iese la fel pe amandoua (1.4)
+//   late               ce a salvat colega inainte ca userul sa plece, dar ajunge prin fisier abia dupa: apare in „De cand ai lipsit” (dash_absent.js)
 //   foreign            fisierul scris de cealalta aplicatie (CPIAAM Management) e refuzat; cel al acestei aplicatii, cu sau fara camp, trece (G0)
 const path=require('path'),boot=require('./boot.js'),fakefile=require('./fakefile.js');
 const DEMO=path.join(__dirname,'..','..','demo_data.json');
 const argv=process.argv.slice(2),opt=(k,d)=>{const i=argv.indexOf('--'+k);if(i<0)return d;const v=argv[i+1];argv.splice(i,2);return v};
 let PORT=+opt('port',4800);const OLD=opt('old',null),POLL=+opt('poll',3);
-const DIST=argv.shift();let names=argv.length&&argv[0]!=='all'?argv:['s1','s2','s3','s3legacy','m7','mergetime','inject','pollstart','pingpong','idle','m2','odb','nobase','devdays','secdays','foreign'].concat(OLD?['mixed']:[]);
+const DIST=argv.shift();let names=argv.length&&argv[0]!=='all'?argv:['s1','s2','s3','s3legacy','m7','mergetime','inject','pollstart','pingpong','idle','m2','odb','nobase','devdays','secdays','undo','late','foreign','follow'].concat(OLD?['mixed']:[]);
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const nextPort=()=>{PORT+=2;return PORT-2};
 // asteapta pana nu mai scrie nimeni in fisier `ms` milisecunde (cel mult 60 s)
@@ -69,13 +72,14 @@ const SC={
         const before=await cnt();let err=null;_lastSyncRead=0;_lastSyncSize=0;CFG.sync_file_name=_fileHandle.name;
         try{await _importFromHandle(_fileHandle,true)}catch(e){err=e&&(e.code||e.message)||'?'}
         try{clearTimeout(_syncTimer);await syncWrite()}catch(e){}
-        const after=await cnt();return {before,after,err,linked:!!_fileHandle,name:CFG.sync_file_name||''}});
+        const after=await cnt();return {before,after,err,linked:!!_fileHandle,name:CFG.sync_file_name||'',got:localStorage.getItem(LSP+'absent_in')}});
       const w=F.writesSince(n0).filter(x=>x.who==='A').length,j=F.json(),fv=j.version,fRecs=Object.keys(j).filter(k=>Array.isArray(j[k])).reduce((a,k)=>a+j[k].filter(x=>x&&String(x.id).indexOf('cp_')!==0).length,0);
       const imported=r.after[1]-r.before[1];
       // acceptat: imbinat, iar fisierul rescris poarta eticheta acestei aplicatii; 'newer': refuzat, dar numele fisierului ramane (reconectare dupa
       // actualizare); refuzat: nimic intrat, nimic scris, legatura uitata. Mesajul refuzului: o data, cu numele aplicatiei care a scris fisierul.
       const msg=A.dialogs.filter(x=>/scris de|written by/.test(x));
-      const pass=accept===true?(imported>0&&j.app&&j.app.id==='ipc-manager'&&j.app.format===1&&j._writeId!=='wX')
+      // un fisier fara nicio inregistrare comuna cu baza e istoria lui, nu noutati de la colegi (absent_in ramane gol, dash_absent.js)
+      const pass=accept===true?(imported>0&&!r.got&&j.app&&j.app.id==='ipc-manager'&&j.app.format===1&&j._writeId!=='wX')
         :accept==='newer'?(imported===0&&w===0&&!r.linked&&r.name==='sync_test.json'&&msg.length===1)
         :(imported===0&&w===0&&!r.linked&&r.name===''&&msg.length===1&&msg[0].indexOf('CPIAAM Management 14.27')>=0);
       if(!pass)ok=false;
@@ -150,6 +154,34 @@ const SC={
     const a=await cfg(A,'currency');return {ok:a==='VECHE',info:'fara marcaje pe nicio parte, A ia valoarea din fisier: '+a}}finally{await P.close()}},
   // salvari facute de utilizator cat merge-ul scrie store-ul lor raman (inainte: pierdute): (a) o inregistrare pe care fisierul nu o
   // schimba; (b) chiar inregistrarea pe care fisierul o aduce, salvata acum, deci mai noua decat versiunea din fisier
+  async undo(){const P=await pair();const {A,B}=P;try{
+    const id=await A.p.evaluate(async()=>{const r=(await ga('iaam')).filter(x=>x.year===2026)[0];window.__r=JSON.parse(JSON.stringify(r));window.__u=[];await dl('iaam',r.id,window.__u);return r.id});
+    const st=(c,want)=>c.p.evaluate(async([id,want])=>{let r;for(let i=0;i<60;i++){r=(await gaAll('iaam')).find(x=>x.id===id);if(!!r._deleted===want)break;await new Promise(x=>setTimeout(x,300))}return r},[id,want]);
+    const b1=await st(B,true);await A.p.evaluate(()=>_delUndo(window.__u));const b2=await st(B,false),a2=await st(A,false),o=await A.p.evaluate(()=>window.__r);
+    const f=r=>JSON.stringify(Object.keys(r).filter(k=>k[0]!=='_').sort().map(k=>[k,r[k]]));
+    return {ok:!!b1._deleted&&Object.keys(b1).every(k=>k[0]==='_'||['id','kind','year'].includes(k))&&f(b2)===f(o)&&f(a2)===f(o),info:'sters pe B: '+!!b1._deleted+'; dupa Anuleaza, intreg pe B: '+(f(b2)===f(o))+', pe A: '+(f(a2)===f(o))}
+  }finally{await P.close()}},
+  // B (colega) salveaza un caz nou si schimba altul; fisierul ii e legat abia dupa ce A pleaca. A revine peste 3 ore: ambele sunt pe card, cu „ajuns
+  // intre timp”; ce avea A dinainte nu apare; „Am vazut” il inchide, iar urmatoarea absenta nu le mai aduce.
+  async late(){const P=await pair({poll:false});const {A,B}=P;try{
+    const h=36e5,t0=Date.now(),setU=(c,u)=>c.p.evaluate(async u=>{CFG.current_user=u;CFG.lang='ro';await saveCfg(true,true);localStorage.removeItem(LSP+'absent')},u);
+    await setU(A,'Ana Exemplu');await setU(B,'Maria Exemplu');
+    const at=new Date(t0-5*h).toISOString(),ids=await B.p.evaluate(async at=>{const l=(await ga('iaam')).filter(r=>r.year===2026),n=JSON.parse(JSON.stringify(l[0])),m=l[1];
+      Object.assign(n,{id:'iaam_late',_createdBy:'Maria Exemplu',_createdAt:at,_modifiedBy:'Maria Exemplu',_modifiedAt:at});Object.assign(m,{observations:'TARZIU',_modifiedBy:'Maria Exemplu',_modifiedAt:at});
+      await pt('iaam',n,true);await pt('iaam',m,true);return [n.id,m.id]},at);
+    // A: ultima folosire acum 3 ore, deci dupa ce a salvat Maria
+    await A.p.evaluate(l=>{localStorage.setItem(LSP+'absent',JSON.stringify({'Ana Exemplu':{last:l}}));_abT=0},t0-3*h);
+    const card=()=>A.p.evaluate(async()=>{CFG.dash_view='azi';A.page='dashboard';await render();return [...document.querySelectorAll('#app-mn .az-ab-r')].map(r=>r.querySelector('.az-ab-t').textContent+' | '+(r.querySelector('small')||{textContent:''}).textContent)});
+    const before=(await card()).filter(x=>/IAAM/.test(x));
+    await B.p.evaluate(async()=>{clearTimeout(_syncTimer);await syncWrite()});await A.p.evaluate(()=>_importFromHandle(_fileHandle,true));await sleep(800);
+    const got=(await card()).filter(x=>/IAAM/.test(x)),inFile=P.F.has('absent_in');
+    await A.p.evaluate(()=>abSeen());await A.p.evaluate(l=>{const o=JSON.parse(localStorage.getItem(LSP+'absent'));o['Ana Exemplu'].last=Date.now()-1000;localStorage.setItem(LSP+'absent',JSON.stringify(o))});
+    // o noua absenta, simulata mutand sosirile si ultima folosire in urma, in ordinea reala (sosire, apoi folosire)
+    await A.p.evaluate(h=>{const g=JSON.parse(localStorage.getItem(LSP+'absent_in')||'{}');Object.values(g).forEach(s=>Object.values(s).forEach(x=>{if(x[0])x[0]-=2.5*h;if(x[1])x[1]-=2.5*h}));localStorage.setItem(LSP+'absent_in',JSON.stringify(g));
+      const o=JSON.parse(localStorage.getItem(LSP+'absent'));o['Ana Exemplu'].last-=2*h;localStorage.setItem(LSP+'absent',JSON.stringify(o));_abT=0},h);
+    const again=(await card()).filter(x=>/IAAM/.test(x));
+    return {ok:!before.length&&got.length===1&&/^Un caz IAAM nou.*; unul modificat \| Maria Exemplu, .*, ajuns intre timp$/.test(got[0])&&!again.length&&!inFile,info:'inainte de sincronizare: '+JSON.stringify(before)+'; dupa: '+JSON.stringify(got)+'; la absenta urmatoare: '+JSON.stringify(again)+'; sosirile in fisier: '+inFile}
+  }finally{await P.close()}},
   async m7(){const F=fakefile(),A=await boot(DIST,nextPort(),DEMO);try{await F.attach(A.p,'A');await A.p.evaluate(()=>syncWrite());
     const ids=await A.p.evaluate(async()=>{const r=(await ga('iaam')).sort((a,b)=>String(a.id)<String(b.id)?-1:1);return [r[0].id,r[r.length-1].id]});
     F.writeAs('B',j=>{const x=j.iaam.find(r=>r.id===ids[0]);x.observations='DIN_FISIER';x._modifiedAt=new Date(Date.now()-60000).toISOString();j.exported=new Date().toISOString();return j});
@@ -220,6 +252,14 @@ const SC={
     let parsed=true;try{F.json()}catch(e){parsed=false}
     return {ok:!startup&&wBad===0&&wA>=1&&a==='SCRIS_DE_B'&&f&&parsed,info:'merge la pornire esuat: '+!startup+'; scrieri A cat fisierul e ilizibil: '+wBad+
       '; dupa ce devine lizibil: scrieri A '+wA+', A are inregistrarea lui B: '+(a==='SCRIS_DE_B')+', fisierul are B si editarea lui A: '+f}}finally{await A.close()}},
+  // aceeasi categorie de audit creata pe ambele calculatoare (id-uri diferite): `follow` = 'aud:' + id trece pe id-ul local, ca audit_type
+  async follow(){const F=fakefile(),A=await boot(DIST,nextPort(),DEMO),B=await boot(DIST,nextPort(),DEMO);try{await F.attach(A.p,'A');await F.attach(B.p,'B');
+    for(const [c,id] of [[A,'ipc_A1'],[B,'ipc_B1']])await c.p.evaluate(async id=>{CFG.ipc_categories.push({id,name_ro:'Audit X',name_en:'Audit X',color:'#123456',source_module:'audit',audit_type:'custom_'+id,active:true});await saveCfg()},id);
+    await A.p.evaluate(async()=>{const S=CFG.sections[0].id,m=(id,date,c)=>pt('audits',{id,year:2026,audit_type:'ipc_A1',section:S,date,total_items:10,conform_items:c,compliance_pct:c*10,items:[]});await m('x1','2026-03-01',4);await m('x2','2026-05-01',9);
+      await pt('trainings',{id:'tx',year:2026,date:'2026-04-10',topic:'X',section:S,participants:[],follow:'aud:ipc_A1'});clearTimeout(_syncTimer);await syncWrite()});
+    await B.p.evaluate(()=>_importFromHandle(_fileHandle,true));
+    const q=c=>c.p.evaluate(async()=>{const t=(await ga('trainings')).find(x=>x.id==='tx'),m=msModel('t:tx',await msData());return [t&&t.follow,m&&m.s]}),a=await q(A),b=await q(B);
+    return {ok:a[1]==='ok'&&b[1]==='ok'&&b[0]==='aud:ipc_B1',info:'A '+a.join(' ')+'; B '+b.join(' ')}}finally{await A.close();await B.close()}},
   // acelasi merge pe acelasi set mixt, versiunea veche (--old) si cea curenta: store-urile ies identice
   async mixed(){const res=[];for(const d of [OLD,DIST]){const F=fakefile(),A=await boot(d,nextPort(),DEMO);try{await F.attach(A.p,'A');
       res.push(await A.p.evaluate(async()=>{const T=n=>new Date(Date.UTC(2030,0,1,0,0,n)).toISOString(),T0=new Date(Date.UTC(2020,0,1)).toISOString();

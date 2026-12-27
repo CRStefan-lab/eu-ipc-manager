@@ -125,6 +125,11 @@ function _focMkCluster(key,chain){
 
 // 1.3 (3, cererea userului, 23.12.2026) - povestea paginii (stBox), in locul cardurilor: focarele active, cat a trecut de la ultimul caz fata de regula de
 // inchidere (focIncubationText, aceeasi fraza ca in detaliu), masurile nefinalizate si cazurile. d = cifrele calculate in rFocare.
+// 1.4: un focar in lista care se deschide din cifra (cifra.js), aici si pe „Situatia”
+function focCfRow(f,isEN,go,byId){   // byId: cazurile existente (un caz sters intre timp nu se mai numara, ca pe card)
+  return {go:go,id:f.id,a:f.date_start?fmtDate(f.date_start):'',b:f.name||f.pathogen||(isEN?'(untitled)':'(fara denumire)'),s:f.name?f.pathogen:'',c:(f.sections||[]).map(function(s){return rSec(s)}).join(', ')||'—',
+    d:(function(n){return isEN?n+' '+enPl(n,'case','cases'):roNum(n,'cazuri','caz')})((f.case_ids||[]).filter(function(id){return byId[id]}).length)};
+}
 function _focStShow(id){_focOpen[id]=true;_focFilters={status:'',q:''};render()}
 function _focStoryHTML(d,caseById,isEN){
   var E=isEN,y=A.year,na=d.active.length,nm=function(f){return f.name||f.pathogen||(E?'(untitled)':'(fara denumire)')},W=E?['outbreaks','outbreak']:['focare','focar'];
@@ -142,11 +147,24 @@ function _focStoryHTML(d,caseById,isEN){
   if(d.share.of)P.push(E?'<b>'+d.share.n+'</b> of the '+d.share.of+' HAI cases in '+y+' '+enPl(d.share.n,'is','are')+' part of an outbreak ('+stPct(d.share.n,d.share.of)+').'
     :'<b>'+d.share.n+'</b> din '+roNum(d.share.of,'cazuri','caz')+' IAAM din '+y+(d.share.n===1?' face':' fac')+' parte dintr-un focar ('+stPct(d.share.n,d.share.of)+').');
   if(closed.length)P.push((E?'Closed: ':(closed.length===1?'Inchis: ':'Inchise: '))+lk(closed,'b')+'.');
+  // 1.4: lista care se deschide din fiecare cifra (cifra.js)
+  var go=function(f){return _cfJs('_focStShow('+_jsArg(f.id)+')')};
+  var since=d.active.map(function(f){return {f:f,s:focIncubationState(f,caseById)}}).sort(function(a,b){return (a.s&&a.s.days!=null?a.s.days:1e9)-(b.s&&b.s.days!=null?b.s.days:1e9)}),zl=function(x){return E?x+' '+enPl(x,'day','days'):roNum(x,'zile','zi')};
+  var todo=[];d.active.forEach(function(f){(f.actions||[]).forEach(function(a){if(a.status!=='finalizat')todo.push({f:f,a:a})})});todo.sort(function(x,z){return String(x.a.deadline||'9').localeCompare(String(z.a.deadline||'9'))});
+  var inY={};iaamRateCases(Object.keys(caseById).map(function(k){return caseById[k]}).filter(function(r){return (+r.year||0)===y})).forEach(function(r){inY[r.id]=1});
+  var perF=function(){var seen={};return d.all.map(function(f){var k=0;(f.case_ids||[]).forEach(function(id){if(inY[id]&&!seen[id]){seen[id]=1;k++}});return {l:nm(f),sub:f.status==='inchis'?(E?'closed':'inchis'):(E?'active':'activ'),n:k,go:'_focStShow('+_jsArg(f.id)+')'}}).filter(function(x){return x.n}).sort(function(a,b){return b.n-a.n})};
   return stBox({title:title,paras:P,figs:[
-    {v:na,l:E?enPl(na,'active outbreak','active outbreaks'):na===1?'focar activ':'focare active',st:na?'al':'',sub:E?'of '+d.all.length+' in '+y:'din '+d.all.length+' in '+y},
-    {v:d.days===null?nd():d.days,l:E?'days since the last case':'zile de la ultimul caz',sub:d.inc||(!na?(E?'no active outbreak':'niciun focar activ'):d.days===null?(E?'no linked cases':'fara cazuri legate'):'')},
-    {v:acts.length?open:nd(),l:E?'measures not completed':'masuri nefinalizate',st:open?(late?'al':'wn'):'',sub:acts.length?(E?'of '+acts.length+' in the plan':'din '+acts.length+' in plan'):(E?'no measure in the plan':'nicio masura in plan')},
-    {v:d.share.n,l:E?'cases in outbreaks':'cazuri in focare',sub:(E?'of '+d.share.of+' HAI cases':'din '+roNum(d.share.of,'cazuri','caz')+' IAAM')}]});
+    {v:na,l:E?enPl(na,'active outbreak','active outbreaks'):na===1?'focar activ':'focare active',st:na?'al':'',sub:E?'of '+d.all.length+' in '+y:'din '+d.all.length+' in '+y,
+      open:na>0&&function(){return {t:E?na+' active '+enPl(na,'outbreak','outbreaks'):roNum(na,'focare active','focar activ'),s:E?'tap one to open it in the registry':'apasa pe unul ca sa-l deschizi in registru',h:cfRows(d.active.map(function(f){return focCfRow(f,E,go(f),caseById)}))}}},
+    {v:d.days===null?nd():d.days,l:E?'days since the last case':'zile de la ultimul caz',sub:d.inc||(!na?(E?'no active outbreak':'niciun focar activ'):d.days===null?(E?'no linked cases':'fara cazuri legate'):''),
+      open:d.days!==null&&function(){return {t:E?'Days since the last case, by outbreak':'Zilele de la ultimul caz, pe focare',s:E?'an outbreak can be closed after two maximum incubation periods without a new case':'un focar se poate inchide dupa doua perioade maxime de incubatie fara caz nou',
+        h:cfRows(since.map(function(x){var s=x.s;return {go:go(x.f),id:x.f.id,a:s?fmtDate(s.last):'',b:nm(x.f),s:s?(E?'the date of the last case':'data ultimului caz'):(E?'no linked case with a date':'niciun caz legat cu data'),cl:s?(E?'Two incubation periods':'Doua perioade de incubatie'):'',
+          c:!s?'':s.threshold===null?(E?'period not filled in':'perioada nu e completata'):zl(s.threshold)+(s.reached?(E?', reached':', atins'):(E?', not reached':', neatins')),d:s&&s.days!=null?zl(s.days):'—'}}))}}},
+    {v:acts.length?open:nd(),l:E?'measures not completed':'masuri nefinalizate',st:open?(late?'al':'wn'):'',sub:acts.length?(E?'of '+acts.length+' in the plan':'din '+acts.length+' in plan'):(E?'no measure in the plan':'nicio masura in plan'),
+      open:open>0&&function(){return {t:E?open+' '+enPl(open,'measure','measures')+' not completed':roNum(open,'masuri nefinalizate','masura nefinalizata'),s:E?'the earliest deadline first':'cu termenul cel mai apropiat primele',
+        h:cfRows(todo.map(function(x){var a=x.a,lt=focActionLate(a);return {go:go(x.f),id:x.f.id,a:a.deadline?fmtDate(a.deadline):(E?'no deadline':'fara termen'),b:a.action||'—',s:nm(x.f),c:a.responsible||'—',d:lt?(E?'overdue':'depasita'):a.status==='in_lucru'?(E?'in progress':'in lucru'):(E?'not started':'neinceputa'),st:lt?'al':''}}))}}},
+    {v:d.share.n,l:E?'cases in outbreaks':'cazuri in focare',sub:(E?'of '+d.share.of+' HAI cases':'din '+roNum(d.share.of,'cazuri','caz')+' IAAM'),
+      open:d.share.n>0&&function(){return {t:E?d.share.n+' HAI '+enPl(d.share.n,'case','cases')+' in outbreaks':roNum(d.share.n,'cazuri IAAM','caz IAAM')+' in focare',s:(E?'by outbreak; cases of ':'pe focare; cazurile din ')+y+(E?' only':''),h:cfBars(perF(),{w:W})}}}]});
 }
 // ═══ Pagina principala ═══
 async function rFocare(el){
@@ -217,7 +235,7 @@ async function rFocare(el){
     '<div class="fg"><label>Status</label><select onchange="_focFilters.status=this.value;render()"><option value="">'+(isEN?'All':'Toate')+'</option>'+
       FOC_STATUS.map(function(s){return '<option value="'+s.v+'"'+(_focFilters.status===s.v?' selected':'')+'>'+(isEN?s.en:s.n)+'</option>'}).join('')+'</select></div>'+
   '</div>';
-  h+='<div class="act-row"><span class="act-sp"></span><button class="btn bp" onclick="editFocar()">+ '+(isEN?'New outbreak':'Focar nou')+'</button></div>';
+  h+='<div class="act-row"><span class="act-sp"></span><button class="btn bp" onclick="editFocar()">+ '+(isEN?'Add outbreak':'Adauga focar')+'</button></div>';
 
   // ── Lista focare ──
   let list=all.slice();
@@ -227,9 +245,9 @@ async function rFocare(el){
 
   if(list.length===0){
     var _fes='<div class="es"><p>'+(all.length===0?(isEN?'No outbreaks recorded for':'Niciun focar inregistrat pentru')+' '+A.year+'.':(isEN?'No outbreak matches the filters.':'Niciun focar nu corespunde filtrelor.'))+'</p></div>';
-    h+=all.length===0?esAct(_fes,{label:(isEN?'New outbreak':'Focar nou'),onclick:'editFocar()'},'focare'):_fes;   // 0.34 (54)
+    h+=all.length===0?esAct(_fes,{label:(isEN?'Add outbreak':'Adauga focar'),onclick:'editFocar()'},'focare'):_fes;   // 0.34 (54)
   } else {
-    h+='<div class="pn"><div class="ph"><h3>'+(isEN?'Outbreak registry':'Registru focare')+'</h3></div><div class="pb foc-list">';
+    h+='<div class="pn"><div class="ph"><h3>'+(isEN?'Outbreak registry':'Registru focare')+'</h3></div><div class="pb foc-list" data-cf-list>';
     list.forEach(function(f){
       const st=focStatus(f.status);
       const cs=(f.case_ids||[]).map(function(id){return caseById[id]}).filter(Boolean);
@@ -251,7 +269,7 @@ async function rFocare(el){
           (acts.length?'<span class="bdg '+(actDone===acts.length?'bdg-g':'bdg-a')+'">'+actDone+'/'+acts.length+(isEN?' measures</span>':' masuri</span>'):'')+
           '<span class="bdg '+st.cls+'">'+(isEN?st.en:st.n)+'</span>'+
           '<div onclick="event.stopPropagation()" class="term-acts">'+
-            '<button class="btn bo bsm" onclick="genFocarWord('+_jsArg(f.id)+(isEN?')" title="Word report">'+ico('file-text','solo')+'</button>':')" title="Raport Word">'+ico('file-text','solo')+'</button>')+
+            '<button class="btn bo bsm" onclick="genFocarWord('+_jsArg(f.id)+(isEN?')" title="Download report (Word)">'+ico('file-text','solo')+'</button>':')" title="Descarca raportul (Word)">'+ico('file-text','solo')+'</button>')+
             '<button class="btn bo bsm" onclick="editFocar('+_jsArg(f.id)+(isEN?')" title="Edit">&#9998;</button>':')" title="Editeaza">&#9998;</button>')+
             // 1.0+ J4c - stergerea focarului gri, rosie doar la hover si la focus (ca stergerea sablonului din Calendar, J4-0)
             '<button class="btn bo bsm term-del" onclick="delFocar('+_jsArg(f.id)+(isEN?')" title="Delete">'+ico('trash-2','solo')+'</button>':')" title="Sterge">'+ico('trash-2','solo')+'</button>')+
@@ -286,7 +304,7 @@ function _focDetail(f,cs){
       h+='<tr><td>'+esc(c.patient||('P-'+c.id))+'</td>'+(dpUseFo()?'<td>'+esc(c.fo_number||'—')+'</td>':'')+'<td>'+esc(rSec(c.section))+'</td>'+
         '<td>'+(focCaseDate(c)?esc(fmtDate(focCaseDate(c))):'—')+'</td>'+
         '<td>'+esc(focCaseGerms(c).join(', ')||'—')+'</td>'+
-        '<td>'+esc(typeof classifLabel==='function'?classifLabel(c):(c.classification||'—'))+'</td>'+
+        '<td>'+esc(c.classification?classifLabel(c):(iaamTypeLabel(c)||'—'))+'</td>'+   // 1.4: cat nu e clasificarea finala, raspunsul de la pasul 3
         '<td class="act"><button onclick="editIAAM('+_jsArg(c.id)+(isEN?')" title="Open the case">&#9998;</button></td></tr>':')" title="Deschide cazul">&#9998;</button></td></tr>');
     });
     h+='</tbody></table></div>';
@@ -360,7 +378,7 @@ async function focSetActionStatus(fid,idx,st){
 
 async function delFocar(id){
   if(!confirm(_M('Stergi acest focar? Cazurile IAAM legate NU se sterg.')))return;
-  await dl('outbreaks',id);logActivity(CFG.lang==='en'?'Deleted outbreak':'Sters focar');render();
+  const u=[];await dl('outbreaks',id,u);logActivity(CFG.lang==='en'?'Deleted outbreak':'Sters focar');await delDone(u);
 }
 
 // Creare focar pre-completat dintr-un cluster detectat automat

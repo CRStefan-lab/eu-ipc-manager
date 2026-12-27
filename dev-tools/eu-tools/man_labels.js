@@ -43,8 +43,8 @@ const parts=k=>k.split(/\s*[()\/—–+:,]\s*|\s\d+\s/).map(x=>x.trim()).filter(
 
 // Etichete care contin o valoare calculata (anul), citate in manual cu descrierea valorii. Verificate in cod, cu locul lor.
 const VERIFICAT={
-  'Copiaza configuratia din anul anterior':"obiective.js: T('obj_copiaza_an')+' '+(y-1) — „Copiaza configuratia din 2025”",
-  'Copy configuration from previous year':"obiective.js: T('obj_copiaza_an')+' '+(y-1) — “Copy configuration from 2025”",
+  'Copiaza obiectivele din anul anterior':"obiective.js: T('obj_copiaza_an')+' '+(y-1) — „Copiaza obiectivele din 2025”",
+  'Copy the objectives from the previous year':"obiective.js: T('obj_copiaza_an')+' '+(y-1) — “Copy the objectives from 2025”",
   // trei taburi separate pe Dashboard; in captura apar „30 zile”, „60 zile”, „90 zile” (si „7 zile”)
   '30 / 60 / 90 zile':'dashboard.js: taburile ferestrei, cate unul pe numar de zile',
   '30 / 60 / 90 days':'dashboard.js: the window tabs, one per number of days'

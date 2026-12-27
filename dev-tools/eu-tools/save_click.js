@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: EUPL-1.2
 // SPDX-FileCopyrightText: 2025-2026 Dr. Chitu Robert Stefan
 // 1.3 (2) - randul salvat, prin click: pe fiecare pagina cu lista deschide prima inregistrare cu butonul ei, salveaza cu butonul dialogului si cere ca
-// randul ei sa fie luminat (clasa sv-row) si vizibil, iar mesajul „Salvat” sa aiba bifa si nicio explicatie. Apoi: o proba noua, „Salveaza + Noua” de
+// randul ei sa fie luminat (clasa sv-row) si vizibil, iar mesajul „Salvat” sa aiba bifa si nicio explicatie. Apoi: o proba noua, „Salveaza si adauga alta” de
 // doua ori (randurile se arata la inchiderea dialogului), alt an, filtru activ, „miscare redusa”, engleza. Iesire 1 daca pica ceva.
 //   node dev-tools/eu-tools/save_click.js <dist> <port> [1|2|3]    (1, 2 = cate o jumatate din pagini, 3 = situatiile; fara = toate). Pe demo-ul romanesc.
 const path = require('path');
@@ -60,7 +60,7 @@ async function cases(p) {
   await p.waitForTimeout(3000); ok('dupa cateva secunde lumina dispare', (await state(p)).rows, 0);
   await clear(p); await p.click(NEW); await fill({ d: '2026-09-29', reg: 'SV-2' }); await save(p, '#mov.sh [onclick="saveAutoAndNew()"]');
   await p.waitForSelector('#mov.sh', { timeout: 4000 }); await fill({ d: '2026-09-29', reg: 'SV-3' }); await save(p, '#mov.sh [onclick="saveAutoAndNew()"]');
-  await p.waitForSelector('#mov.sh', { timeout: 4000 }); await p.waitForTimeout(400); s = await state(p); ok('Salveaza + Noua: cat e dialogul deschis nu se lumineaza nimic', s.rows, 0);
+  await p.waitForSelector('#mov.sh', { timeout: 4000 }); await p.waitForTimeout(400); s = await state(p); ok('Salveaza si adauga alta: cat e dialogul deschis nu se lumineaza nimic', s.rows, 0);
   await p.click('#mov.sh .mf .btn.bo'); await p.waitForTimeout(300);
   if (await p.$('#unsaved-warning')) await p.click('#unsaved-warning .btn.bo'); await p.waitForTimeout(400);
   s = await state(p); ok('la inchidere se lumineaza amandoua', [s.rows, /SV-2/.test(s.txt), /SV-3/.test(s.txt)], [2, true, true]);

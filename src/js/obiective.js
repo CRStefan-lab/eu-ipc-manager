@@ -38,7 +38,7 @@ function _objUnitLabel(u){return CFG.lang==='en'?(u==='ore'?'hours':u==='nr.'?'n
 function _objUnit(o){return o&&o.unit==='nr.'&&/DDD/.test(String(o.indicator_ro||'')+String(o.indicator_en||'')+String(o.indicator||''))?'':(o?o.unit:'')}
 
 // ═══ STATE ═══
-var _objMode='monitor'; // 'monitor' | 'config'
+var _objMode='monitor'; // 'monitor' | 'masuri' (masuri.js) | 'config'
 var _objFilter='toate';
 var _objExpanded={};
 var _objCodeCounter=0;
@@ -84,7 +84,7 @@ function _statusBadge(status){
     neinregistrat:{bg:'var(--c-nodata-bg)',text:'var(--c-nodata)'}
   };
   var c=colors[status]||colors.neinregistrat;
-  var label=T('obj_status_'+status);
+  var label=T('obj_badge_'+status);
   return '<span class="bdg obj-badge" style="background:'+esc(c.bg)+';color:'+c.text+'">'+label+'</span>';
 }
 function _progressBar(value,target,operator,status,unit){
@@ -102,12 +102,11 @@ function _progressBar(value,target,operator,status,unit){
 // CAUTI/CLABSI/VAP raportau 0 cazuri si — cum tinta lor e de tip "cel mult" — se afisau
 // CONFORME (verde) intr-un spital cu infectii reale. Acelasi pool de campuri ca in
 // computeOMSIndicators (statistici.js), ca cele doua pagini sa nu se contrazica.
-async function _objDeviceRate(iaamAll,year,devId,needles){
+async function _objDeviceRate(iaamAll,year,devId){
   var conf=iaamAll.filter(function(r){return r.classification!=='infirmat'});
   var n=conf.filter(function(r){
     if(!iaamDeviceSiteOk(r,devId))return false;   // v0.14 - doar infectia localizarii dispozitivului (Reg. UE 2026/2097)
-    var pool=[].concat(r.invasive_devices||[],r.risk_factors||[]).map(function(x){return String(x||'').toLowerCase()});
-    return pool.some(function(x){return needles.some(function(nd){return (nd instanceof RegExp)?nd.test(x):x.indexOf(nd)>=0})});
+    return iaamHasDevice(r,devId);
   }).length;
   var zile=await getDeviceDaysForPeriod(year,1,12,devId);
   // Fara zile-dispozitiv nu exista rata. null → "neinregistrat", niciodata 0.
@@ -121,6 +120,7 @@ async function _objDeviceRate(iaamAll,year,devId,needles){
 // „Neinregistrat”. `_autoNull` spune paginii ca formularul trebuie sa ramana (se pot adauga si alte perioade).
 async function _objCurrentValue(o,y){
   var rv=o.recorded_values||[],last=rv.length?rv[rv.length-1].value:null;
+  delete o._autoNote;
   if(o.source_type==='auto'){
     var v=await _calcAutoValue(o,y);
     o._autoNull=(v===null||v===undefined);
@@ -128,11 +128,10 @@ async function _objCurrentValue(o,y){
   }
   return last;
 }
-// v0.12 - un audit fara procent de conformitate (salvat inainte de calcul, sau gol) nu intra in medie; inainte
-// intra ca 0 % si trage media in jos fara sa fie un rezultat.
-function _audPctList(list){return list.map(function(a){return a.compliance_pct}).filter(function(p){return p!==null&&p!==undefined&&p!==''&&!isNaN(+p)}).map(Number)}
 function _avg1(arr){return arr.length?Math.round(arr.reduce(function(s,x){return s+x},0)/arr.length*10)/10:null}
 async function _calcAutoValue(obj,year){
+  // planul anual: obiectivele fara sablon (testele biologice, probele de autocontrol) se calculeaza ca in plan (planObjValue, plan_date.js), nu dupa cod
+  if(obj.plan_key==='ac'||obj.plan_key==='bio')return planObjValue(obj.plan_key,year);
   var cat=ipcCatById(obj.ipc_category_id);
   if(!cat||!cat.source_module)return null;
   var sm=cat.source_module;
@@ -143,12 +142,12 @@ async function _calcAutoValue(obj,year){
     if(at==='agregat'){
       // Check for agregat audits first; fallback to average of all audits
       var agregAudits=audits.filter(function(a){return a.audit_type===obj.ipc_category_id});
-      var _pa=_audPctList(agregAudits);
+      var _pa=audPctList(agregAudits);
       if(_pa.length)return _avg1(_pa);
-      return _avg1(_audPctList(audits));
+      return _avg1(audPctList(audits));
     }
     var filtered=audits.filter(function(a){return a.audit_type===obj.ipc_category_id});
-    return _avg1(_audPctList(filtered));
+    return _avg1(audPctList(filtered));
   }
 
   if(sm==='iaam'){
@@ -159,11 +158,11 @@ async function _calcAutoValue(obj,year){
     // English names are matched next to the Romanian ones ('IUC (Indwelling urinary catheter)',
     // 'Urinary catheter', 'CVC (Central venous catheter)', 'ETI (Endotracheal intubation)',
     // 'Endotracheal intubation / mechanical ventilation').
-    if(title.includes('cauti'))return await _objDeviceRate(iaamAll,year,'dd_urinar',['suv','sonda urin','cateter urin','urinary catheter',/\biuc\b/]);
-    if(title.includes('clabsi'))return await _objDeviceRate(iaamAll,year,'dd_cvc',['cvc','cateter venos central','central venous catheter']);
+    if(title.includes('cauti'))return await _objDeviceRate(iaamAll,year,'dd_urinar');
+    if(title.includes('clabsi'))return await _objDeviceRate(iaamAll,year,'dd_cvc');
     // v13.94 (G-34) - `'iot'` ca subsir se potrivea cu „Antib-iot-erapie anterioara" si „chim-iot-erapie",
     // deci VAP numara ca ventilat orice caz cu antibioterapie anterioara. Cuvant intreg.
-    if(title.includes('vap'))return await _objDeviceRate(iaamAll,year,'dd_ventil',[/\biot\b/,'intubatie','ventilatie mecanica','ventilat',/\beti\b/,'intubation','mechanical ventilation']);
+    if(title.includes('vap'))return await _objDeviceRate(iaamAll,year,'dd_ventil');
     if(title.includes('ssi')||title.includes('rata ssi')){
       // Tinta e "% SSI din total interventii", iar numarul de interventii chirurgicale nu
       // exista in aplicatie (nu e o evidenta CPIAAM). Inainte se intorcea numarul brut de
@@ -174,6 +173,9 @@ async function _calcAutoValue(obj,year){
     if((title.includes('raportate')||title.includes('reported'))&&title.includes('24')){   // 'reported': objectives added with an English title
       // % cazuri raportate in ≤24h: compare date_confirmed vs date_reported
       var withDates=iaamAll.filter(function(r){return r.date_confirmed&&r.date_reported});
+      var noRep=iaamAll.filter(function(r){return r.date_confirmed&&!r.date_reported}).length;   // 1.4: spus langa valoare, nu lasat tacut in afara
+      if(noRep)obj._autoNote=CFG.lang==='en'?noRep+(noRep===1?' confirmed case without a reporting date is':' confirmed cases without a reporting date are')+' not in the percentage':
+        roNum(noRep,'cazuri confirmate','caz confirmat')+' fara data raportarii, in afara procentului';
       if(!withDates.length)return null;
       var onTime=withDates.filter(function(r){
         var dc=new Date(r.date_confirmed+'T00:00:00'),dr=new Date(r.date_reported+'T00:00:00');
@@ -268,6 +270,7 @@ async function _initYearFromPrev(year){
       active:p.active,standard:p.standard,source_type:p.source_type,
       recorded_values:[]
     };
+    if(p.plan_key)obj.plan_key=p.plan_key;   // planul anual: fara cheie, valoarea s-ar calcula dupa alt indicator, iar aprobarea l-ar adauga inca o data
     await pt('objectives',obj);
   }
   return true;
@@ -291,6 +294,11 @@ async function _recordManualValue(objId,period,value,note){
 // atinse (acelasi grad, conforme / evaluate), apoi cele neatinse, cele aproape de tinta si cele fara valoare, cate doua cu „si inca N”, legatura =
 // filtrul starii. Fara comparatie cu anul trecut: obiectivele si tintele unui an nu sunt ale celuilalt.
 function _objSetFilter(f){_objFilter=f;render()}
+// 1.4: un obiectiv in lista care se deschide din cifra (cifra.js), aici si pe „Situatia”: valoarea fata de tinta, starea
+function objCfRow(o,isEN,go){
+  var u=_objUnitLabel(_objUnit(o)),n=function(v){return fn(v)+(u?' '+u:'')},N={conform:['atins','met','ok'],atentie:['aproape de tinta','close to the target','wn'],neconform:['neatins','not met','al'],neinregistrat:['fara valoare','no value','']}[o._status]||['','',''];
+  return {go:go,id:o.id,a:o.code||'',b:isEN?(o.title_en||o.title_ro):o.title_ro,cl:isEN?'Value / target':'Valoare / tinta',c:(o._currentValue!=null?n(o._currentValue):'—')+' / '+(o.operator==='gte'?'≥ ':'≤ ')+n(o.target),d:N[isEN?1:0],st:N[2]};
+}
 function _objStoryHTML(act,isEN){
   var E=isEN,y=A.year,by=function(k){return act.filter(function(o){return o._status===k})};
   var ok=by('conform'),at=by('atentie'),nc=by('neconform'),nr=by('neinregistrat'),ev=act.length-nr.length;
@@ -310,28 +318,45 @@ function _objStoryHTML(act,isEN){
   if(nc.length)P.push((E?'Not met: ':'Neatinse: ')+lst(nc,'al','neconform')+'.');
   if(at.length)P.push((E?'Close to the target: ':'Aproape de tinta: ')+lst(at,'wn','atentie')+'.');
   if(nr.length)P.push((E?'Without a value (usually the denominator is missing): ':'Fara valoare (de obicei lipseste numitorul): ')+lst(nr,'b','neinregistrat')+'.');
+  // 1.4: lista care se deschide din fiecare cifra (cifra.js); un obiectiv apasat se deschide in lista paginii
+  var opn=function(l,k,t){return l.length>0&&function(){return {t:t,s:E?'tap one to see its details':'apasa pe unul ca sa-i vezi detaliile',
+    h:cfRows(l.map(function(o){return objCfRow(o,E,_cfJs('_objExpanded['+_jsArg(o.id)+']=true;_objSetFilter(\''+k+'\')'))}),{js:'_objSetFilter(\''+k+'\')',n:l.length,l:l.length>CF_ROWS?(E?'See all '+l.length+' in the list':'Vezi toate cele '+l.length+' in lista'):(E?'Show in the list':'Arata in lista')})}}};
+  var obs=function(k){return E?k+' '+(k===1?'objective':'objectives'):roNum(k,'obiective','obiectiv')},sts=[[ok,E?'met':'atinse','okf','conform'],[at,E?'close to the target':'aproape de tinta','warnf','atentie'],[nc,E?'not met':'neatinse','alarm','neconform']].filter(function(x){return x[0].length});
   return stBox({title:title,paras:P,figs:[
     // gradul de conformitate ramane neutru (pagina nu are prag pe el, KPI_CARDS_0.32.md)
-    {v:ev?stPct(ok.length,ev):nd(),l:E?'compliance level':'grad de conformitate',sub:E?ev+' evaluated':ev+' evaluate'},
-    {v:ok.length,l:E?'met':'atinse',st:ok.length?'ok':'',on:"_objSetFilter('conform')"},
-    {v:at.length,l:E?'close to the target':'aproape de tinta',st:at.length?'wn':'',on:"_objSetFilter('atentie')"},
-    {v:nc.length,l:E?'not met':'neatinse',st:nc.length?'al':'',on:"_objSetFilter('neconform')"}]});
+    {v:ev?stPct(ok.length,ev):nd(),l:E?'compliance level':'grad de conformitate',sub:E?ev+' evaluated':ev+' evaluate',
+      open:ev>0&&function(){return {t:cfHow(stPct(ok.length,ev)),s:nr.length?(E?'without the '+obs(nr.length)+' that '+(nr.length===1?'has':'have')+' no value':'fara '+(nr.length===1?'obiectivul':'cele '+obs(nr.length))+' care nu '+(nr.length===1?'are':'au')+' inca o valoare'):'',
+        h:cfCalc([{v:fn(ok.length),l:E?'met':'atinse'},':',{v:fn(ev),l:E?'evaluated':'evaluate'},'=',{v:stPct(ok.length,ev),l:E?'compliance level':'grad de conformitate'}])+cfBars(sts.map(function(x){return {l:x[1],n:x[0].length,c:x[2],go:'_objSetFilter(\''+x[3]+'\')'}}))}}},
+    {v:ok.length,l:E?'met':'atinse',st:ok.length?'ok':'',open:opn(ok,'conform',obs(ok.length)+(E?' met':ok.length===1?' atins':' atinse'))},
+    {v:at.length,l:E?'close to the target':'aproape de tinta',st:at.length?'wn':'',open:opn(at,'atentie',obs(at.length)+(E?' close to the target':' aproape de tinta'))},
+    {v:nc.length,l:E?'not met':'neatinse',st:nc.length?'al':'',open:opn(nc,'neconform',obs(nc.length)+(E?' not met':nc.length===1?' neatins':' neatinse'))}]});
+}
+// 0.33 (60, D10): Monitorizare / Configurare ca taburi subliniate (inainte: un buton care isi schimba eticheta); handlerele de azi. Intre ele, din
+// 23.12.2026: planul anual (plan_pagina.js), care se deschide si intr-un an fara obiective, si „Evaluarea masurilor” (masuri.js)
+function _objTabs(isEN){
+  return tabBar([{id:'monitor',label:ico('activity')+T('obj_monitorizare'),onclick:"_objMode='monitor';render()"},
+    {id:'plan',label:ico('clipboard-list')+(isEN?'Plan ':'Planul ')+planYear(),onclick:"_objMode='plan';render()"},
+    {id:'masuri',label:ico('trending-up')+(isEN?'Evaluation of measures':'Evaluarea masurilor'),onclick:"_objMode='masuri';_msGo('')"},
+    {id:'config',label:ico('settings')+T('obj_configurare'),onclick:"_objMode='config';render()"}],_objMode,'main');
 }
 async function rObiective(el){
-  var y=A.year;
+  var y=A.year,tabs=_objTabs(CFG.lang==='en');
+  if(_objMode==='masuri')return rMasuri(el,tabs);
   var objs=await _loadObjectives(y);
+  if(_objMode==='masuri')return;   // fila schimbata cat se citea: pagina o scrie randarea ei
   var cats=activeIpcCats();
   var isEN=CFG.lang==='en';
+  if(_objMode==='plan'){var ph=await planPageHTML();if(_objMode==='plan')el.innerHTML=tabs+ph;return}
 
   // Empty state
   if(!objs.length){
     var prevObjs=await _loadObjectives(y-1);
-    el.innerHTML=
+    el.innerHTML=tabs+
       '<div class="pn obj-tacenter-p40">'+
         '<h2>'+T('pt_obiective')+' \u2014 '+y+'</h2>'+
         '<p class="obj-ctxtL-m20_0">'+T('obj_no_data')+'</p>'+
         '<div class="obj-dflex-g12-jccenter-fwwrap">'+
-          '<button class="btn bp" onclick="_initYearFromTemplate('+y+').then(function(){render()})">'+T('obj_template_standard')+(isEN?' (20 objectives)</button>':' (20 obiective)</button>')+
+          '<button class="btn bp" onclick="_initYearFromTemplate('+y+').then(function(){render()})">'+T('obj_template_standard')+'</button>'+
           (prevObjs.length?'<button class="btn bo" onclick="_initYearFromPrev('+y+').then(function(){render()})">'+T('obj_copiaza_an')+' '+(y-1)+'</button>':'')+
         '</div>'+_esTail(null,'obiective')+   // 0.34 (54)
       '</div>';
@@ -362,9 +387,7 @@ async function rObiective(el){
   var filterMap={toate:null,conform:'conform',atentie:'atentie',neconform:'neconform',neinregistrat:'neinregistrat'};
   var activeFilter=filterMap[_objFilter];
 
-  // 0.33 (60, D10): Monitorizare / Configurare ca taburi subliniate (inainte: un buton care isi schimba eticheta); handlerele de azi
-  var h=tabBar([{id:'monitor',label:ico('activity')+T('obj_monitorizare'),onclick:"_objMode='monitor';render()"},
-    {id:'config',label:ico('settings')+T('obj_configurare'),onclick:"_objMode='config';render()"}],_objMode,'main');
+  var h=tabs;
 
   if(_objMode==='monitor'){
     // ── HEADER ──
@@ -380,6 +403,7 @@ async function rObiective(el){
     // ── FILTER TABS ──
     var filters=['toate','conform','atentie','neconform','neinregistrat'];
     h+=tabBar(filters.map(function(f){return {id:f,label:T(f==='toate'?'obj_toate':'obj_filtru_'+f),onclick:"_objFilter='"+f+"';render()"}}),_objFilter,'pill');   // 0.33 (60): filtrul = pastile mici
+    h+='<div data-cf-list></div>';   // 1.4: aici se ajunge din lista cifrei (cfGo)
 
     // ── GROUPED CARDS ──
     var catIds=Object.keys(groups);
@@ -407,7 +431,7 @@ async function rObiective(el){
 
         h+='<div class="obj-p12_16-bb1_solid_varbrd-curpointer"'+svRid([o])+' onclick="_objExpanded['+_jsArg(o.id)+']=!_objExpanded['+_jsArg(o.id)+'];render()">'+
           '<div class="obj-dgrid-grid1fr_200_auto-g12-aicenter">'+
-            '<div><span class="obj-b700-cneutral-mr6">'+esc(o.code)+'</span>'+esc(title)+'<div class="obj-fs11-ctxtL-mt2">'+esc(indicator)+'</div></div>'+
+            '<div><span class="obj-b700-cneutral-mr6">'+esc(o.code)+'</span>'+esc(title)+'<div class="obj-fs11-ctxtL-mt2">'+esc(indicator)+'</div>'+(o._autoNote?'<div class="obj-fs11-ctxtL-mt2">'+esc(o._autoNote)+'</div>':'')+'</div>'+
             '<div class="obj-tacenter"><div class="obj-fs13-mb4">'+valStr+' / '+opSymbol+' '+targetStr+'</div>'+_progressBar(curVal,o.target,o.operator,o._status,o.unit)+'</div>'+
             '<div class="obj-dflex-g6-aicenter obj-bdgs">'+_statusBadge(o._status)+
               '<span class="bdg obj-fs11-bgbrd-p2_6-r8">'+esc(_objFreqLabel(o.frequency))+'</span>'+
@@ -509,8 +533,8 @@ async function _updateObj(id,field,value){
 
 async function _deleteObj(id){
   if(!confirm(T('confirma_stergere')))return;
-  await dl('objectives',id);
-  render();
+  const u=[];await dl('objectives',id,u);
+  await delDone(u);
 }
 
 async function _resetAllTargets(year){
@@ -624,7 +648,7 @@ async function genObiectiveWord(){
 
       g.objs.forEach(function(o,idx){
         var title2=isEN?(o.title_en||o.title_ro):o.title_ro;
-        var ind=isEN?(o.indicator_en||o.indicator_ro):o.indicator_ro;
+        var ind=(isEN?(o.indicator_en||o.indicator_ro):o.indicator_ro)+(o._autoNote?' ('+o._autoNote+')':'');
         var op=o.operator==='gte'?'\u2265':'\u2264';
         var valStr=o._currentValue!==null&&o._currentValue!==undefined?fn(o._currentValue)+' '+_objUnitLabel(_objUnit(o)):'\u2014';
         var statusLabel=T('obj_status_'+o._status);

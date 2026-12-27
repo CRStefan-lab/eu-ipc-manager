@@ -16,7 +16,8 @@ function fisaSecFrom(d,sec,y,lm){
   var top=function(L,f){return L.reduce(function(a,r){return Math.max(a,f(r)||0)},0)},mon=function(r){return +r.month||0};
   // lunile ratei = cele in care sectia are zile-pacient; perioada fisei = pana la ultima luna cu ceva inregistrat in sectie
   var ms=[];for(var m=1;m<=lm;m++)if(omz(d.ha,m)>0)ms.push(m);
-  var e=Math.min(lm,Math.max(ms.length?ms[ms.length-1]:0,top(ia,mon),top(au,_audMonth),top(mi,mon),+d.lastAc||0));
+  // 1.4: un audit fara procent nu lungeste perioada fisei (ar aduna luni in plus in cifrele anului trecut), decat cand sectia nu are altceva
+  var E1=function(L){return Math.min(lm,Math.max(ms.length?ms[ms.length-1]:0,top(ia,mon),top(L,_audMonth),top(mi,mon),+d.lastAc||0))},e=E1(au.filter(function(r){return audPct(r)!==null}))||E1(au);
   if(!e)return null;
   var to=function(L,f){return L.filter(function(r){return f(r)<=e})},cur=to(ia,mon),prev=to(iaP,mon),sum=function(h){return ms.reduce(function(t,x){return t+omz(h,x)},0)};
   var same=ms.length>0&&ms.every(function(x){return omz(d.haP,x)>0}),rc=haInMonths(ia,ms);
@@ -24,17 +25,16 @@ function fisaSecFrom(d,sec,y,lm){
   // focarul care explica cele mai multe cazuri ale sectiei (cel putin doua)
   var o=sitOutbreakOf(d.outbreaks,cur),ids={};if(o&&o.n<2)o=null;if(o)(o.f.case_ids||[]).forEach(function(i){ids[i]=1});
   var fm=o?bm(cur.filter(function(r){return ids[r.id]})):Array(e).fill(0);
-  var av=function(L){var z=L.filter(function(r){return r.compliance_pct!=null&&r.compliance_pct!==''});return z.length?z.reduce(function(t,r){return t+(+r.compliance_pct)},0)/z.length:null};
-  var aC=to(au,_audMonth),aP=to(auP,_audMonth),low=aC.filter(function(r){return r.compliance_pct!=null&&r.compliance_pct!==''}).sort(function(a,b){return a.compliance_pct-b.compliance_pct});
+  var aC=to(au,_audMonth),aP=to(auP,_audMonth),low=aC.filter(function(r){return audPct(r)!==null}).sort(function(a,b){return audPct(a)-audPct(b)});
   // masurile: din focarele deschise care ating sectia (cu stare), apoi cele cerute la audituri (fara stare in aplicatie), cu termen
   var acts=[];(d.outbreaks||[]).filter(function(f){return f.status!=='inchis'&&((f.sections||[]).indexOf(sec)>=0||(o&&o.f.id===f.id))}).forEach(function(f){(f.actions||[]).forEach(function(a){
     if(a.status!=='finalizat'&&a.action)acts.push({t:a.action,who:a.responsible||'',due:a.deadline||'',late:focActionLate(a)})})});
   acts.sort(function(a,b){return String(a.due||'9').localeCompare(String(b.due||'9'))});
-  var aud=aC.filter(function(r){return String(r.measures||'').trim()}).sort(function(a,b){return String(b.date||'').localeCompare(String(a.date||''))}).map(function(r){return {type:r.audit_type,date:r.date,t:String(r.measures).trim(),who:r.measure_responsible||'',due:r.measure_deadline||'',pct:r.compliance_pct}});
+  var aud=au.filter(function(r){return _audMonth(r)<=lm&&String(r.measures||'').trim()}).sort(function(a,b){return String(b.date||'').localeCompare(String(a.date||''))}).map(function(r){return {type:r.audit_type,date:r.date,t:String(r.measures).trim(),who:r.measure_responsible||'',due:r.measure_deadline||'',pct:audPct(r)}});
   return {y:y,sec:sec,e:e,ms:ms,cases:cur.length,casesP:prev.length,hasP:anyP,out:cur.length-haInMonths(cur,ms).length,
     rate:ms.length?ratePer1000(rc.length,sum(d.ha)):null,rateP:same&&anyP?ratePer1000(haInMonths(iaP,ms).length,sum(d.haP)):null,
     mdr:iaamMdrStats(cur),mdrP:iaamMdrStats(prev),bm:bm(cur),bmP:bm(prev),fm:fm,foc:o?{n:o.n,open:o.f.status!=='inchis',name:o.f.name||''}:null,
-    aud:av(aC),audP:av(aP),audN:aC.length,low:low.slice(0,2).map(function(r){return {type:r.audit_type,pct:+r.compliance_pct}}),
+    aud:audAvg(aC),audP:audAvg(aP),audN:low.length,audT:aC.length,low:low.slice(0,2).map(function(r){return {type:r.audit_type,pct:audPct(r)}}),
     ac:acFamCount('micro',to(mi,mon)),acP:acFamCount('micro',to(miP,mon)),acts:acts,auds:aud,
     nc:(d.nc||[]).slice().sort(function(a,b){return String(b.date||'').localeCompare(String(a.date||''))})};
 }
@@ -79,7 +79,7 @@ function fisaSecFigs(D,isEN){
   var E=isEN,F=[],s=function(v){return v==null?'':v+' in '+(D.y-1)},pl=D.ms.length&&D.ms.length<D.e?haMonthsLabel(D.ms):'',cl=function(c,p,m,g,d){var t=stTrend(c,p,m,g,E,d);return t?t.cls:'b'};
   if(D.rate!=null)F.push({v:fnd(D.rate,2),l:E?'HAI per 1000 patient-days':'IAAM la 1000 zile-pacient',sub:[pl,s(D.rateP==null?null:fnd(D.rateP,2))].filter(Boolean).join(' · '),st:cl(D.rate,D.rateP,'rel','down',2)});
   else F.push({v:D.cases,l:E?(D.cases===1?'HAI case':'HAI cases'):(D.cases===1?'caz IAAM':'cazuri IAAM'),sub:D.hasP?s(D.casesP):'',st:'b'});
-  if(D.aud!=null)F.push({v:fnd(D.aud,1)+'%',l:D.audN===1?(E?'the one audit of the ward':'singurul audit al sectiei'):(E?'average of '+D.audN+' audits':'media a '+roNum(D.audN,'audituri','audit')),sub:s(D.audP==null?null:fnd(D.audP,1)+'%'),st:cl(D.aud,D.audP,'pp','up',1)});
+  if(D.aud!=null)F.push({v:fnd(D.aud,1)+'%',l:D.audN===1?(D.audT>1?(E?'the only audit with a percentage':'singurul audit cu procent'):E?'the one audit of the ward':'singurul audit al sectiei'):(E?'average of '+D.audN+' audits':'media a '+roNum(D.audN,'audituri','audit')),sub:s(D.audP==null?null:fnd(D.audP,1)+'%'),st:cl(D.aud,D.audP,'pp','up',1)});
   var of=function(c){return c.conf+(E?' of ':' din ')+c.n},pc=function(c){return c.n?c.conf/c.n*100:null};
   if(D.ac.n)F.push({v:of(D.ac),l:E?'microbiological samples compliant':'probe microbiologice conforme',sub:D.acP.n?s(of(D.acP)):'',st:cl(pc(D.ac),pc(D.acP),'pp','up',1)});
   if(D.ddd!=null)F.push({v:fnd(D.ddd,1),l:E?'DDD per 100 patient-days':'DDD la 100 zile-pacient',sub:s(D.dddP==null?null:fnd(D.dddP,1)),st:cl(D.ddd,D.dddP,'rel','down',1)});
@@ -112,7 +112,7 @@ function fisaSecHTML(D,isEN,today){
   h+='<div class="h"><span>'+(hosp?hosp+' · ':'')+(E?'Ward sheet':'Fisa sectiei')+'</span><span>'+_fisaPer(D)+'</span></div><h1>'+fisaSecTitle(D,E)+'</h1>'+(function(P){return P.length?'<p class="t">'+P.join(' ')+'</p>':''})(fisaSecParas(D,E));
   h+='<div class="g">'+fisaSecFigs(D,E).map(function(f){return '<div><b>'+stW(f.st,f.v)+'</b><span>'+f.l+'</span>'+(f.sub?'<small>'+f.sub+'</small>':'')+'</div>'}).join('')+'</div>'+fisaSecChart(D,E);
   if(A.length)h+='<h2>'+(E?'Outbreak measures still open':'Masuri de focar inca deschise')+'</h2><table>'+A.map(function(a){return '<tr><td>'+esc(_fisaCut(a.t))+'</td><td class="w">'+esc(a.who)+'</td><td class="r">'+(a.late?stW('al',due(a)+(E?', overdue':', depasit')):due(a))+'</td></tr>'}).join('')+'</table>'+more(D.acts.length-A.length,'masuri','masura');
-  if(U.length)h+='<h2>'+(E?'Measures requested at audits':'Masuri cerute la audituri')+'</h2><table>'+U.map(function(a){return '<tr><td><b>'+esc(_audCatName(a.type))+'</b>'+(a.pct!=null&&a.pct!==''?' ('+fnd(+a.pct,1)+'%)':'')+': '+esc(_fisaCut(a.t))+'</td><td class="w">'+esc(a.who)+'</td><td class="r">'+due(a)+'</td></tr>'}).join('')+'</table>'+more(D.auds.length-U.length,'audituri cu masuri','audit cu masuri');
+  if(U.length)h+='<h2>'+(E?'Measures requested at audits':'Masuri cerute la audituri')+'</h2><table>'+U.map(function(a){return '<tr><td><b>'+esc(_audCatName(a.type))+'</b>'+(a.pct!=null?' ('+fnd(a.pct,1)+'%)':'')+': '+esc(_fisaCut(a.t))+'</td><td class="w">'+esc(a.who)+'</td><td class="r">'+due(a)+'</td></tr>'}).join('')+'</table>'+more(D.auds.length-U.length,'audituri cu masuri','audit cu masuri');
   h+='<h2>'+(E?'Non-compliant in self-inspection':'Neconforme in autocontrol')+'</h2>'+(N.length?'<table>'+N.map(function(r){return '<tr><td class="n">'+esc(fmtDate(r.date))+'</td><td>'+esc(_fisaCut(r.what))+'</td><td class="w">'+esc(r.res)+'</td></tr>'}).join('')+'</table>'+more(D.nc.length-N.length,'rezultate','rezultat')
     :'<p>'+(E?'No non-compliant result in '+D.y+'.':'Niciun rezultat neconform in '+D.y+'.')+'</p>');
   h+='<div class="z"><span>'+(E?'Head of ward ':'Medic sef sectie ')+'..............................</span><span>'+(E?'IPC team ':esc(_team('n','cap'))+' ')+'..............................</span></div>'+

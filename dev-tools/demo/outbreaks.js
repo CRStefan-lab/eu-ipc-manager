@@ -61,16 +61,16 @@ function completion(d) {
   const checks = [
     [!!(d.patient_initials && d.date_of_birth && d.sex && d.month), !!(d.patient_initials || d.date_of_birth || d.sex)],
     [!!(d.section && d.date_admission), !!(d.section || d.date_admission || d.doctor)],
-    [!!(d.iaam_category && d.detection), !!(d.iaam_category || d.detection || d.date_confirmed)],
+    [!!(d.iaam_category && d.detection && d.active_type), !!(d.iaam_category || d.detection || d.date_confirmed || d.active_type)],
     [!!((d.germeni && d.germeni.length > 0) || d.organism), !!((d.germeni && d.germeni.length > 0) || d.organism)],
     [!!(d.risk_factors && d.risk_factors.length > 0), !!(d.risk_factors && d.risk_factors.length > 0)],
     [!!(d.no_antibiotic || (d.antibiotics && d.antibiotics.length > 0)), !!(d.no_antibiotic || (d.antibiotics && d.antibiotics.length > 0))],
     [!!d.clinical_history, !!(d.clinical_history || (d.comorbidities && d.comorbidities.length > 0) || d.procedures)],
-    [!!(d.no_contacts || arrLen(d.contacts) || (typeof d.contacts === 'string' && d.contacts && d.contacts !== 'Fara contacti de salon')),
-     !!(d.no_contacts || arrLen(d.contacts) || (typeof d.contacts === 'string' && d.contacts) || d.outbreak === 'da')],
+    [!!(d.no_contacts || arrLen(d.contacts) || (typeof d.contacts === 'string' && d.contacts && d.contacts !== 'Fara contacti de salon')) && !!d.outbreak,
+     !!(d.no_contacts || arrLen(d.contacts) || (typeof d.contacts === 'string' && d.contacts && d.contacts !== 'Fara contacti de salon') || d.outbreak)],
     [!!(d.isolation !== undefined && d.precautions || (d.measures && d.measures.length > 0)),
      !!(d.isolation !== undefined || d.precautions || d.ppe_used || d.terminal_cleaning || d.biocide_used || d.retraining || d.measures && d.measures.length > 0 || d.suspected_source)],
-    [!!(d.status_externare && d.origin), !!(d.status_externare || d.origin || d.classification || d.conclusions)]
+    [!!(d.status_externare && d.origin && (d.status_externare !== 'Decedat' || d.cauza_deces)), !!(d.status_externare || d.origin || d.classification || d.conclusions)]
   ];
   const s = checks.map(([full, part]) => full ? 2 : part ? 1 : 0);
   return Math.min(100, s.filter(x => x === 2).length * 10 + s.filter(x => x === 1).length * 5);

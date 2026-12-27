@@ -316,7 +316,10 @@ Optiuni: `--poll 3` (sondajul, secunde), `--port 4800` (doua porturi pe scenariu
 | `nobase` | merge-ul de la pornire esueaza (JSON taiat, ca un fisier adus pe jumatate de OneDrive / Drive), apoi o editare locala: nicio scriere cat fisierul e ilizibil; cand devine lizibil, A il imbina, apoi scrie, iar inregistrarea lui B ramane (verificarea 0.29, corectia 2) | pica si pe 0.29 de dinainte de corectie: A scrie peste fisierul ilizibil |
 | `devdays` | (1.0 G5-c, K7) A si B creeaza fiecare tipul de zile-dispozitiv „Cateter X” (id-uri diferite); A introduce 100 de zile in ianuarie, B, dupa ce a primit inregistrarea, 50 in februarie: pe fiecare calculator tipul lui local are 150 de zile si un singur „Cateter X” | pe 0.28 si pana la c5c5a55: pica (cheile din `device_days` nu se remapau) |
 | `secdays` | (1.0 G5) ca `devdays`, pentru sectii: A si B creeaza fiecare „Sectie X” (id-uri diferite); A introduce 300 de zile-pacient pe sectie in ianuarie, B, dupa ce a primit inregistrarea, 200 in februarie: pe fiecare calculator sectia lui locala are 500 de zile in doua randuri si o singura „Sectie X” | pana la cf8d276: pica (`section_id` din `months[].sections` nu se remapa) |
+| `undo` | (1.3) A sterge un caz IAAM, stergerea ajunge pe B (doar marcajul), A apasa „Anuleaza”: cazul revine intreg pe amandoua |
+| `late` | (dupa 1.3) B salveaza un caz nou si schimba altul inainte ca A sa plece, dar ajung la A abia dupa: apar in „De cand ai lipsit”, cu „ajuns intre timp”, iar dupa „Am vazut” nu mai revin |
 | `foreign` | (G0) A legat la un fisier scris de cealalta aplicatie (CPIAAM Management: `version` 14.27 fara camp, sau campul `app` al ei) si la doua fisiere ale acestei aplicatii (cu camp; fara camp, `version` 1.1). PASS: cele CPIAAM refuzate (0 inregistrari intrate, 0 scrieri, legatura scoasa), cele IPC Manager imbinate | pe 1.1: pica, 3 269 de inregistrari intrate si fisierul CPIAAM rescris cu datele lui A (`PLAN_G0_2026-12-13.md` §1). Plus: formatul mai nou (refuzat, numele fisierului pastrat) si fisierul legat rescris de CPIAAM in timpul lucrului (sondajul refuza, legatura scoasa, 0 scrieri, un mesaj) |
+| `follow` | (1.4) aceeasi categorie de audit creata pe ambele calculatoare, cu id-uri diferite: instruirea urmarita prin ea (`follow` = `aud:` + id) are aceeasi poveste pe amandoua |
 
 Imaginile G0 pentru user, inainte / dupa (pagina Securitate §5, capitolul de sincronizare din manual, previzualizarea fisierului, refuzul):
 `node dev-tools/eu-tools/g0_shots.js <dist> <dir> <port> [ro|en]`, cate o data pe build-ul vechi si pe cel nou.
@@ -506,6 +509,57 @@ explicatie. Apoi situatiile: proba noua, „Salveaza + Noua” de doua ori, alt 
 node dev-tools/eu-tools/save_click.js dist 3601 1    # si 2, 3, in paralel; fara ultimul parametru, toate
 ```
 
+## Stergerea si „Anuleaza”, prin click (1.3)
+
+`del_click.js` sterge, pe 18 liste, prima inregistrare cu butonul ei si cere: in baza a ramas doar marcajul, mesajul are „Anuleaza”; dupa „Anuleaza”
+inregistrarea e identica cu cea dinainte (in afara de marca de timp), iar randul ei e luminat. Apoi situatiile: mesajul expirat, mouse-ul pe mesaj, un
+formular deschis, inregistrarea schimbata intre timp, lotul de laborator, „miscare redusa”, engleza. Cu doua calculatoare: scenariul `undo` din `sync2`.
+
+```bash
+node dev-tools/eu-tools/del_click.js dist 3602 1    # si 2, 3, in paralel; fara ultimul parametru, toate
+```
+
+### Lista care se deschide din cifra (`cifra_click.js`)
+
+Pe demo, pe fiecare pagina cu poveste: apasa fiecare cifra si cere ca lista de sub card sa fie una singura, barele si randurile sa se adune la cifra, calculul
+unui procent sau al unei rate sa dea cifra, randul sa deschida inregistrarea, legatura de jos sa duca in tabelul paginii, iar Escape, X si a doua apasare sa
+inchida lista si sa lase focusul pe cifra. O cifra noua din `stBox` cu `open` intra singura; paginile sunt in `PAGES`.
+
+```bash
+node dev-tools/eu-tools/cifra_click.js dist 3603 ro              # toate paginile; en = engleza
+node dev-tools/eu-tools/cifra_click.js dist 3604 ro iaam,xdr     # doar cele atinse
+```
+
+### Anul pe scurt (`anscurt_click.js`)
+
+Pe demo, prin butonul din vederea „Situatia”: cele 23 de ecrane pe capitolele lor, tastele (sagetile, spatiu, Home / End, Escape), focusul prins in fereastra si intors pe
+buton, barele de jos, „Deruleaza singur” si oprirea lui, printarea (cate o pagina pe ecran, in culorile modului deschis si din modul intunecat), un an fara
+date, ferestrele de 1366, 1920 si 1024 px, telefonul si nicio scriere in baza. Cifrele ecranelor se verifica in `test_pure.js`, numarate separat din fisierul demo.
+
+```bash
+node dev-tools/eu-tools/anscurt_click.js dist 3603 ro     # si en
+```
+
+### Alarmele de la clopotel (`alarms_click.js`)
+
+Pe demo, cu ceasul la 05.10.2026, 08:40 (si o alerta XDR sintetica fara data raportarii): treptele, ordinea, numarul de pe clopotel; „Finalizeaza” si
+„Anuleaza” pe un termen si pe o masura de focar, cu statusul citit din baza; „Amana” (configurarea si inregistrarea neschimbate, nota de pe „Astazi”,
+„Adu inapoi”, revenirea a doua zi); „Deschide” pe fiecare fel; „nou”; Escape si click in afara; telefonul (butoane de 44 px). ~45 s.
+
+```bash
+node dev-tools/eu-tools/alarms_click.js dist 3604 ro    # apoi en; ALM_DEBUG=1 scrie randurile
+```
+
+### De cand ai lipsit (`absent_click.js`)
+
+Pe demo-ul romanesc, cu ceasul mutat: prima folosire fara card; dupa o absenta, cardul de pe „Astazi” cu ce au adaugat colegii (cine si cand), completat de
+sincronizare; clicul pe rand deschide lista cu randurile luminate; „Am vazut”, reincarcarea, alt utilizator pe acelasi calculator, absenta sub o ora, engleza,
+„miscare redusa”. Verifica si ca ora ultimei folosiri nu ajunge in configurarea care pleaca in fisier.
+
+```bash
+node dev-tools/eu-tools/absent_click.js dist 3603
+```
+
 ## Cifrele care se leaga intre pagini si documente (1.0, G0-a)
 
 `crossnum.js` citeste o captura a demo-ului englezesc (`capture.js` + `normcap.py`) si fisierul demo, si verifica pe 20 de indicatori (cazurile IAAM si
@@ -626,6 +680,22 @@ scrisa o data pe serie; „Edit” cu text deschide fisa; un singur card plin (T
 node dev-tools/eu-tools/iaam_click.js dist 3911      # iese cu 1 daca pica ceva
 ```
 
+`iaam_form_click.js` (1.4): formularul de caz IAAM prin click, pe demo-ul romanesc cu profilul Romaniei. Un caz nou nu are niciun raspuns pus dinainte;
+intrebarile legate apar si dispar fara sa stearga ce s-a scris; datele imposibile opresc salvarea la pasul lor; dupla inregistrare e recunoscuta; cele 99
+de cazuri din demo, redeschise si salvate, raman la fel in afara campurilor declarate in unealta. Fisele Word pe un caz fara raspunsuri: `test_pure.js`.
+
+```bash
+node dev-tools/eu-tools/iaam_form_click.js dist 3921      # iese cu 1 daca pica ceva
+```
+
+`tabele_click.js` (1.4): tabelele mari prin click, in romana si in engleza. Antibiograma pe Gram (numarul de pe pastila = randurile, fiecare antibiotic
+exact deasupra coloanei lui, cifrele matricei, marcarea sub mouse), lista IAAM (coloanele alese, tinute minte pe calculator), consumul („Schimbare” =
+diferenta celor doua coloane, pastilele) si antetul lipit la jumatatea tabelelor lungi.
+
+```bash
+node dev-tools/eu-tools/tabele_click.js dist 4931      # iese cu 1 daca pica ceva; ~1 minut
+```
+
 `foc_click.js` (J4g): pagina Focare prin tastare reala in campul de cautare — focusul si cursorul raman in camp dupa fiecare litera, lista se filtreaza.
 Pe 1ab638f pica (campul pierde focusul dupa prima litera).
 De la 1.3 si focarul derulat zi cu zi (`foc_derulat.js`, `play.js`): oprit pe ultima zi, Play de la inceput cu masurile ascunse, Pauza, bara de timp din tastatura,
@@ -633,6 +703,14 @@ textul unei zile, oprirea la schimbarea paginii.
 
 ```bash
 node dev-tools/eu-tools/foc_click.js dist 3931      # iese cu 1 daca pica ceva
+```
+
+`masuri_click.js` (23.12.2026): povestea unei masuri (`masuri.js`), pe demo-ul englezesc — lista de pe Obiective si filtrele ei, povestea cu derularea lunilor,
+iconita de pe randul instruirii, alegerea a ce se urmareste dupa instruire (salvata), intrarea din meniu, telefonul. Regulile comparatiei se verifica in
+`test_pure.js`, sectiunea „povestea unei masuri”.
+
+```bash
+node dev-tools/eu-tools/masuri_click.js dist 3541      # iese cu 1 daca pica ceva
 ```
 
 `tz_dates.js` (dupa verificarea J2, 03.12.2026): **functiile de data pe fusuri reale**. `test_pure.js` isi pune singur `TZ=Europe/Bucharest`, deci nu

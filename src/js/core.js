@@ -88,14 +88,24 @@ function tombstone(rec){
   Object.keys(rec).forEach(function(k){if(k==='id'||k==='kind'||k==='year'||k.charAt(0)==='_')o[k]=rec[k]});
   return o;
 }
-async function dl(s,id){
+// 1.3 (4) - `undo` (o lista, doar la stergerile facute de utilizator) primeste inregistrarea intreaga si marca stergerii, pentru „Anuleaza” (delDone,
+// ui.js). Copia sta doar in memorie, cat timp e afisat mesajul; in baza ramane tombstone-ul, ca inainte.
+async function dl(s,id,undo){
   const d=await odb();
   var rec=await new Promise(function(ok){var t=_txClose(d,d.transaction(s,'readonly')),r=t.objectStore(s).get(id);r.onsuccess=function(){ok(r.result)};r.onerror=function(){ok(null)}});
   // v13.94 (G-18) - tombstone-ul pastra `_modifiedAt` de la ultima editare, deci la merge o stergere
   // nu putea fi niciodata „mai noua" decat versiunea pe care o stergea: o editare a colegei de
   // dinaintea stergerii o reinvia tacit. Stergerea e o modificare si primeste marca ei de timp.
-  if(rec){rec=tombstone(rec);rec._deleted=true;rec._deletedBy=getCurrentUser();rec._deletedAt=new Date().toISOString();rec._modifiedAt=rec._deletedAt;rec._modifiedBy=rec._deletedBy;await pt(s,rec,true)}
+  const full=rec;
+  if(rec){rec=tombstone(rec);rec._deleted=true;rec._deletedBy=getCurrentUser();rec._deletedAt=new Date().toISOString();rec._modifiedAt=rec._deletedAt;rec._modifiedBy=rec._deletedBy;await pt(s,rec,true);if(undo&&!full._deleted)undo.push({s:s,rec:full,t:rec._modifiedAt})}
   _syncDebounce();
+}
+// Anularea e o editare a utilizatorului: inregistrarea se scrie intreaga, cu marca de timp noua, deci castiga si pe calculatoarele la care stergerea a
+// ajuns deja. Se scrie doar peste stergerea pe care o anuleaza: daca intre timp cineva a readus sau a sters din nou inregistrarea, ramane ce e in baza.
+async function dlUndo(undo){
+  const back=[];
+  for(const x of undo){const c=await _idbGet(x.s,x.rec.id);if(!c||!c._deleted||c._modifiedAt!==x.t)continue;await pt(x.s,x.rec);back.push(x)}
+  return back;
 }
 var _syncTimer=null;function _syncDebounce(){if(!_fileHandle)return;if(typeof _mergeWriteRun!=='undefined')_mergeWriteRun=0;clearTimeout(_syncTimer);_syncTimer=setTimeout(async ()=>{_syncTimer=null;await syncWrite()},2000)}
 

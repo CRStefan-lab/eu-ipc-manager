@@ -29,7 +29,7 @@ const ok = (name, got, want) => { const g = JSON.stringify(got), w = JSON.string
   const fc = p.waitForEvent('filechooser'); await p.evaluate(() => { wizSkipImport() }); await (await fc).setFiles(DEMO);
   await p.waitForLoadState('load'); await p.waitForTimeout(7000);
   const st = () => p.evaluate(async () => { const all = await ga('deadlines'), y27 = all.filter(d => String(d.due_date || '').indexOf('2027-') === 0 && d._parentName);
-    return { year: A.year, n: all.length, y27: y27.length, bell: (A.notifications || []).filter(n => /overdue/i.test(n.text)).length, bt: (A.notifications || []).map(n => n.text), stamped: y27.filter(d => d._modifiedAt).length,
+    return { year: A.year, n: all.length, y27: y27.length, bell: (A.notifications || []).filter(n => n.kind === 'dl' && n.days < 0).length, bt: (A.notifications || []).map(n => n.title || n.text), stamped: y27.filter(d => d._modifiedAt).length,
       dliOnly: y27.every(d => String(d.id).indexOf('dli_') === 0) }; });
   const a = await st();
   ok('dupa import bara e pe 2026 (anul fisierului), iar instantele din 2027 sunt generate fara reincarcare', [a.year, a.y27 > 0, a.dliOnly], [2026, true, true]);

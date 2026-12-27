@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: EUPL-1.2
 // SPDX-FileCopyrightText: 2025-2026 Dr. Chitu Robert Stefan
-// ecdc_path.js (1.0 G0-a) — drumul unui cititor nou: browser curat (en-GB, 1366×800), linkul aplicatiei, „Skip setup — Load saved data”, fisierul
+// ecdc_path.js (1.0 G0-a) — drumul unui cititor nou: browser curat (en-GB, 1366×800), linkul aplicatiei, „I already have data: load a backup”, fisierul
 // demo, apoi ce vede: primul ecran, anul din bara, pagina, bannerele, pastila de sincronizare, clopotelul. Scrie log.txt (dialogurile, erorile
 // de pagina, cererile spre alta gazda) si trei capturi in <out_dir>.
 // Uz: node ecdc_path.js <dist> <demo.json> <out_dir> <port> [iso_ceas|-] [nofsa|fsamock]
@@ -39,8 +39,8 @@ const srv = http.createServer((q, r) => { let f = decodeURIComponent(q.url.split
   await pg.waitForTimeout(2500);
   await pg.screenshot({ path: path.join(out, '1_first.png') });
   log.push('--- PRIMUL ECRAN ---\n' + (await pg.evaluate(() => document.body.innerText)).slice(0, 2500));
-  const btn = pg.getByText('Skip setup', { exact: false }).first();
-  log.push('buton Skip setup vizibil: ' + await btn.isVisible().catch(() => false));
+  const btn = pg.getByText('I already have data', { exact: false }).first();
+  log.push('buton I already have data vizibil: ' + await btn.isVisible().catch(() => false));
   const fc = pg.waitForEvent('filechooser', { timeout: 8000 }).catch(e => null);
   await btn.click();
   const ch = await fc;

@@ -41,7 +41,7 @@ async function wizSkipImport(){
       const file=await fh.getFile();const text=await file.text();
       try{
         var _keyIn=false;try{var _raw=JSON.parse(text);_keyIn=!!(_raw&&_raw.config&&cfgLocalOnlyIn(_extractCfg0(_raw.config)).indexOf('ai_api_key')>=0)}catch(e){}   // 0.25 (4)
-        // 1.3: wizard-ul rulat din nou pe o aplicatie folosita: acelasi drum ca „Incarca Backup din fisier” (spune ce inlocuieste, deconecteaza fisierul legat)
+        // 1.3: wizard-ul rulat din nou pe o aplicatie folosita: acelasi drum ca „Incarca un backup” (spune ce inlocuieste, deconecteaza fisierul legat)
         if(CFG.setup_complete&&typeof _raw!=='undefined'&&syncFileIsMig(_raw)){hideWizard();return impAll(file)}
         // v13.96 (G-43) - acelasi drum ca impAll: migrarile de campuri, config despachetat cu _extractCfg,
         // identitatea locala (utilizator, autor) NU se ia de la colega, inregistrarile cu preserveMeta
@@ -111,7 +111,7 @@ function renderWizStep(step){
         (location.protocol==='https:'?
           '<button class="btn bp wz-mb10" onclick="installPWA()">'+ico('upload')+(isEN?'Install the app on this computer':'Instaleaza aplicatia pe calculator')+'</button>'+
           '<p class="wz-fs12-cinfo-lh15-m0">'+(isEN?'The app installs directly from the browser and works offline. <strong>Your data stays on your computer only</strong>; it is not sent online and no one else can access it. Colleagues share data through a common JSON file (OneDrive/Google Drive).':'Aplicatia se instaleaza direct din browser si functioneaza offline. <strong>Datele raman doar pe PC-ul tau</strong>, nu sunt trimise online si nu sunt accesibile altor persoane. Sincronizarea cu colegii se face prin fisierul JSON partajat (OneDrive/Google Drive).')+'</p>'+
-          '<div class="wz-mt8"><button class="btn bo bsm" onclick="downloadApp()">'+(isEN?'or download the HTML file (fallback)':'sau descarca fisierul HTML (fallback)')+'</button></div>'
+          '<div class="wz-mt8"><button class="btn bo bsm" onclick="downloadApp()">'+(isEN?'or download the app as a file':'sau descarca aplicatia ca fisier')+'</button></div>'
         :
           '<button class="btn bp wz-mb10" onclick="downloadApp()">'+ico('download')+(isEN?'Download the app to this computer':'Descarca aplicatia pe calculator')+'</button>'+
           '<p class="wz-fs12-cinfo-lh15-m0">'+(isEN?'Download the app and put it in a folder on your computer (ideally in OneDrive or Google Drive). For automatic updates and full offline use, open the online version: ':'Descarca aplicatia si pune-o intr-un folder pe calculator (recomandat in OneDrive sau Google Drive). Pentru update automat si functionare offline completa, foloseste versiunea online: ')+'<a href="'+COUNTRY.app.homeUrl+'" target="_blank" class="wz-cinfo">'+_appHomeLabel()+'</a></p>'
@@ -122,7 +122,7 @@ function renderWizStep(step){
       '<div class="wiz-nav"><div></div><button class="btn bp" onclick="wizNext(1)">'+(isEN?'Continue':'Continua')+' &#8594;</button></div>'+
       '<div class="wz-mt20-pt16-bt1_solid_varbrd-tacenter">'+
         '<p class="wz-fs12-ctxtL-mb10">'+(isEN?'Do you already have a saved JSON backup?':'Ai deja un backup JSON salvat anterior?')+'</p>'+
-        '<button class="btn bo" onclick="wizSkipImport()">'+ico('folder')+(isEN?'Skip setup \u2014 Load saved data':'Sari peste wizard \u2014 Incarca datele salvate')+'</button>'+
+        '<button class="btn bo" onclick="wizSkipImport()">'+ico('folder')+(isEN?'I already have data: load a backup':'Am deja date: incarca un backup')+'</button>'+
       '</div>';
   }
   else if(step===2){

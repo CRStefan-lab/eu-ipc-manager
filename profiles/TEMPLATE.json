@@ -32,6 +32,8 @@
     "outbreak.minCases": null,
     "termsEn.outbreakThreshold": "",
     "ai.nationalContext": "",
+    "plan.basis": [],
+    "plan.visa": null,
     "team.name": "",
     "team.nameGen": "",
     "team.nameShort": "",

@@ -7,7 +7,7 @@
 //   2. cautarea in glosar (#gl-q): la fel, cu #gl-none;
 //   3. „Ruleaza diagnostic”: #diag-result ascuns la deschidere, apare cu continut dupa click;
 //   4. Versiuni: lista de versiuni; un buton „Detalii tehnice”, daca exista, deschide si inchide nota (in dist notele sunt scoase);
-//      „Verifica update-uri” (1.3, mutat din Despre): versiunea instalata langa buton; click = cererea la version.json, mesaj, butonul revine;
+//      „Cauta o versiune noua” (1.3, mutat din Despre): versiunea instalata langa buton; click = cererea la version.json, mesaj, butonul revine;
 //   5. Despre: fara butonul de verificare; legatura spre pagina Securitate o deschide;
 //   6. Termeni: pagina contine textul termenilor (termsText()) neschimbat.
 //   7. Securitate (J8d): cele 11 sectiuni; bifa „Verifica automat versiunea” scrie CFG.update_check_auto in ambele sensuri; legatura spre
@@ -64,7 +64,7 @@ const ok = (name, got, want) => { const g = JSON.stringify(got), w = JSON.string
       const h = await p.$eval(B, b => b.innerHTML); await p.click(B); await p.waitForTimeout(500);
       return [asked, await p.evaluate(() => !!document.getElementById('update-banner')), await p.$eval(B, b => !b.disabled && b.innerHTML) === h]; };
     ok('4b. Versiuni: versiunea instalata (' + cur + ') langa buton', await p.$eval('.ch-upd strong', e => e.textContent), cur);
-    ok('4b. „Verifica update-uri”: la zi = fara banner; versiune noua = banner; fara retea = fara banner; butonul revine',
+    ok('4b. „Cauta o versiune noua”: la zi = fara banner; versiune noua = banner; fara retea = fara banner; butonul revine',
       [await upd({ version: cur, changelog: '' }), await upd({ version: '99.0', changelog: 'x', url: 'https://example.org/' }), await upd(null)], [[1, false, true], [1, true, true], [1, false, true]]);
     await p.evaluate(() => { const b = document.getElementById('update-banner'); if (b) b.remove(); });
     // 5. Despre -> Securitate

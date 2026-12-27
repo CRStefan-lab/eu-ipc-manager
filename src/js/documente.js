@@ -41,11 +41,19 @@ function _docStoryHTML(allData,n,isEN){
   if(n.valid)P.push((E?'<b>'+n.valid+'</b> '+enPl(n.valid,'is','are')+' valid':'<b>'+n.valid+'</b> '+(n.valid===1?'e valabil':'sunt valabile'))+
     (perm?(E?', '+perm+' of them with no expiry date':', din care '+perm+' fara termen de expirare'):'')+'.');
   if(bad)P.push(stW('wn',E?bad+' '+enPl(bad,'has','have')+' an expiry date that cannot be read':bad+(bad===1?' are o data':' au o data')+' de expirare care nu se poate citi')+'.');
+  // 1.4: lista care se deschide din fiecare cifra (cifra.js)
+  var row=function(d){var x=left(d);return {go:'editDoc('+_jsArg(d.id)+')',id:d.id,a:d.date_expiry?fmtDate(d.date_expiry):'—',b:nm(d),s:d.name?d.number:'',c:rDocCat(d.category),
+    d:x===null?(d.date_expiry?'—':'Permanent'):x<0?(E?days(-x)+' ago':'de '+days(-x)):x?(E?'in '+days(x):'in '+days(x)):(E?'today':'azi'),st:x===null?'':x<0?'al':x<=30?'wn':''}};
+  var val=fut.concat(allData.filter(function(d){return !d.date_expiry})),first=E?'the soonest first':'cele mai apropiate primele';
   return stBox({title:title,paras:P,figs:[
-    {v:n.expired,l:E?'expired':'expirate',st:n.expired?'al':'',sub:ex.length?(E?'the oldest '+days(-left(ex[0]))+' ago':'cel mai vechi de '+days(-left(ex[0]))):'',on:"_docStF('expired')"},
-    {v:n.soon,l:E?'expire within 30 days':'expira in 30 de zile',st:n.soon?'wn':'',on:"_docStF('expSoon')"},
-    {v:n.valid,l:E?'valid':'valabile',sub:perm?(E?perm+' with no expiry date':perm+' fara termen'):'',on:"_docStF('valid')"},
-    {v:nx?left(nx):nd(),l:E?'days to the next expiry':'zile pana la urmatoarea expirare',sub:nx?esc(nm(nx)):''}]});
+    {v:n.expired,l:E?'expired':'expirate',st:n.expired?'al':'',sub:ex.length?(E?'the oldest '+days(-left(ex[0]))+' ago':'cel mai vechi de '+days(-left(ex[0]))):'',
+      open:ex.length>0&&function(){return {t:E?ex.length+' expired '+enPl(ex.length,'document','documents'):roNum(ex.length,'documente expirate','document expirat'),s:E?'the oldest first':'cele mai vechi primele',h:cfRows(ex.map(row),{js:"_docStF('expired')",n:ex.length})}}},
+    {v:n.soon,l:E?'expire within 30 days':'expira in 30 de zile',st:n.soon?'wn':'',
+      open:soon.length>0&&function(){return {t:E?soon.length+' '+enPl(soon.length,'document expires','documents expire')+' within 30 days':roNum(soon.length,'documente expira','document expira')+' in 30 de zile',s:first,h:cfRows(soon.map(row),{js:"_docStF('expSoon')",n:soon.length})}}},
+    {v:n.valid,l:E?'valid':'valabile',sub:perm?(E?perm+' with no expiry date':perm+' fara termen'):'',
+      open:val.length>0&&function(){return {t:E?val.length+' valid '+enPl(val.length,'document','documents'):roNum(val.length,'documente valabile','document valabil'),s:perm?(E?'the next to expire first, those without an expiry date last':'intai cele care expira mai repede, la urma cele fara termen'):first,h:cfRows(val.map(row),{js:"_docStF('valid')",n:bad?0:val.length})}}},
+    {v:nx?left(nx):nd(),l:E?'days to the next expiry':'zile pana la urmatoarea expirare',sub:nx?esc(nm(nx)):'',
+      open:fut.length>0&&function(){return {t:E?'What expires next':'Ce urmeaza sa expire',s:first,h:cfRows(fut.map(row),fut.length>CF_ROWS&&{js:"_docStF('valid')",l:E?'Show the valid documents in the table':'Arata documentele valabile in tabel'})}}}]});
 }
 // 1.0+ J7c (sistemul J) - pagina Documente (si registrele rapoartelor si sanctiunilor de pe ea) pe clase doc-* (styles.css, „J7c”), aceleasi valori;
 // fara card plin (aprobat de user la 04.12.2026: cifra de actionat, expirate / expira curand, are stare). Dialogurile raman.
@@ -86,12 +94,12 @@ async function rDoc(el){
       (isEN?'<option value="">All categories</option>':'<option value="">Toate categoriile</option>')+getDocCats().map(c=>'<option value="'+esc(c.id)+'"'+(df.cat===c.id?' selected':'')+'>'+esc(c.name)+'</option>').join('')+'</select>'+
     '<select class="doc-p6-bd1_solid_varbrd-r6-fs12" onchange="_docFilters.status=this.value;render()">'+
       (isEN?'<option value="">All statuses</option><option value="valid"':'<option value="">Toate statusurile</option><option value="valid"')+(df.status==='valid'?' selected':'')+(isEN?'>Valid</option><option value="expSoon"':'>Valabile</option><option value="expSoon"')+(df.status==='expSoon'?' selected':'')+(isEN?'>Expiring soon</option><option value="expired"':'>Expira curand</option><option value="expired"')+(df.status==='expired'?' selected':'')+(isEN?'>Expired</option></select>':'>Expirate</option></select>')+
-    '<button class="btn bo bsm" onclick="_docFilters={search:\'\',cat:\'\',status:\'\'};render()">Reset</button>'+
+    '<button class="btn bo bsm" onclick="_docFilters={search:\'\',cat:\'\',status:\'\'};render()">'+(isEN?'Clear filters':'Scoate filtrele')+'</button>'+
   '</div>';
-  h+=(isEN?'<div class="doc-dflex-jcflexend-mb14"><button class="btn bp" onclick="editDoc()">+ Add Document</button></div>':'<div class="doc-dflex-jcflexend-mb14"><button class="btn bp" onclick="editDoc()">+ Adauga Document</button></div>')+
+  h+=(isEN?'<div class="doc-dflex-jcflexend-mb14"><button class="btn bp" onclick="editDoc()">+ Add document</button></div>':'<div class="doc-dflex-jcflexend-mb14"><button class="btn bp" onclick="editDoc()">+ Adauga document</button></div>')+
   '<div class="pn"><div class="pb doc-oxauto">'+
   (data.length===0?(allData.length?(isEN?'<div class="es"><p>No document added.</p></div>':'<div class="es"><p>Niciun document adaugat.</p></div>')
-    :esAct((isEN?'<div class="es"><p>No document added.</p></div>':'<div class="es"><p>Niciun document adaugat.</p></div>'),{label:(isEN?'Add Document':'Adauga Document'),onclick:'editDoc()'},'documente')):
+    :esAct((isEN?'<div class="es"><p>No document added.</p></div>':'<div class="es"><p>Niciun document adaugat.</p></div>'),{label:(isEN?'Add document':'Adauga document'),onclick:'editDoc()'},'documente')):
     // v0.8 - coloana „Fisier” apare doar cand un document are fisier atasat
     (isEN?'<table class="dt"><thead><tr><th>Category</th><th>Name / No.</th><th>Issued</th><th>Expiry</th><th>Status</th>'+(_docHasFile?'<th>File</th>':'')+'<th>Actions</th></tr></thead><tbody>':'<table class="dt"><thead><tr><th>Categorie</th><th>Denumire / Nr.</th><th>Emitere</th><th>Expirare</th><th>Status</th>'+(_docHasFile?'<th>Fisier</th>':'')+'<th>Actiuni</th></tr></thead><tbody>')+
     data.map(d=>{const st=docStatus(d);return '<tr><td>'+esc(rDocCat(d.category))+'</td><td><strong>'+esc(d.name||'—')+'</strong><br><span class="doc-fs11-ctxtL">'+esc(d.number||'')+'</span></td>'+
@@ -211,6 +219,7 @@ function _regTogglePanel(id){
   var wasCollapsed=pn.classList.contains('pn-collapsed');
   pn.classList.toggle('pn-collapsed',!wasCollapsed);
   _regPanelOpen[id]=wasCollapsed;
+  _dtxSchedule();   // tabelul din panou are marime abia acum
 }
 
 // Responsabilul IPC desemnat pe o sectie, din configurare
@@ -395,8 +404,8 @@ async function saveSanct(id){
 async function delIpcRegistry(id,what){
   var isEN=CFG.lang==='en';
   if(!confirm(isEN?'Delete this record?':'Stergi aceasta inregistrare?'))return;
-  await dl('ipc_registry',id);
+  const u=[];await dl('ipc_registry',id,u);
   _regPanelOpen[what==='sanctiune'?'doc-p-sanct':'doc-p-resp']=true;
   logActivity(isEN?'Deleted a record from the IPC team register':'Stearsa inregistrare din registrul '+_team('g'));
-  render();
+  await delDone(u);
 }

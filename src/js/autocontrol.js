@@ -94,7 +94,7 @@ function _acStoryHTML(o){
   var E=o.isEN,L=E?1:0,W=_AC_ST[o.fam],c=o.cur,p=o.prev&&o.prev.n?o.prev:null,act=o.act;
   var a=function(k,txt){return '<a href="#" class="ac-st-a" onclick="event.preventDefault();'+act+'(\''+k+'\')">'+txt+'</a>'};
   // clasele scrise intregi (dlg_static cauta fiecare clasa in cod): cuvintele colorate si cifrele colorate
-  var CW={ok:'ac-st-ok',wn:'ac-st-wn',al:'ac-st-al',b:'ac-st-b',m:'ac-st-m'},CF={ok:' ac-st-f-ok',wn:' ac-st-f-wn',al:' ac-st-f-al'};
+  var CW={ok:'ac-st-ok',wn:'ac-st-wn',al:'ac-st-al',b:'ac-st-b',m:'ac-st-m'};
   var sp=function(cls,txt){return '<span class="'+CW[cls]+'">'+txt+'</span>'};
   var unit=function(n){return E?n+' '+(n===1?W.u[3]:W.u[2]):roNum(n,W.u[0],W.u[1])};
   var okW=function(n){return E?n+' '+W.ok[2]:n+' '+(n===1?W.ok[1]:W.ok[0])};
@@ -103,7 +103,7 @@ function _acStoryHTML(o){
   // culoare: „un zero nu e niciodata rosu”); 'b' = neutru
   var stCls=function(x){var k=kcState(x>=80?'ok':x>=60?'av':'al',x,c.n);return k===' k-ok'?'ok':k===' k-av'?'wn':k===' k-al'?'al':'b'};
   var d=p&&c.n?Math.round((c.pct-p.pct)*10)/10:null;
-  var h='<div class="ac-st"><div class="ac-st-txt">';   // ac-st-txt: coloana textului (min-width 0, ca grila sa nu se latesca)
+  var h='<div class="ac-st" data-cf="ac-'+o.fam+'"><div class="ac-st-txt">';   // ac-st-txt: coloana textului (min-width 0, ca grila sa nu se latesca)
   // titlul: constatarea
   if(!c.n)h+='<h3>'+(E?W.subj[1]+' in '+o.per+': '+W.nici[1]+' recorded':W.subj[0]+' in '+o.per+': '+W.nici[0]+' inregistrat'+(W.nici[0].indexOf('nicio ')===0?'a':''))+'</h3>';
   else h+='<h3>'+W.subj[L]+' in '+o.per+': '+sp(stCls(c.pct),_acStPct(c.pct)+'%')+
@@ -148,17 +148,40 @@ function _acStoryHTML(o){
         (E?(one?' has ':' have ')+W.nici[1]+' in the period. ':(one?' nu are ':' nu au ')+W.nici[0]+' in perioada. ')+a('cov',_acCovOpen?(E?'Hide the list':'Ascunde lista'):(E?'Show what is missing':'Arata ce lipseste'))+'.</p>';
     }
   }
-  h+='</div><div class="ac-st-big">';
-  // cele patru cifre: procentul (culoarea starii), cate s-au facut, neconformele, cele care se repeta; ultimele trei deschid Lista
+  // cele patru cifre: procentul (culoarea starii), cate s-au facut, neconformele, cele care se repeta; 1.4: fiecare isi deschide lista (cifra.js),
+  // din aceleasi inregistrari (o.src = _acSrc), iar legatura de sub ea duce in Lista, filtrata
   var arw=function(x){return x>0?'▲ ':x<0?'▼ ':''};
-  h+='<div class="ac-st-f'+(c.n?(CF[stCls(c.pct)]||''):'')+'"><b>'+(c.n?_acStPct(c.pct)+'%':nd())+'</b><span>'+W.pctW[L]+'</span>'+
-    (d==null?'':'<i>'+(d?arw(d)+_acStPct(Math.abs(d))+(E?' percentage points vs ':' puncte procentuale fata de ')+o.perP:(E?'same as ':'la fel ca ')+o.perP)+'</i>')+'</div>';
-  var dn=p?c.n-p.n:null;
-  h+='<button type="button" class="ac-st-f" onclick="'+act+'(\'all\')"><b>'+c.n+'</b><span>'+(E?W.u[2]+' '+W.made[1]:W.u[0]+' '+(W.made[0]==='recoltat'?'recoltate':W.u[0]==='teste'?'facute':'facute'))+'</span>'+
-    (dn==null?'':'<i>'+(dn?arw(dn)+Math.abs(dn)+(E?' vs ':' fata de ')+o.perP:(E?'same as ':'la fel ca ')+o.perP)+'</i>')+'</button>';
-  h+='<button type="button" class="ac-st-f'+(c.nc?' ac-st-f-al':'')+'" onclick="'+act+'(\'nc\')"><b>'+c.nc+'</b><span>'+W.bad[E?2:0]+'</span>'+(p?'<i>'+p.nc+' in '+o.perP+'</i>':'')+'</button>';
-  h+='<button type="button" class="ac-st-f'+(o.rec?' ac-st-f-al':'')+'" onclick="'+act+'(\'rec\')"><b>'+o.rec+'</b><span>'+(E?'repeating':'se repeta')+'</span><i>'+W.recS[L]+'</i></button>';
-  return h+'</div></div>';
+  var dn=p?c.n-p.n:null,S=o.src,wd=E?W.u[2]+' '+W.made[1]:W.u[0]+' '+(W.made[0]==='recoltat'?'recoltate':'facute'),tl=function(n,k){return {js:act+'(\''+k+'\')',n:n,l:n>CF_ROWS?(E?'See all '+n+' in the list':'Vezi toate cele '+n+' in lista'):(E?'Show in the list':'Arata in lista')}};
+  var bL=S.data.filter(S.bad).sort(function(x,y){return String(y.date||'').localeCompare(String(x.date||''))});
+  return h+'</div>'+stFigs([
+    {v:c.n?_acStPct(c.pct)+'%':nd(),l:W.pctW[L],st:c.n?stCls(c.pct):'',
+      sub:d==null?'':d?arw(d)+_acStPct(Math.abs(d))+(E?' percentage points vs ':' puncte procentuale fata de ')+o.perP:(E?'same as ':'la fel ca ')+o.perP,
+      open:c.n>0&&function(){return _acPctPanel(o.fam,S.data,S.bad,c,E)}},
+    {v:c.n,l:wd,sub:dn==null?'':dn?arw(dn)+Math.abs(dn)+(E?' vs ':' fata de ')+o.perP:(E?'same as ':'la fel ca ')+o.perP,
+      open:c.n>0&&function(){return {t:E?'What was tested: '+unit(c.n):'Ce s-a verificat: '+unit(c.n),s:E?'by '+W.col[3]:'pe '+W.col[0],
+        h:cfBars(cfCount(S.data,S.key,S.name,null,E?'not filled in':'necompletat'),{w:E?[W.col[2],W.col[3]]:[W.col[0],W.col[1]],more:tl(c.n,'all')})}}},
+    {v:c.nc,l:W.bad[E?2:0],st:c.nc?'al':'',sub:p?p.nc+' in '+o.perP:'',
+      open:c.nc>0&&function(){return {t:E?c.nc+' '+W.bad[2]+' '+unit(c.nc).replace(/^\S+ /,''):unit(c.nc)+' '+(c.nc===1?W.bad[1]:W.bad[0]),s:E?'the newest first':'cele mai noi primele',
+        h:cfRows(bL.map(function(r){return {go:S.edit+'('+_jsArg(r.id)+')',id:r.id,a:r.date?fmtDate(r.date):'',b:rSec(r.section),s:S.name(S.key(r)),c:S.det(r)||'—',d:r.reg_number||''}}),tl(c.nc,'nc'))}}},
+    {v:o.rec,l:E?'repeating':'se repeta',st:o.rec?'al':'',sub:W.recS[L],
+      open:o.rec>0&&function(){return {t:E?'Non-compliance repeats in '+o.rec+' '+(o.rec===1?'place':'places'):'Neconformitatea se repeta in '+roNum(o.rec,'locuri','loc'),s:E?'in two quarters or more of the year':'in doua trimestre sau mai multe ale anului',
+        h:cfRows(_acRecRows(S,E),{js:act+'(\'rec\')',l:E?'Show their records in the list':'Arata inregistrarile lor in lista'})}}}],'ac-'+o.fam)+'</div>';
+}
+// 1.4 - inregistrarile din spatele povestii unei familii: data = ale perioadei, year = tot anul, bad = neconforma, key / name = coloana, q = trimestrul,
+// rec = cheile care se repeta (_acRecurringKeys / _atpRecKeys / _uvRecKeys), edit = functia care deschide fisa, det = ce s-a gasit
+// procentul: calculul si partea conforma a fiecarei sectii, cele mai slabe primele; aceeasi lista in fila familiei si pe pagina principala
+function _acPctPanel(fam,data,bad,c,E,more){
+  var W=_AC_ST[fam],g={};data.forEach(function(r){var k=r.section||'';if(!g[k])g[k]={k:0,d:0};g[k].d++;if(!bad(r))g[k].k++});
+  return {t:cfHow(_acStPct(c.pct)+'%'),s:E?'by ward, the weakest first':'pe sectii, cele mai slabe primele',
+    h:cfCalc([{v:fn(c.conf),l:E?W.ok[2]:c.conf===1?W.ok[1]:W.ok[0]},':',{v:fn(c.n),l:E?(c.n===1?W.u[3]:W.u[2]):c.n===1?W.u[1]:W.u[0]},'=',{v:_acStPct(c.pct)+'%',l:W.pctW[E?1:0]}])+
+      cfBars(Object.keys(g).map(function(k){return {l:k?rSec(k):cfNoWard(E),k:g[k].k,d:g[k].d,none:!k}}).sort(function(x,y){return x.k/x.d-y.k/y.d||y.d-x.d}),{w:E?['wards','ward']:['sectii','sectie'],more:more})};
+}
+// locurile care se repeta: sectia, coloana si trimestrele cu neconformitati
+function _acRecRows(S,E){
+  return [...S.rec].map(function(k){
+    var l=S.year.filter(function(r){return S.bad(r)&&S.key(r)+'|||'+r.section===k}),q={};l.forEach(function(r){var x=S.q(r);q[x]=(q[x]||0)+1});
+    return {b:rSec(l[0].section),s:S.name(S.key(l[0])),n0:l.length,cl:E?'Non-compliant in':'Neconforme in',c:Object.keys(q).sort().map(function(x){return (E?'Q':'T')+x+' ('+q[x]+')'}).join(', '),d:l.length+' in total'};
+  }).sort(function(x,y){return y.n0-x.n0||x.b.localeCompare(y.b)});
 }
 // randul vederilor: pastilele Situatia / Lista (cu numarul randurilor listei), la dreapta uneltele listei (doar in Lista) si „+ Adauga”
 function _acViewBar(isEN,n,lst,tools,add){
@@ -357,7 +380,7 @@ function _acChipsRow(chips,clr,none,actions,isEN){
   var h='<div class="act-row ac-chips">';
   if(chips.length){
     chips.forEach(function(c){h+='<span class="ac-chip">'+esc(c[1])+'<button type="button" class="btn bo bsm" onclick="'+clr+'(\''+c[0]+'\')" aria-label="'+esc((isEN?'Remove filter: ':'Scoate filtrul: ')+c[1])+'" title="'+(isEN?'Remove filter':'Scoate filtrul')+'">'+ico('x','solo')+'</button></span>'});
-    h+='<button type="button" class="btn bo bsm" onclick="'+clr+'(\'all\')">'+(isEN?'Clear filters':'Sterge filtrele')+'</button>';
+    h+='<button type="button" class="btn bo bsm" onclick="'+clr+'(\'all\')">'+(isEN?'Clear filters':'Scoate filtrele')+'</button>';
   }else h+='<span class="ac-chips-none">'+none+'</span>';
   return h+'<span class="act-sp"></span>'+actions+'</div>';
 }
@@ -428,11 +451,11 @@ async function _acCellFilter(ptId,secId){
 }
 function renderAutoSkel(data,allData,matrix,probeTypes,sections,isEN,qLabel,k){
   let h='';const f=_autoProbeFilters;
-  // ── 0. vederile (P2): Situatia / Lista probelor; Import / Export CSV doar in Lista, „+ Adauga Proba” in amandoua ──
+  // ── 0. vederile (P2): Situatia / Lista probelor; importul si descarcarea CSV doar in Lista, „+ Adauga proba” in amandoua ──
   const rows=_acFilterSort(data,allData);
   h+=_acViewBar(isEN,rows.length,isEN?'Sample list':'Lista probelor',
-    '<button class="btn bs bsm" onclick="impAutoCSV()">Import CSV</button><button class="btn bw bsm" onclick="expAutoCSV()">Export CSV</button>',
-    '<button class="btn bp" onclick="editAuto()">+ '+(isEN?'Add Sample':'Adauga Proba')+'</button>');
+    '<button class="btn bs bsm" onclick="impAutoCSV()">'+(isEN?'Import from CSV':'Importa din CSV')+'</button><button class="btn bw bsm" onclick="expAutoCSV()">'+(isEN?'Download list (CSV)':'Descarca lista (CSV)')+'</button>',
+    '<button class="btn bp" onclick="editAuto()">+ '+(isEN?'Add sample':'Adauga proba')+'</button>');
   if(_acView==='lst')return h+_acSkelList(data,allData,rows,isEN);
   // ── 1. povestea (P3; in locul cardurilor): constatarea, cel mult patru fraze, patru cifre ──
   const mm=_acStoryMonths(data.map(r=>+r.month));
@@ -441,6 +464,7 @@ function renderAutoSkel(data,allData,matrix,probeTypes,sections,isEN,qLabel,k){
   h+=_acStoryHTML({isEN:isEN,fam:'micro',act:'_acCard',per:periodLabel(mm[0],mm[1])+' '+A.year,perP:periodLabel(mm[0],mm[1])+' '+(A.year-1),
     cur:acFamCount('micro',data),prev:acFamCount('micro',prev),
     cols:_acStoryTop(bad,r=>r.probe_type,x=>rProbe(x)),secs:_acStoryTop(bad,r=>r.section,x=>rSec(x)),rec:k.recurringNC,
+    src:{data:data,year:allData,bad:r=>r.result!=='conform',key:r=>r.probe_type,name:x=>rProbe(x),q:r=>r.quarter||Math.ceil(r.month/3),rec:_acRecurringKeys(allData),edit:'editAuto',det:r=>r.organism||r.details||r.notes},
     cov:{sec:k.secCov,secT:k.secTotal,col:Math.min(k.typCov,k.typTotal),colT:k.typTotal}});
   // panoul cardului „Acoperire sectii”: sectiile fara nicio proba in perioada, pe structuri, apoi zonele netestate (tip × sectie)
   if(_acCovOpen){
@@ -507,10 +531,10 @@ function _acSubtitle(isEN){
 }
 // intrarea in pagina din meniu (nav) duce la pagina principala; perioada si structurile raman (D3). 0.38 (P8): _acGoFam(k) intra direct in fila
 // unei familii (randurile ATP / proteine / UV din „Perioada aceasta”), cu o singura randare, filtrele modulului golite ca la schimbarea filei
-var _acNavFam=null;
+var _acNavFam=null,_acNavLst=false;   // _acGoFam(k,true): direct in Lista familiei („De cand ai lipsit”, dash_absent.js)
 function _acOnNav(){var k=_acNavFam;_acNavFam=null;_autoType='home';_autoTab='prezentare';_autoPage=0;_acCovOpen=false;_acView='sit';
-  if(k&&AC_FAMS.indexOf(k)>=0){_acFiltClear();_atpFiltClear();_uvFiltClear();_autoType=k}}
-function _acGoFam(k){_acNavFam=k;nav('autocontrol');_acNavFam=null}
+  if(k&&AC_FAMS.indexOf(k)>=0){_acFiltClear();_atpFiltClear();_uvFiltClear();_autoType=k;if(_acNavLst)_acView='lst'}}
+function _acGoFam(k,lst){_acNavFam=k;_acNavLst=!!lst;nav('autocontrol');_acNavFam=null;_acNavLst=false}
 function _acFamTab(t){_autoTab='prezentare';setAutoType(t)}
 // structurile paginii: sectiile grupei alese (secGroupOf) si inregistrarile lor; „Toate” = tot, ca pana la P5
 function _acGrpSecs(secs){secs=secs||[];return _autoChartGrp==='all'?secs:secs.filter(function(s){return secGroupOf(s)===_autoChartGrp})}
@@ -536,7 +560,7 @@ function _acPeriodFg(isEN,pills){
 // randul paginii principale (perioada, structurile, uneltele); plan = vederea Planificarii (fara unelte)
 function _acPeriodGrpHTML(isEN,plan){
   return '<div class="ac-filters ac-home-row">'+_acPeriodFg(isEN,true)+(plan?'':'<span class="act-sp"></span>'+
-    '<button class="btn bw bsm" onclick="genWord(genAnalizaAutoWord,'+(isEN?'\'Quality Control Analysis\'':'\'Analiza Autocontrol\'')+')">'+ico('file-text')+(isEN?'Word report':'Raport Word')+'</button>')+'</div>';
+    '<button class="btn bw bsm" onclick="genWord(genAnalizaAutoWord,'+(isEN?'\'Quality Control Analysis\'':'\'Analiza Autocontrol\'')+')">'+ico('file-text')+(isEN?'Download report (Word)':'Descarca raportul (Word)')+'</button>')+'</div>';
 }
 function _acShortDate(iso){var f=fmtDate(iso),y=String(iso||'').slice(0,4);return f.replace(new RegExp('^'+y+'[-./]|[-./]'+y+'$'),'')}
 // o = {year, whole}: whole = tot anul si toate inregistrarile (raportul Word, anual), fara perioada si structurile paginii
@@ -579,13 +603,13 @@ function _acHomeMonths(F){
 }
 function _acHomeStoryHTML(F,secs,isEN){
   var E=isEN,L=E?1:0,mm=_acHomeMonths(F),per=periodLabel(mm[0],mm[1])+' '+A.year;
-  var CW={ok:'ac-st-ok',wn:'ac-st-wn',al:'ac-st-al',b:'ac-st-b'},CF={ok:' ac-st-f-ok',wn:' ac-st-f-wn',al:' ac-st-f-al'};
+  var CW={ok:'ac-st-ok',wn:'ac-st-wn',al:'ac-st-al',b:'ac-st-b'};
   var sp=function(c,t){return '<span class="'+CW[c]+'">'+t+'</span>'};
   var a=function(oc,t){return '<a href="#" class="ac-st-a" onclick="event.preventDefault();'+oc+'">'+t+'</a>'};
   var stCls=function(f){var k=kcState(f.pct>=80?'ok':f.pct>=60?'av':'al',f.pct,f.n);return k===' k-ok'?'ok':k===' k-av'?'wn':k===' k-al'?'al':'b'};
   var withD=F.filter(function(f){return f.n}),none=F.filter(function(f){return !f.n});
   var SN=function(k){return _AC_HOME_SN[k][L]};
-  var h='<div class="ac-st"><div class="ac-st-txt">';
+  var h='<div class="ac-st" data-cf="ac-home"><div class="ac-st-txt">';
   if(!withD.length)h+='<h3>'+(E?'Quality Control in '+per+': nothing recorded':'Autocontrolul in '+per+': nicio inregistrare')+(_autoChartGrp!=='all'?(E?' in these structures':' in aceste structuri'):'')+'</h3>';
   else{
     var w=withD.slice().sort(function(x,y){return x.pct-y.pct})[0],wp=_acStPct(w.pct)+'%',t;
@@ -627,14 +651,14 @@ function _acHomeStoryHTML(F,secs,isEN){
         (ur>0?un2.join(', ')+(E?' and ':' si ')+a('_acHomeGoMx()',E?ur+' more':'inca '+ur):un2.join(E?' and ':' si '))+'.</p>';
     }
   }
-  h+='</div><div class="ac-st-big">';
   var hdr={micro:E?'Microbiological samples':'Probe microbiologice',atp:'ATP',prot:E?'Protein residue':'Proteine',uv:E?'UV check':'Testare UV'};
-  F.forEach(function(f){
+  return h+'</div>'+stFigs(F.map(function(f){
     var k="'"+f.k+"'";   // cheie fixa a familiei (AC_FAMS), ca handlerele filelor
-    if(!f.year.length){h+='<button type="button" class="ac-st-f" onclick="_acHomeFirst('+k+')"><b>'+nd()+'</b><span>'+hdr[f.k]+'</span><i>'+(E?'nothing in '+A.year+' · record the first':'nimic in '+A.year+' · inregistreaza primul')+'</i></button>';return}
-    h+='<button type="button" class="ac-st-f'+(f.n?(CF[stCls(f)]||''):'')+'" onclick="_acFamTab('+k+')"><b>'+(f.n?_acStPct(f.pct)+'%':nd())+'</b><span>'+hdr[f.k]+'</span><i>'+f.n+' '+_acFamUnit(f.k,E)+' · '+f.nc+' NC</i></button>';
-  });
-  return h+'</div></div>';
+    if(!f.year.length)return {v:nd(),l:hdr[f.k],sub:E?'nothing in '+A.year+' · record the first':'nimic in '+A.year+' · inregistreaza primul',on:'_acHomeFirst('+k+')'};
+    // 1.4: procentul isi deschide sectiile (cifra.js); legatura de sub ele duce in fila familiei. Fara nimic in perioada, direct in fila
+    return {v:f.n?_acStPct(f.pct)+'%':nd(),l:hdr[f.k],st:f.n?stCls(f):'',sub:f.n+' '+_acFamUnit(f.k,E)+' · '+f.nc+' NC',on:'_acFamTab('+k+')',
+      open:f.n>0&&function(){return _acPctPanel(f.k,f.data,function(r){return !f.ok(r)},f,E,{js:'_acFamTab('+k+')',own:1,l:(E?'Open the page: ':'Deschide pagina: ')+hdr[f.k]})}};
+  }),'ac-home')+'</div>';
 }
 // legaturile povestii de pe pagina principala: matricea de dedesubt; lista unei familii pe NC recurente
 function _acHomeGoMx(){var m=document.querySelector('#app-mn .ac-home-mx');if(m&&m.scrollIntoView)m.scrollIntoView({block:'start'})}
@@ -960,7 +984,7 @@ function renderAutoTab2(data,allData,matrix,probeTypes,sections,isEN,qLabel,zone
   const totalItems=planA.length+planB.length+planCFiltered.length;
   if(totalItems>0){
     h+='<div class="acs-pfoot">';
-    h+='<button class="btn bp" onclick="saveAutoPlanning()">'+(isEN?'Save planning to Calendar':'Salveaza planificarea in Calendar')+'</button></div>';
+    h+='<button class="btn bp" onclick="saveAutoPlanning()">'+(isEN?'Add the plan to the Calendar':'Pune planificarea in Calendar')+'</button></div>';
   }
   return h;
 }
@@ -1262,8 +1286,8 @@ async function editAuto(id){
       '<div class="fg"><label>'+(isEN?'Non-conformity details':'Neconformitati detaliate')+'</label><textarea id="f-auto-nc" rows="2" placeholder="'+(isEN?'Describe non-conformities...':'Descrie neconformitatile...')+'">'+esc(r.nc_details||'')+'</textarea></div>'+
     '</div>'+
     '<div class="fg"><label>'+(isEN?'Notes':'Observatii')+'</label><textarea id="f-auto-n" rows="2">'+esc(r.notes||'')+'</textarea></div>',
-  '<button class="btn bo" onclick="safeCloseM()">'+(isEN?'Cancel':'Anuleaza')+'</button>'+(!id?'<button class="btn bo" onclick="saveAutoAndNew()">'+(isEN?'Save + New':'Salveaza + Noua')+'</button>':'')+
-  '<button class="btn bp" onclick="saveAuto('+_jsArg(id||null)+')">'+(isEN?'Save & Close':'Salveaza')+'</button>');
+  '<button class="btn bo" onclick="safeCloseM()">'+(isEN?'Cancel':'Anuleaza')+'</button>'+(!id?'<button class="btn bo" onclick="saveAutoAndNew()">'+(isEN?'Save and add another':'Salveaza si adauga alta')+'</button>':'')+
+  '<button class="btn bp" onclick="saveAuto('+_jsArg(id||null)+')">'+(isEN?'Save':'Salveaza')+'</button>');
   setTimeout(()=>{addDatePreview('f-auto-dt');attachDirtyTracking();
   },50);
 }
@@ -1285,7 +1309,7 @@ async function saveAuto(id){
 async function saveAutoAndNew(){
   const rec=await _collectAutoRec(null);if(!rec)return;
   await pt('autocontrol',rec);logActivity(CFG.lang==='en'?'Added QC sample — '+rSec(rec.section):'Adaugat proba autocontrol — '+rSec(rec.section));
-  toastSaved(true);   // 1.3 (2): lipsea confirmarea la „Salveaza + Noua”
+  toastSaved(true);   // 1.3 (2): lipsea confirmarea la „Salveaza si adauga alta”
   // v13.27 - pastreaza ACELASI nr inregistrare (cazul tipic: pe un buletin sunt 4-5 probe diferite cu acelasi nr).
   // Restul campurilor comune se pastreaza ca user-ul nu retasteaza la fiecare proba din serie.
   const keep={probe_type:rec.probe_type,section:rec.section,date:rec.date,quarter:rec.quarter,month:rec.month,dsp_parallel:rec.dsp_parallel,reg_number:rec.reg_number||''};
@@ -1335,7 +1359,7 @@ function impAutoCSV(){const inp=document.createElement('input');inp.type='file';
     sec:has('sectie','sec\u0163ie','sec\u021Bie'),res:has('rezultat'),org:has('germen'),ufc:has('ufc'),
     det:has('detalii'),dsp:has('dsp'),reg:has('inregistrare','nr. inreg'),nc:has('neconformit'),notes:has('obs')};
   if(ci.pt<0||ci.sec<0||ci.res<0){
-    alert(_M('Antetul fisierului nu este recunoscut.\n\nColoane obligatorii: Tip Proba, Sectie, Rezultat.\n\nCel mai simplu: exporta intai din aplicatie (Export CSV) si foloseste acel fisier ca model.'));
+    alert(_M('Antetul fisierului nu este recunoscut.\n\nColoane obligatorii: Tip Proba, Sectie, Rezultat.\n\nCel mai simplu: exporta intai din aplicatie, cu butonul „Descarca lista (CSV)”, si foloseste acel fisier ca model.'));
     return;
   }
   const existing=(await ga('autocontrol')).filter(r=>r.year===A.year).length;
@@ -1521,9 +1545,9 @@ async function renderAutoTab4(isEN){
   h+='<div class="ac-filters acs-rbar">'+
     '<select class="acs-sel" onchange="_riskFilterSec=this.value;render()">'+
       '<option value="">'+(isEN?'All wards':'Toate sectiile')+'</option>'+secOptsGrouped(_riskFilterSec)+'</select>'+
-    (_riskFilterSec?'<button class="btn bo bsm" onclick="_riskFilterSec=\'\';render()">Reset</button>':'')+
+    (_riskFilterSec?'<button class="btn bo bsm" onclick="_riskFilterSec=\'\';render()">'+(isEN?'Clear filters':'Scoate filtrele')+'</button>':'')+
     '<div class="acs-f1"></div>'+
-    '<button class="btn bw bsm" onclick="genRiskMapWord()">'+ico('file-text')+(isEN?'Export Word':'Export Word')+'</button>'+
+    '<button class="btn bw bsm" onclick="genRiskMapWord()">'+ico('file-text')+(isEN?'Download map (Word)':'Descarca harta (Word)')+'</button>'+
     '<button class="btn bp" onclick="editRiskPoint()">+ '+(isEN?'Add risk point':'Adauga punct de risc')+'</button>'+
   '</div>';
 
@@ -1625,9 +1649,9 @@ async function saveRiskPoint(id){
 
 async function delRiskPoint(id){
   if(!confirm(CFG.lang==='en'?'Delete this risk point?':'Stergi acest punct de risc?'))return;
-  await dl('ipc_registry',id);
+  const u=[];await dl('ipc_registry',id,u);
   logActivity(CFG.lang==='en'?'Deleted risk point':'Sters punct de risc');
-  render();
+  await delDone(u);
 }
 
 async function genRiskMapWord(){

@@ -35,7 +35,7 @@ async function editUv(id){
     '<div class="fr"><div class="fg"><label>'+(isEN?'Surface type':'Tip suprafa\u021B\u0103')+'</label><select id="f-uv-surf"><option value="">\u2014</option>'+uvSurfOpts+'</select></div>'+
     '<div class="fg"><label>'+(isEN?'Result':'Rezultat')+'</label><select id="f-uv-res"><option value="pass"'+(r.result==='pass'?' selected':'')+'>Pass (marker '+( isEN?'removed':'\u00EEndep\u0103rtat')+')</option><option value="fail"'+(r.result==='fail'?' selected':'')+'>Fail (marker '+(isEN?'visible':'vizibil')+')</option></select></div></div>'+
     '<div class="fg"><label>'+(isEN?'Notes':'Observa\u021Bii')+'</label><textarea id="f-uv-notes" rows="2">'+esc(r.notes||'')+'</textarea></div>',
-    '<button class="btn bo" onclick="safeCloseM()">'+(isEN?'Cancel':'Anuleaz\u0103')+'</button><button class="btn bp" onclick="saveUv('+_jsArg(id||null)+')">'+(isEN?'Save':'Salveaz\u0103')+'</button>');
+    '<button class="btn bo" onclick="safeCloseM()">'+(isEN?'Cancel':'Anuleaza')+'</button><button class="btn bp" onclick="saveUv('+_jsArg(id||null)+')">'+(isEN?'Save':'Salveaza')+'</button>');
   setTimeout(()=>{addDatePreview('f-uv-date');attachDirtyTracking()},50);
 }
 async function saveUv(id){
@@ -109,7 +109,7 @@ async function renderUvSkel(isEN){
   let h='';
   // ── 0. vederile (Probe 2026-12-13, P2): Situatia (cifrele, graficul, matricea) / Lista verificarilor (filtrele, tabelul) ──
   const lst=_acView==='lst',rows=_uvSkFilter(data,year);
-  h+=_acViewBar(isEN,rows.length,isEN?'Check list':'Lista verificarilor','','<button class="btn bp" onclick="editUv()">+ '+(isEN?'Add UV Check':'Adaug\u0103 Verificare UV')+'</button>');
+  h+=_acViewBar(isEN,rows.length,isEN?'Check list':'Lista verificarilor','','<button class="btn bp" onclick="editUv()">+ '+(isEN?'Add UV check':'Adauga verificare UV')+'</button>');
   // ── 1. povestea (Probe P3; in locul cardurilor), aceeasi ca la probele microbiologice (_acStoryHTML) ──
   if(!lst){
     const mo=r=>+(String(r.date||'').slice(5,7)),mm=_acStoryMonths(data.map(mo));
@@ -118,6 +118,7 @@ async function renderUvSkel(isEN){
     h+=_acStoryHTML({isEN:isEN,fam:'uv',act:'_uvCard',per:periodLabel(mm[0],mm[1])+' '+A.year,perP:periodLabel(mm[0],mm[1])+' '+(A.year-1),
       cur:acFamCount('uv',data),prev:acFamCount('uv',prev),
       cols:_acStoryTop(bad,_uvKey,x=>{const c=cols.find(y=>y.id===x);return c?sn(c):_cfgItemName(conf,x)}),secs:_acStoryTop(bad,r=>r.section,x=>rSec(x)),rec:rec,
+      src:{data:data,year:year,bad:_uvNc,key:_uvKey,name:x=>{const c=cols.find(y=>y.id===x);return c?sn(c):_cfgItemName(conf,x)},q:_uvQ,rec:_uvRecKeys(year),edit:'editUv',det:r=>r.notes},
       cov:{sec:secCov,secT:sections.length,col:cCol,colT:nCol}});
   }
   if(_acCovOpen&&!lst){
@@ -157,7 +158,7 @@ async function renderUvSkel(isEN){
   h+='<div id="ac-tbl">'+_acPagHTML(rows.length,pages,isEN,null,null,unit,unit)+'<div class="acs-scroll">';
   if(!rows.length){
     var _ues='<div class="es"><p>'+(year.length?(isEN?'No UV checks match the filters.':'Nicio verificare UV nu corespunde filtrelor.'):(isEN?'No UV checks for':'Nicio verificare UV pentru')+' '+A.year+'.')+'</p></div>';
-    h+=year.length?_ues:esAct(_ues,{label:(isEN?'Add UV Check':'Adaug\u0103 Verificare UV'),onclick:'editUv()'},'autocontrol');
+    h+=year.length?_ues:esAct(_ues,{label:(isEN?'Add UV check':'Adauga verificare UV'),onclick:'editUv()'},'autocontrol');
   }else{
     h+='<table class="dt"><thead><tr><th>#</th><th>'+(isEN?'Date':'Data')+'</th><th>'+(isEN?'Ward':'Sec\u021Bia')+'</th><th>'+(isEN?'Surface / Location':'Suprafa\u021B\u0103 / Locatie')+'</th>'+
       '<th>'+(isEN?'Result':'Rezultat')+'</th><th class="ac-det">'+(isEN?'Notes':'Obs.')+'</th><th>'+(isEN?'Actions':'Ac\u021Biuni')+'</th></tr></thead><tbody>';

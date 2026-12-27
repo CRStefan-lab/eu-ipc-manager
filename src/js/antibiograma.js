@@ -121,8 +121,8 @@ var _abgSource='lab'; // 'lab' = from lab_isolates, 'iaam' = fallback
 // 1.2+ (povestea pe Antibiograma, 23.12.2026) - cifrele unui an, pe lunile 1..m2: izolatele, cate din IAAM, numararea pe germene si rezultatele S din
 // toate cele testate. useLab = din laborator; altfel germenii cu antibiograma din fisele IAAM. Fara niciun rezultat testat media e null, nu 0.
 function _abgYear(labData,cases,y,useLab,m2){
-  var o={n:0,iaam:0,germs:{},s:0,t:0},inM=function(d,m){var k=+String(d||'').slice(5,7)||+m||0;return !k||k<=m2};
-  var add=function(k,sus){o.n++;o.germs[k]=(o.germs[k]||0)+1;(sus||[]).forEach(function(x){o.t++;if(x.result==='S')o.s++})};
+  var o={n:0,iaam:0,germs:{},rez:{},s:0,t:0},inM=function(d,m){var k=+String(d||'').slice(5,7)||+m||0;return !k||k<=m2};
+  var add=function(k,sus){o.n++;o.germs[k]=(o.germs[k]||0)+1;var z=o.rez[k]||(o.rez[k]={s:0,t:0});(sus||[]).forEach(function(x){o.t++;z.t++;if(x.result==='S'){o.s++;z.s++}})};
   if(useLab)labData.forEach(function(r){if(r.year!==y||!inM(r.date))return;if(r.source==='iaam')o.iaam++;add(r.organism_code||r.organism,r.susceptibility)});
   else cases.forEach(function(r){if(r.year===y&&inM(null,r.month))(r.germeni||[]).forEach(function(g){if(g.susceptibility&&g.susceptibility.length)add(g.code||g.name,g.susceptibility)})});
   o.mean=o.t>0?o.s/o.t*100:null;return o;
@@ -171,10 +171,20 @@ async function _abgStoryHTML(labData,useLab,isEN){
     P.push((nr?stW('al',E?iso(nr)+' to report to '+au:iso(nr)+' de raportat la '+au):stW('ok',E?'No isolate to report to '+au:'Niciun izolat de raportat la '+au))+'. '+stA("nav('xdr')",E?'See the alerts':'Vezi alertele')+'.')}
   // (5) cate vin din cazurile IAAM
   if(useLab&&c.iaam)P.push(iso(c.iaam)+' ('+stPct(c.iaam,c.n)+(E?') '+enPl(c.iaam,'comes','come')+' from HAI cases.':c.iaam===1?') provine din cazuri IAAM.':') provin din cazuri IAAM.'));
-  var F=[{v:c.n,l:E?'isolates':'izolate',sub:p.n?p.n+' in '+perP:''},
-    {v:c.mean==null?nd():fnd(c.mean,0)+'%',l:E?'mean susceptibility':'sensibilitate medie',st:c.mean==null||part?'':c.mean>=70?'ok':'wn',sub:c.mean==null?(E?'no result tested':'niciun rezultat testat'):p.mean!=null?fnd(p.mean,0)+'% in '+perP:''}];
-  if(hasM)F.push({v:fnd(M.p,1)+'%',l:E?'at least MDR':'cel putin MDR',st:M.tr&&M.tr.cls!=='b'?M.tr.cls:'',sub:M.t.mdrPlus+(E?' of '+M.t.clasificate+' classifiable':' din '+M.t.clasificate+' clasificabile'),on:"nav('xdr')"});
-  F.push(useLab?{v:c.iaam,l:E?'isolates from HAI cases':'izolate din cazuri IAAM',sub:stPct(c.iaam,c.n)}:{v:gt.length,l:E?'organisms':'germeni'});
+  // 1.4: lista care se deschide din fiecare cifra (cifra.js)
+  var gw=E?['organisms','organism']:['germeni','germen'],mxF={js:'_abgGoMx()',own:1,l:E?'See the matrix':'Vezi matricea'};
+  var opG=function(){return {t:E?iso(c.n)+' by organism':(c.n===1?'Izolatul':'Cele '+iso(c.n))+' pe germeni',s:E?'the most frequent first':'cei mai frecventi primii',h:cfBars(gt.map(function(x){return {l:x[0],n:x[1]}}),{w:gw,more:mxF})}};
+  var F=[{v:c.n,l:E?'isolates':'izolate',sub:p.n?p.n+' in '+perP:'',open:c.n>0&&opG},
+    {v:c.mean==null?nd():fnd(c.mean,0)+'%',l:E?'mean susceptibility':'sensibilitate medie',st:c.mean==null||part?'':c.mean>=70?'ok':'wn',sub:c.mean==null?(E?'no result tested':'niciun rezultat testat'):p.mean!=null?fnd(p.mean,0)+'% in '+perP:'',
+      open:c.mean!=null&&function(){return {t:cfHow(fnd(c.mean,0)+'%'),s:E?'results S out of all tested; the most tested organisms first':'rezultatele S din toate cele testate; germenii cu cele mai multe rezultate primii',
+        h:cfCalc([{v:fn(c.s),l:E?'susceptible results (S)':'rezultate sensibile (S)'},':',{v:fn(c.t),l:E?'results tested':'rezultate testate'},'=',{v:fnd(c.mean,0)+'%',l:E?'mean susceptibility':'sensibilitate medie'}])+
+          cfBars(Object.keys(c.rez).filter(function(k){return c.rez[k].t>0}).map(function(k){return {l:germenName(k)||k,k:c.rez[k].s,d:c.rez[k].t}}).sort(function(a,b){return b.d-a.d}),{w:gw,more:mxF})}}}];
+  if(hasM)F.push({v:fnd(M.p,1)+'%',l:E?'at least MDR':'cel putin MDR',st:M.tr&&M.tr.cls!=='b'?M.tr.cls:'',sub:M.t.mdrPlus+(E?' of '+M.t.clasificate+' classifiable':' din '+M.t.clasificate+' clasificabile'),
+    open:M.t.mdrPlus>0&&function(){return _xdrMdrPanel(dx,M,{js:"nav('xdr')",l:E?'Open the MDR/XDR/PDR page':'Deschide pagina MDR/XDR/PDR'})}});
+  F.push(useLab?{v:c.iaam,l:E?'isolates from HAI cases':'izolate din cazuri IAAM',sub:stPct(c.iaam,c.n),
+    open:c.iaam>0&&function(){return {t:E?iso(c.iaam)+' from HAI cases':(c.iaam===1?'Un izolat din cazuri IAAM':'Cele '+iso(c.iaam)+' din cazuri IAAM'),s:E?'by ward':'pe sectii',
+      h:cfBars(cfCount(labData.filter(function(r){return r.year===y&&r.source==='iaam'}),function(r){return r.section},rSec,null,cfNoWard(E)),{w:E?['wards','ward']:['sectii','sectie'],more:{js:"nav('iaam')",l:E?'Open the HAI cases page':'Deschide pagina IAAM'}})}}}
+    :{v:gt.length,l:E?'organisms':'germeni',open:gt.length>0&&opG});
   return stBox({title:title,paras:P,figs:F});
 }
 // 1.0+ J5a (sistemul J) - pagina Antibiograma pe clase (styles.css, „Antibiograma (J5)”); asezarea si marimea matricei raman cele de azi.
@@ -196,7 +206,7 @@ async function rAntibiograma(el){
   // „se afiseaza datele din cazurile IAAM”, fals cand nu exista niciunul)
   if(!useLab&&!totalIsolates){
     h+=emptyState((isEN?'No data imported from the laboratory for ':'Nu exista date importate din laborator pentru ')+A.year+'.',
-      {label:(isEN?'Import Laboratory Data':'Import Date Laborator'),onclick:'importLabCSV()',ico:'folder-open'},'antibiograma');
+      {label:(isEN?'Import laboratory results':'Importa rezultate de laborator'),onclick:'importLabCSV()',ico:'folder-open'},'antibiograma');
   } else if(!useLab){
     h+=(isEN?'<div class="ib wrn"><span>No data imported from the laboratory. Showing the data from HAI cases.<br>':'<div class="ib wrn"><span>Nu exista date importate din laborator. Se afiseaza datele din cazurile IAAM.<br>')+
       (isEN?'<strong>Import the laboratory data</strong> for the full antibiogram.</span></div>':'<strong>Importa datele din laborator</strong> pentru antibiograma completa.</span></div>');
@@ -212,11 +222,11 @@ async function rAntibiograma(el){
     '<div class="abg-acts">'+
     // v0.13 - ordinea de pe toate paginile: uneltele, apoi importul si exporturile, la dreapta
     '<button class="btn bo bsm" onclick="labAliasDialog()">'+(CFG.lang==='en'?'Unrecognised names':'Denumiri nerecunoscute')+'</button>'+
-    '<button class="btn bo bsm" onclick="nav(\'xdr\')">'+(CFG.lang==='en'?'MDR / XDR classification':'Clasificare MDR / XDR')+'</button>'+
+    '<button class="btn bo bsm" onclick="nav(\'xdr\')">'+(CFG.lang==='en'?'See the MDR / XDR classification':'Vezi clasificarea MDR / XDR')+'</button>'+
     '<button class="btn bw bsm" onclick="genAntibiogramaWord()">'+T('abg_export_word')+'</button>'+
     '<button class="btn bw bsm" onclick="genAntibiogramaWHONET()">'+T('abg_export_whonet')+'</button>'+
     // 1.2 (comparatia cu CPIAAM 14.27, grupul 4) - importul e actiunea principala a paginii (in 14.27 era butonul plin): ultimul, la dreapta, plin
-    '<button class="btn bp bsm" onclick="importLabCSV()">'+ico('folder-open')+(isEN?'Import Laboratory Data':'Import Date Laborator')+'</button>'+
+    '<button class="btn bp bsm" onclick="importLabCSV()">'+ico('folder-open')+(isEN?'Import laboratory results':'Importa rezultate de laborator')+'</button>'+
     '</div></div><div class="pb">';
 
   // Filter row
@@ -237,8 +247,8 @@ async function rAntibiograma(el){
     '<span><i class="abg-s"></i> '+T('abg_verde')+'</span>'+
     '<span><i class="abg-i"></i> '+T('abg_galben')+'</span>'+
     '<span><i class="abg-r"></i> '+T('abg_rosu')+'</span>'+
-    // 0.34 (R4) - patratelul „netestat” e celula insasi (abg-na, cu „—”), nu un fundal egal cu cardul
-    '<span><i class="abg-na">—</i> '+T('abg_gri')+'</span>'+
+    // 1.4 (tabelele) - celula netestata e goala, deci si patratelul ei din legenda
+    '<span><i class="abg-na"></i> '+T('abg_gri')+'</span>'+
     '<span class="abg-low">'+T('abg_low_n')+'</span>'+
   '</div>';
   h+='<div id="abg-matrix-wrap"></div>';
@@ -290,38 +300,98 @@ async function abgRefreshMatrix(){
     germeni=result2.germeni;atbCols=result2.atbCols;
   }
 
-  if(germeni.length===0||atbCols.length===0){wrap.innerHTML='<p class="abg-empty">'+T('abg_no_data')+'</p>';return}
+  if(germeni.length===0||atbCols.length===0){_abgMx=null;wrap.innerHTML='<p class="abg-empty">'+T('abg_no_data')+'</p>';return}
+  _abgMx={germeni:germeni,atbCols:atbCols};
+  abgDrawMatrix();
+}
 
-  // Group atbCols by group
-  const grpOrder=[];const grpMap={};
-  atbCols.forEach(ac=>{if(!grpMap[ac.group]){grpMap[ac.group]=[];grpOrder.push(ac.group)}grpMap[ac.group].push(ac)});
-
-  let h='<div class="abg-wrap"><table class="abg-matrix">';
-  // Header row 1: group spans
-  h+='<thead><tr><th rowspan="2" class="abg-th-germ">'+T('abg_germen')+'</th><th rowspan="2" class="abg-th-n">n</th>';
-  grpOrder.forEach(g=>{h+='<th class="abg-grp" colspan="'+grpMap[g].length+'">'+esc(g.split(' (')[0])+'</th>'});
-  h+='</tr><tr>';
-  // Header row 2: individual ATBs
-  atbCols.forEach(ac=>{
-    const abbr=ac.name.length>8?ac.name.substring(0,8)+'.':ac.name;
-    h+='<th title="'+esc(ac.name)+' ('+esc(ac.code)+')">'+esc(abbr)+'</th>';
+// 1.4 (tabelele) - matricea pe Gram: o pastila pe fel de germen, doar antibioticele testate la germenii aratati, cu numele intregi, pe verticala,
+// si cu clasa lor la vedere (cerinta userului, 23.12.2026: „beta-lactamice” ramane deasupra penicilinelor, cefalosporinelor si carbapenemelor).
+// Cifrele sunt cele din buildAntibiogramMatrix*: aici se alege doar ce se arata.
+var _abgMx=null,_abgGramSel='neg';
+// Coloratia Gram dupa denumire, pe genurile din GERMENI_LIST (acoperite unul cate unul de test) si pe prescurtarile laboratorului. Fungii,
+// micobacteriile, bacteriile atipice si un nume necunoscut intorc '' si stau la „Alti germeni”, nu intr-o grupa ghicita.
+var ABG_GRAM_NEG=/gram\W{0,3}neg|actinobacillus|streptobacillus|pantoea|raoultella|cronobacter|\b(ps|kl|kleb)\. ?[a-z]|\b[esckp]\. ?(cloacae|marcescens|maltophilia|freundii|koseri|vulgaris|variicola|jejuni)\b|escherichia|\be\.? ?coli\b|klebsiella|\bk\. ?(pneumoniae|oxytoca|aerogenes)|enterobact|citrobacter|proteus|\bp\. ?(aeruginosa|mirabilis)|serratia|hafnia|morganella|providencia|salmonella|shigella|yersinia|acinetobacter|\ba\. ?baumannii|pseudomona|stenotrophomonas|burkholderia|haemophilus|legionella|achromobacter|aeromonas|agrobacterium|alcaligenes|campylobacter|flavobacterium|gardnerella|helicobacter|pasteurella|moraxella|neisseria|bacteroides|prevotella|fusobacterium/i;
+var ABG_GRAM_POS=/gram\W{0,3}po[sz]|staphylococc|stafilococ|\bsta(ph|f)\b|micrococc|\bs\. ?(aureus|epidermidis|haemolyticus|hominis|saprophyticus|pneumoniae|pyogenes|agalactiae)|\bc\. ?difficile|\b(mrsa|mssa|scn|cons)\b|streptococ|enterococ|\be\. ?(faecalis|faecium)|\bvre\b|corynebacterium|bacillus|listeria|clostridi|propionibacterium|cutibacterium/i;
+function abgGram(code,name){
+  var n=String(code&&typeof germenName==='function'?germenName(code):'')+' '+String(name||'');
+  return ABG_GRAM_NEG.test(n)?'neg':ABG_GRAM_POS.test(n)?'pos':'';   // intai negativii: „Bacillus gram negativ”, Actinobacillus
+}
+// Ce se arata pentru o pastila ('neg', 'pos', 'oth', '' = toti): germenii si coloanele cu cel putin un izolat testat la ei.
+function abgPick(mx,g){
+  var rows=mx.germeni.filter(function(x){return !g||(abgGram(x.code,x.name)||'oth')===g});
+  return {rows:rows,cols:mx.atbCols.map(function(c,i){return i}).filter(function(i){return rows.some(function(r){return r.atbs[i].tested>0})})};
+}
+// Clasa dintr-un grup al listei de antibiotice: „Beta-lactamice: Peniciline (J01C)” -> [Beta-lactamice, Peniciline]; „Macrolide (J01FA)” -> ['', Macrolide]
+function abgClass(group){var t=String(group||'').split(' (')[0],k=t.indexOf(': ');return k<0?['',t]:[t.slice(0,k),t.slice(k+2)]}
+// Numele din antet: fara sinonimul din paranteza (ramane in title), cu loc de rupere la combinatii; „(oral)” ramane, altfel ar fi alt medicament
+function abgHeadName(n){return String(n||'').replace(/ \((?!oral)[^)]*\)$/i,'').replace(/\s*([+\/])\s*/g,' $1 ')}
+// Un cuvant lung al clasei se poate desparti cu cratima cand clasa are doar doua coloane inguste (cratima moale: nu se vede altfel)
+function _abgShy(t){return esc(t).replace(/[a-z]{11,}/gi,function(w){return w.replace(/^(.{7,}?)(?=[^aeiou][aeiou].{2})/i,'$1&shy;')})}
+// Antetul pe trei trepte: familia (Beta-lactamice), clasa, antibioticul. O clasa cu un singur antibiotic nu are loc pe orizontala, deci numele ei
+// sta langa medicament, pe verticala; coloana lui ocupa si treptele de deasupra.
+function abgHeadHTML(cols){
+  var r=['','',''],C=cols.map(function(c){var k=abgClass(c.group);return {c:c,u:k[0],s:k[1]}});
+  var runs=function(list,key){var o=[];list.forEach(function(x){var z=o[o.length-1];if(z&&z[0][key]===x[key])z.push(x);else o.push([x])});return o};
+  var k=0,drug=function(x,row,cls){
+    r[row]+='<th class="abg-d" scope="col" data-c="'+(k++)+'"'+(row<2?' rowspan="'+(3-row)+'"':'')+' title="'+esc(x.c.name)+' ('+esc(x.c.code)+')'+(cls?', '+esc(cls.toLowerCase()):'')+'"><span class="abg-v">'+esc(abgHeadName(x.c.name))+
+      (cls?'<small>'+esc(cls)+'</small>':'')+'</span></th>'};
+  runs(C,'u').forEach(function(f){
+    var fam=f[0].u,one=!fam||f.length===1;
+    if(!one)r[0]+='<th class="abg-grp abg-fam" scope="colgroup" colspan="'+f.length+'">'+esc(fam)+'</th>';
+    runs(f,'s').forEach(function(g){
+      var row=one?0:1;
+      if(g.length===1){drug(g[0],row,one&&fam?fam+', '+g[0].s.toLowerCase():g[0].s);return}
+      r[row]+='<th class="abg-grp" scope="colgroup" colspan="'+g.length+'"'+(one?' rowspan="2"':'')+' title="'+esc(g[0].s)+'">'+_abgShy(g[0].s)+'</th>';
+      g.forEach(function(x){drug(x,2,'')});
+    });
   });
-  h+='</tr></thead><tbody>';
-  // Data rows
-  germeni.forEach(gd=>{
-    h+='<tr><th>'+esc(gd.name)+'<span class="abg-n">'+esc(gd.code)+'</span></th><td><strong>'+gd.count+'</strong></td>';
-    gd.atbs.forEach(a=>{
-      if(a.tested===0){h+='<td class="abg-na">—</td>'}
-      else{
-        const cls=a.pctS>=80?'abg-s':a.pctS>=50?'abg-i':'abg-r';
-        const low=a.tested<10?' abg-low':'';
-        h+='<td class="'+cls+low+'" title="'+a.susceptible+'/'+a.tested+' S ('+a.pctS+'%)">'+a.pctS+'%'+(a.tested<10?'*':'')+'</td>';
-      }
+  return '<thead><tr><th rowspan="3" class="abg-th-germ">'+T('abg_germen')+'</th><th rowspan="3" class="abg-th-n">n</th>'+r[0]+'</tr><tr>'+r[1]+'</tr><tr>'+r[2]+'</tr></thead>';
+}
+function abgGramPick(g){_abgGramSel=g;abgDrawMatrix()}
+function abgDrawMatrix(){
+  const wrap=document.getElementById('abg-matrix-wrap');if(!wrap||!_abgMx)return;
+  const isEN=CFG.lang==='en',mx=_abgMx,cnt={neg:0,pos:0,oth:0};
+  mx.germeni.forEach(x=>{cnt[abgGram(x.code,x.name)||'oth']++});
+  // o pastila apare doar cand are germeni; alegerea se pastreaza, iar cand filtrele o golesc se arata prima cu germeni
+  const pills=[['neg',isEN?'Gram-negative':'Gram-negativi'],['pos',isEN?'Gram-positive':'Gram-pozitivi'],['oth',isEN?'Other organisms':'Alti germeni']].filter(x=>cnt[x[0]]);
+  const sel=_abgGramSel===''||cnt[_abgGramSel]?_abgGramSel:pills[0][0];
+  const K=abgPick(mx,sel);
+  let h='<div class="abg-bar">'+tabBar(pills.concat([['',isEN?'All':'Toti']]).map(x=>({id:x[0],label:x[1],n:x[0]?cnt[x[0]]:mx.germeni.length,onclick:'abgGramPick('+_jsArg(x[0])+')'})),sel,'pill','tb-inline')+
+    '<span class="abg-unit">'+(isEN?'% susceptible':'% sensibile')+'</span><span class="abg-cap" id="abg-cap"></span></div>';
+  if(!K.cols.length){wrap.innerHTML=h+'<p class="abg-empty">'+(isEN?'No antibiotic tested for these organisms.':'Niciun antibiotic testat la acesti germeni.')+'</p>';return}
+  h+='<div class="abg-wrap"><table class="abg-matrix">'+abgHeadHTML(K.cols.map(i=>mx.atbCols[i]))+'<tbody>';
+  K.rows.forEach(gd=>{
+    h+='<tr><th scope="row">'+esc(gd.name)+'<span class="abg-n">'+esc(gd.code)+'</span></th><td class="abg-tot">'+gd.count+'</td>';
+    K.cols.forEach(i=>{
+      const a=gd.atbs[i];
+      if(a.tested===0){h+='<td class="abg-na"></td>';return}
+      const cls=a.pctS>=80?'abg-s':a.pctS>=50?'abg-i':'abg-r';
+      h+='<td class="'+cls+(a.tested<10?' abg-low':'')+'" title="'+esc(abgCellText(gd,a,isEN))+'">'+a.pctS+(a.tested<10?'*':'')+'</td>';
     });
     h+='</tr>';
   });
-  h+='</tbody></table></div>';
-  wrap.innerHTML=h;
+  wrap.innerHTML=h+'</tbody></table></div>';
+  const t=wrap.querySelector('.abg-matrix');t.style.minWidth=(214+K.cols.length*33)+'px';   // sub latimea asta tabelul se deruleaza lateral
+  t.addEventListener('mouseover',e=>_abgMark(t,e.target.closest('td,th')));
+  t.addEventListener('mouseleave',()=>_abgMark(t,null));
+}
+// Fraza unei celule: aceleasi numere din care iese procentul
+function abgCellText(gd,a,isEN){
+  const w=gd.name+', '+a.name.toLowerCase()+': ';
+  return w+(a.tested===0?(isEN?'not tested':'netestat'):a.susceptible+(isEN?' of '+a.tested+' susceptible':' din '+a.tested+(a.tested===1?' sensibil':' sensibile'))+' ('+a.pctS+'%)');
+}
+// Randul si antibioticul de sub mouse (pe telefon, celula atinsa), cu fraza celulei deasupra tabelului
+function _abgMark(t,c){
+  t.querySelectorAll('.hv,.hvc').forEach(x=>x.classList.remove('hv','hvc'));
+  const cap=document.getElementById('abg-cap');if(cap)cap.textContent='';
+  const tr=c&&c.closest('tbody tr');if(!tr||!_abgMx)return;
+  tr.classList.add('hv');
+  const k=c.cellIndex-2;if(k<0)return;
+  [].forEach.call(t.tBodies[0].rows,x=>x.cells[k+2].classList.add('hv'));
+  const th=t.tHead.querySelector('[data-c="'+k+'"]');if(th)th.classList.add('hv');
+  c.classList.add('hvc');
+  if(cap)cap.textContent=c.title||(tr.cells[0].firstChild.textContent+', '+(th?th.title.replace(/ \([A-Z]\d\d[^)]*\).*$/,'').toLowerCase():'')+': '+(CFG.lang==='en'?'not tested':'netestat'));
 }
 
 // ── Word Export Antibiograma ──
@@ -429,7 +499,7 @@ async function genAntibiogramaWord(){
 // ═══════════════════════════════════════════════════════════════
 function importLabCSV(){
   var isEN=CFG.lang==='en';
-  openM((isEN?'Import Laboratory Data':'Import Date Laborator'),
+  openM((isEN?'Import laboratory results':'Importa rezultate de laborator'),
     // `.ib` e display:flex, deci FIECARE copil direct devine coloana — inclusiv nodurile de text
     // neinvelite. Aici erau 9 copii (text + <br> + <strong> + bullet-uri), deci caseta iesea in
     // noua coloane inguste, cu bullet-ul singur pe un rand. Semnalat de user pe o captura.
@@ -445,7 +515,7 @@ function importLabCSV(){
     '<div id="lab-profil-box">'+(typeof labProfileOptions==='function'?labProfileOptions():'')+'</div>'+
     '<div id="lab-preview"></div>',
   (isEN?'<button class="btn bo" onclick="safeCloseM()">Cancel</button>':'<button class="btn bo" onclick="safeCloseM()">Anuleaza</button>')+
-  '<button class="btn bo" onclick="labProfileSave()" id="lab-prof-save" style="display:none">'+(CFG.lang==='en'?'Save mapping as profile':'Salveaza maparea ca profil')+'</button>'+
+  '<button class="btn bo" onclick="labProfileSave()" id="lab-prof-save" style="display:none">'+(CFG.lang==='en'?'Remember these columns':'Tine minte coloanele alese')+'</button>'+
   (isEN?'<button class="btn bp" id="lab-import-btn" onclick="processLabImport()" disabled>Import</button>':'<button class="btn bp" id="lab-import-btn" onclick="processLabImport()" disabled>Importa</button>'));
   attachDirtyTracking({skip:'#f-lab,#lab-profil'});
   document.getElementById('f-lab').onchange=previewLabFile;
@@ -826,9 +896,8 @@ async function labDeleteBatch(batch){
       {b:batch,n:ale.length,
        y:maiMultiAni?(isEN?'\nWarning: the batch spans several years — '+aniTxt+'. All of them are deleted.':'\nAtentie: lotul se intinde pe mai multi ani — '+aniTxt+'. Se sterg toate.'):'',
        i:legate?(isEN?'\n'+legate+' of them are linked to HAI cases; the link is lost.':'\n'+legate+' dintre ele sunt legate de cazuri IAAM; legatura se pierde.'):''})))return;
-  for(const r of ale)await dl('lab_isolates',r.id);
-  toastSaved();
-  render();
+  const u=[];for(const r of ale)await dl('lab_isolates',r.id,u);
+  await delDone(u);
 }
 
 // ═══ POTRIVIREA SPECIEI — NU se face cu `matchAtbName` ═══
@@ -1143,7 +1212,7 @@ function previewLabAuto(matrice,det){
     '<strong>'+Object.keys(specii).length+'</strong> specii, '+nrTeste+' teste antibiotic</span></div>');
 
   if(!izo.length){
-    h+=(isEN?'<div class="ib wrn"><span>No isolate found. If the file really does contain results, press <strong>“Not right — map manually”</strong> and choose the columns by hand.</span></div>':'<div class="ib wrn"><span>Nu am gasit niciun izolat. Daca fisierul chiar contine rezultate, apasa <strong>„Nu e corect — mapez manual"</strong> si alege coloanele de mana.</span></div>');
+    h+=(isEN?'<div class="ib wrn"><span>No isolate found. If the file really does contain results, press <strong>“Not right, I’ll choose the columns”</strong> and choose the columns by hand.</span></div>':'<div class="ib wrn"><span>Nu am gasit niciun izolat. Daca fisierul chiar contine rezultate, apasa <strong>„Nu e corect, aleg eu coloanele"</strong> si alege coloanele de mana.</span></div>');
   }else{
     h+=(isEN?'<div class="ib wrn"><span><strong>Look over the list below before importing.</strong> If something makes no sense — odd organisms, missing antibiotics — do not import; map manually.</span></div>':'<div class="ib wrn"><span><strong>Uita-te peste lista de mai jos inainte de a importa.</strong> Daca ceva nu are sens — germeni ciudati, antibiotice care lipsesc — nu importa; mapeaza manual.</span></div>');
     h+=labDataProtectionNote(isEN);   // 0.22 (R4) - mesajul de protectia datelor din aceeasi functie ca la eSpital
@@ -1169,7 +1238,7 @@ function previewLabAuto(matrice,det){
       (isEN?'<div class="fg"><label>Ward</label><input value="recognised from the file" disabled></div>':'<div class="fg"><label>Sectia</label><input value="recunoscuta din fisier" disabled></div>'))+
     (isEN?'<div class="fg"><label>Sample type, if not given in the file</label><input id="lab-auto-proba" placeholder="e.g. urine culture"></div>':'<div class="fg"><label>Tip proba, daca nu reiese din fisier</label><input id="lab-auto-proba" placeholder="ex: urocultura"></div>')+
     '</div>'+
-    (isEN?'<button class="btn bo bsm" onclick="labManualFallback()">Not right — map manually</button>':'<button class="btn bo bsm" onclick="labManualFallback()">Nu e corect — mapez manual</button>');
+    (isEN?'<button class="btn bo bsm" onclick="labManualFallback()">Not right, I’ll choose the columns</button>':'<button class="btn bo bsm" onclick="labManualFallback()">Nu e corect, aleg eu coloanele</button>');
   document.getElementById('lab-preview').innerHTML=h;
   document.getElementById('lab-import-btn').disabled=!izo.length;
   var _bs=document.getElementById('lab-prof-save');if(_bs)_bs.style.display='none';

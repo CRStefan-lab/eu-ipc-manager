@@ -247,6 +247,8 @@ async function renderAtpSkel(isEN,type){
     h+=_acStoryHTML({isEN:isEN,fam:prot?'prot':'atp',act:'_atpCard',per:periodLabel(mm[0],mm[1])+' '+A.year,perP:periodLabel(mm[0],mm[1])+' '+(A.year-1),
       cur:{n:st.n,conf:st.conf,nc:st.nc,pct:st.pct||0,caution:st.caution,rep:st.rep},prev:{n:pst.n,conf:pst.conf,nc:pst.nc,pct:pst.pct||0},
       cols:_acStoryTop(bad,_atpKey,x=>{const c=cols.find(y=>y.id===x);return c?sn(c):_orphanLabel()}),secs:_acStoryTop(bad,r=>r.section,x=>rSec(x)),rec:rec,
+      src:{data:data,year:year,bad:r=>atpVerdict(r)!=='conform',key:_atpKey,name:x=>{const c=cols.find(y=>y.id===x);return c?sn(c):_orphanLabel()},q:_atpQ,rec:_atpRecKeys(year),edit:'editAtp',
+        det:r=>atpResultText(r,isEN)},
       cov:{sec:secCov,secT:sections.length,col:cCol,colT:nCol}});
   }
   if(_acCovOpen&&!lst){
@@ -366,8 +368,8 @@ async function editAtp(id,typ){
       '<div class="fg"><label>'+(isEN?'Kit reading':'Citirea kitului')+opt+'</label><input id="f-atp-kitr" maxlength="20" value="'+esc(r.kit_reading||'')+'" placeholder="'+(isEN?'e.g. XX':'ex. XX')+'"></div></div></div>')+
     '<div id="f-atp-result-preview" class="atpd-m8_0"></div>'+
     '<div class="fg"><label>'+(isEN?'Notes':'Observații')+'</label><textarea id="f-atp-notes" rows="2">'+esc(r.notes||'')+'</textarea></div>',
-    // 0.37: „Salveaza + Noua” conturat, ca la probele microbiologice (un singur buton plin; stilul butonului fara culori, regula 0.33 D9)
-    '<button class="btn bo" onclick="safeCloseM()">'+(isEN?'Cancel':'Anulează')+'</button>'+(!id?'<button class="btn bo" onclick="saveAtpAndNew()">'+(isEN?'Save + New':'Salvează + Nouă')+'</button>':'')+'<button class="btn bp" onclick="saveAtp('+_jsArg(id||null)+')">'+(isEN?'Save':'Salvează')+'</button>');
+    // 0.37: „Salveaza si adauga alta” conturat, ca la probele microbiologice (un singur buton plin; stilul butonului fara culori, regula 0.33 D9)
+    '<button class="btn bo" onclick="safeCloseM()">'+(isEN?'Cancel':'Anuleaza')+'</button>'+(!id?'<button class="btn bo" onclick="saveAtpAndNew()">'+(isEN?'Save and add another':'Salveaza si adauga altul')+'</button>':'')+'<button class="btn bp" onclick="saveAtp('+_jsArg(id||null)+')">'+(isEN?'Save':'Salveaza')+'</button>');
   setTimeout(()=>{updateAtpResult();addDatePreview('f-atp-date');attachDirtyTracking()},50);
 }
 // v14.15 - schimbarea tipului arata/ascunde campurile, fara render() global (formularul ramane cum l-a completat userul)

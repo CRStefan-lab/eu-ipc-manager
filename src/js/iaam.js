@@ -240,9 +240,12 @@ function schitaConcluzii(){
     var g0=(_iaamGermeni&&_iaamGermeni[0])?_iaamGermeni[0]:null;
     if(g0&&g0.name)frazaA.push((isEN?'with ':'cu ')+g0.name);
     if(frazaA.length){
-      p.push(frazaA.join(', ')+(isEN
+      // 1.4 - „criteriile sunt indeplinite” doar cand cazul e clasificat ca infectie; altfel fraza ramane de completat
+      p.push(frazaA.join(', ')+(cls==='infectie'?(isEN
         ?'. The criteria for a healthcare-associated infection are met.'
-        :'. Criteriile pentru infectie asociata asistentei medicale sunt indeplinite.'));
+        :'. Criteriile pentru infectie asociata asistentei medicale sunt indeplinite.')
+        :cls==='colonizare'?(isEN?'. The case is classified as colonisation.':'. Cazul este clasificat drept colonizare.')
+        :(isEN?'. [Final classification: is it a healthcare-associated infection? why?]':'. [Clasificarea finala: este IAAM? de ce?]')));
     }
   }
 
@@ -257,6 +260,9 @@ function schitaConcluzii(){
   if(d.outbreak==='da'){
     p.push(isEN?'The case is part of a declared outbreak; see the outbreak record for the common source analysis.'
                :'Cazul face parte dintr-un focar declarat; analiza sursei comune se afla la dosarul focarului.');
+  }else if(d.outbreak!=='nu'){
+    p.push(isEN?'[Outbreak: is the case part of an outbreak? were there other cases with the same profile?]'
+               :'[Focar: face cazul parte dintr-un focar? au fost alte cazuri cu acelasi profil?]');
   }else{
     p.push(isEN?'No other cases with the same profile were identified in the ward during the reference period, which supports sporadic transmission rather than a common source.'
                :'Nu s-au identificat alte cazuri cu acelasi profil in sectie, in perioada de referinta, ceea ce sustine o transmitere sporadica si nu o sursa comuna.');
@@ -494,17 +500,19 @@ function removeIaamAtb(i){_iaamAtb.splice(i,1);document.getElementById('f-atb-ro
 // IAAM MODULE — wizard form cu 10 sectiuni
 // ═══════════════════════════════════════════════════════════════
 const IAAM_SECTIONS=[
-  {key:'patient',name:'Date pacient',nameEN:'Patient data',req:true},
-  {key:'hospital',name:'Spitalizare',nameEN:'Hospitalisation',req:true},
-  {key:'infection',name:'Infectie',nameEN:'Infection',req:true},
-  {key:'etiology',name:'Etiologie',nameEN:'Etiology',req:true},
-  {key:'risk',name:'Factori de risc',nameEN:'Risk factors',req:false},
-  {key:'antibiotics',name:'Tratament ATB',nameEN:'Antibiotic treatment',req:true},
-  {key:'history',name:'Istoric clinic',nameEN:'Clinical history',req:false},
-  {key:'contacts',name:'Contacti si focar',nameEN:'Contacts & outbreak',req:true},
-  {key:'measures',name:'Masuri si cauzalitate',nameEN:'Measures & causality',req:true},
-  {key:'discharge',name:'Externare si clasificare',nameEN:'Discharge & classification',req:true}
+  {key:'patient',name:'Date pacient',nameEN:'Patient data'},
+  {key:'hospital',name:'Spitalizare',nameEN:'Hospitalisation'},
+  {key:'infection',name:'Infectie',nameEN:'Infection'},
+  {key:'etiology',name:'Etiologie',nameEN:'Etiology'},
+  {key:'risk',name:'Factori de risc',nameEN:'Risk factors'},
+  {key:'antibiotics',name:'Tratament ATB',nameEN:'Antibiotic treatment'},
+  {key:'history',name:'Istoric clinic',nameEN:'Clinical history'},
+  {key:'contacts',name:'Contacti si focar',nameEN:'Contacts & outbreak'},
+  {key:'measures',name:'Masuri si cauzalitate',nameEN:'Measures & causality'},
+  {key:'discharge',name:'Externare si clasificare',nameEN:'Discharge & classification'}
 ];
+// 1.4 - cand se completeaza fiecare pas: la declararea cazului, la ancheta sau la externare (titlurile din lista pasilor)
+const IAAM_PHASES=[{from:0,name:'La declarare',nameEN:'When reporting'},{from:4,name:'Ancheta',nameEN:'Investigation'},{from:9,name:'La externare',nameEN:'At discharge'}];
 var _iaamFilters={search:'',sec:'',mdr:'',compl:'',month:''};
 // 1.3 - cautarea din lista cazurilor, scoasa din rIAAM ca sa o citeasca si cautarea rapida (cauta.js): acelasi numar in caseta si in lista
 function iaamSearchHit(r,s){
@@ -516,6 +524,8 @@ function iaamSearchHit(r,s){
 var _iaamGermeni=[];// [{code,name,mdr}]
 var _iaamAtb=[];// [{atc,name,route,date_start,date_stop}]
 var _iaamStep=0,_iaamDraft={},_iaamEditId=null;
+// 1.4 - pasii vizitati in dialogul deschis (lipsurile lor se spun), o salvare incercata, cazurile recente (propunerile „Folosite des”)
+var _iwSeen={},_iwSaveTried=false,_iwCases=[];
 // Timeline state
 var _tlOpen=false,_tlChecked=new Set(),_tlShowOnly=false,_tlActiveCluster=null,_tlViewStart=1,_tlMode='month';
 
@@ -584,11 +594,29 @@ async function _iaamStoryHTML(allData,isEN){
   if(!hp.none&&hp.missing.length){var mm={};hp.missing.forEach(function(m){mm[m]=1});P.push(haOutsideNote(rc.filter(function(r){return !!mm[+r.month]}).length,hp.missing,y,E))}
   if(hasP&&!same&&msP.length&&omzP>0){var oc=omz(haC,msP),nt=yoyPartNote(msP,y,fnd(haInMonths(rc,msP).length/oc*1000,2),fnd(haInMonths(prevAll,msP).length/omzP*1000,2),E);
     if(oc>0){if(P[4])P[4]+=' '+nt;else P[4]=nt}}
+  // 1.4: lista care se deschide din fiecare cifra (cifra.js), din aceleasi cazuri
+  var newest=function(a,b){return (+b.month||0)-(+a.month||0)||String(b.date_confirmed||'').localeCompare(String(a.date_confirmed||''))};
+  var row=function(r,x){return Object.assign({go:'editIAAM('+_jsArg(r.id)+')',id:r.id,a:MO[r.month-1],b:rSec(r.section),s:rInf(r.iaam_category||r.infection_type)},x)};
+  // tabelul paginii arata tot anul, si cazurile infirmate: cand are mai multe randuri decat cifra, legatura o spune
+  var mdrT=allData.filter(function(r){return r.mdr}).length,all=function(n,w){return E?'Show all '+n+' '+w+(n===1?'case':'cases')+' of the year in the table, including those not counted here':'Arata in tabel toate cele '+roNum(n,'cazuri','caz')+(w?' '+w.trim():'')+' din an, si cele nesocotite aici'},more=function(js,n,t,w){return t>n?{js:js,l:all(t,w||'')}:{js:js,n:n}};
+  var mdrL=rc.filter(function(r){return r.mdr}).sort(newest),incL=allData.filter(function(r){return r.completion<100}).sort(function(a,b){return a.completion-b.completion||newest(a,b)});
   return stBox({title:title,paras:P,figs:[
-    {v:rate!=null?fnd(rate,2):nd(),l:E?'per 1000 patient-days':'la 1000 zile-pacient',st:tr?tr.cls:'',sub:rateP!=null?fnd(rateP,2)+' in '+perP:''},
-    {v:cur.length,l:E?'HAI cases':'cazuri IAAM',sub:hasP?prev.length+' in '+perP:'',on:'_iaamClearF()'},
-    {v:mdr,l:E?'with MDR organisms':'cu germeni MDR',st:mdr?'al':'',sub:ms_.elig?stPct(mdr,ms_.elig)+(E?' of '+ms_.elig+' that can be MDR':' din '+ms_.elig+' care pot fi MDR'):'',on:'_iaamStF(\'mdr\',\'da\')'},
-    {v:inc,l:E?'incomplete forms':'fise incomplete',st:inc?'wn':'',sub:allData.length?(E?'average completion ':'completare medie ')+fnd(avg,1)+'%':'',on:'_iaamStF(\'compl\',\'incomplete\')'}]});
+    {v:rate!=null?fnd(rate,2):nd(),l:E?'per 1000 patient-days':'la 1000 zile-pacient',st:tr?tr.cls:'',sub:rateP!=null?fnd(rateP,2)+' in '+perP:'',
+      open:rate!=null&&function(){return {t:cfHow(fnd(rate,2)),s:(E?'the rate in ':'rata pe ')+per,
+        h:cfCalc([{v:fn(cur.length),l:cfW(cur.length,'HAI cases','HAI case','cazuri IAAM','caz IAAM')},':',{v:fn(omzC),l:E?'patient-days':'zile-pacient'},'× 1000 =',{v:fnd(rate,2),l:E?'per 1000 patient-days':'la 1000 zile-pacient'}])+
+          cfBars(cfMonths(cur,ms),{cap:13})}}},
+    {v:cur.length,l:E?'HAI cases':'cazuri IAAM',sub:hasP?prev.length+' in '+perP:'',
+      open:cur.length>0&&function(){return {t:E?'Where the '+cases(cur.length)+(cur.length===1?' was':' were'):cur.length===1?'Unde a fost cazul':'Unde au fost cele '+cases(cur.length),s:allData.length>cur.length?(E?'tap a ward to see all its cases of the year':'apasa pe o sectie ca sa-i vezi toate cazurile din an'):E?'tap a ward to see its cases':'apasa pe o sectie ca sa-i vezi cazurile',
+        h:cfBars(cfCount(cur,function(r){return r.section},rSec,function(k){return '_iaamStF(\'sec\','+_jsArg(k)+')'},cfNoWard(E)),{w:E?['wards','ward']:['sectii','sectie'],more:more('_iaamClearF()',cur.length,allData.length)})}}},
+    {v:mdr,l:E?'with MDR organisms':'cu germeni MDR',st:mdr?'al':'',sub:ms_.elig?stPct(mdr,ms_.elig)+(E?' of '+ms_.elig+' that can be MDR':' din '+ms_.elig+' care pot fi MDR'):'',
+      open:mdr>0&&function(){return {t:cases(mdr)+(E?' with MDR organisms':' cu germeni MDR'),s:E?'the newest first':'cele mai noi primele',
+        h:cfRows(mdrL.map(function(r){return row(r,{c:_arrLen(r.germeni)?r.germeni.map(function(g){return g.name}).join(', '):r.organism||'—',d:r.patient_initials||'—'})}),more('_iaamStF(\'mdr\',\'da\')',mdr,mdrT,'MDR '))}}},
+    {v:inc,l:E?'incomplete forms':'fise incomplete',st:inc?'wn':'',sub:allData.length?(E?'average completion ':'completare medie ')+fnd(avg,1)+'%':'',
+      open:inc>0&&function(){return {t:E?inc+' incomplete '+(inc===1?'form':'forms'):roNum(inc,'fise incomplete','fisa incompleta'),s:E?'the emptiest first':'cele mai goale primele',
+        h:cfRows(incL.map(function(r){
+          var s=calcIaamCompletion(r).sections,m=IAAM_SECTIONS.filter(function(x,i){return s[i]!=='green'}).map(function(x){return E?x.nameEN:x.name}),n=m.length-2;
+          return row(r,{cl:E?'Missing':'Lipseste',c:m.length?m.slice(0,2).join(', ')+(n>0?(E?' and '+n+' more':' si inca '+n):''):'—',d:r.completion+'%',n:r.completion});
+        }),{js:'_iaamStF(\'compl\',\'incomplete\')',n:inc})}}}]});
 }
 async function _iaamPlaySpec(allData,isEN){
   const rc=iaamRateCases(allData),hp=await haPeriod(A.year,1,12),m=Math.max(dataLastMonth(rc,A.year),hp.none?0:Math.max.apply(null,hp.months));
@@ -602,6 +630,8 @@ async function rIAAM(el){
   allData.forEach(r=>{if(r.completion===undefined)r.completion=calcIaamCompletion(r).total});
   // v0.8 - coloana „Atribuire” apare doar cand un caz din an e atribuit altei sectii (altfel era „—” pe toate randurile)
   const _iaShowAttr=allData.some(r=>r.section_attribution&&r.section_attribution!==r.section);
+  // 1.4 (tabelele) - coloanele alese pe calculatorul acesta (iaamCols); „Sectia de dobandire” apare singura, ca pana acum, cat timp nu e aleasa altfel
+  const _iaC=iaamCols(_iaShowAttr).filter(c=>c.on),_iaCk=_iaC.map(c=>c.k),_iaX=_iaC.length>6;
   // 1.0+ J4a (W2) - filtrul e o functie cu o cheie de sarit: numarul de pe o pastila = cazurile care ar ramane cu acea valoare si cu
   // celelalte filtre active (cautare, sectie, luna, celalalt grup de pastile). Regulile sunt cele de pana acum, neschimbate.
   const _iaPass=(r,f,skip)=>{
@@ -633,6 +663,9 @@ async function rIAAM(el){
     else if(_sc==='attribution'){va=rSec(a.section_attribution||a.section).toLowerCase();vb=rSec(b.section_attribution||b.section).toLowerCase();return va<vb?-_sd:va>vb?_sd:0}
     else if(_sc==='germen'){va=(a.germeni&&a.germeni.length?a.germeni[0].name:a.organism||'').toLowerCase();vb=(b.germeni&&b.germeni.length?b.germeni[0].name:b.organism||'').toLowerCase();return va<vb?-_sd:va>vb?_sd:0}
     else if(_sc==='patient'){va=(a.patient_initials||a.patient||'').toLowerCase();vb=(b.patient_initials||b.patient||'').toLowerCase();return va<vb?-_sd:va>vb?_sd:0}
+    else if(_sc==='doctor'){va=String(a.doctor||'').toLowerCase();vb=String(b.doctor||'').toLowerCase();return va<vb?-_sd:va>vb?_sd:0}
+    // o data sau o clasificare necompletata sta la sfarsit, in ambele sensuri
+    else if(_sc==='conf'||_sc==='adm'||_sc==='cls'){var _k={conf:'date_confirmed',adm:'date_admission',cls:'classification'}[_sc];va=String(a[_k]||'');vb=String(b[_k]||'');if(!va||!vb)return va?-1:vb?1:0;return va<vb?-_sd:va>vb?_sd:0}
     else if(_sc==='reg'){va=+(a.reg_number)||0;vb=+(b.reg_number)||0}
     else if(_sc==='completion'){va=a.completion||0;vb=b.completion||0}
     else{va=a.month||0;vb=b.month||0}
@@ -667,7 +700,7 @@ async function rIAAM(el){
       '<option value="">'+(isEN?'All wards':'Toate sectiile')+'</option>'+secOptsGrouped(f.sec)+'</select>'+
     '<select onchange="_iaamFilters.month=this.value;render()">'+
       '<option value="">'+(isEN?'All months':'Toate lunile')+'</option>'+MO.map((m,i)=>'<option value="'+(i+1)+'"'+(f.month===''+(i+1)?' selected':'')+'>'+m+'</option>').join('')+'</select>'+
-    '<button class="btn bo bsm" onclick="_iaamFilters={search:\'\',sec:\'\',mdr:\'\',compl:\'\',month:\'\'};render()">Reset</button>'+
+    '<button class="btn bo bsm" onclick="_iaamFilters={search:\'\',sec:\'\',mdr:\'\',compl:\'\',month:\'\'};render()">'+(isEN?'Clear filters':'Scoate filtrele')+'</button>'+
   '</div>';
   (function(){
     var cnt=function(k,v){var g={};Object.keys(f).forEach(function(x){g[x]=f[x]});g[k]=v;return allData.filter(function(r){return _iaPass(r,g)}).length};
@@ -679,40 +712,44 @@ async function rIAAM(el){
     '</div>';
   })();
   // v0.13 - randul de actiuni, la fel pe toate paginile: la dreapta importurile, exporturile, apoi actiunea principala
-  h+='<div class="act-row"><span class="act-sp"></span>'+
-    '<button class="btn bw bsm" onclick="exportIAAM()">Export JSON</button>'+
-    '<button class="btn bp" onclick="editIAAM()">+ '+(isEN?'New HAI Case':'Caz IAAM Nou')+'</button></div>'+
+  h+='<div class="act-row"><span class="act-sp"></span>'+(data.length?iaamColsMenu(_iaShowAttr,isEN):'')+
+    '<button class="btn bw bsm" onclick="exportIAAM()">'+(isEN?'Download list (JSON)':'Descarca lista (JSON)')+'</button>'+
+    '<button class="btn bp" onclick="editIAAM()">+ '+(isEN?'Add HAI case':'Adauga caz IAAM')+'</button></div>'+
   '<div class="pn"><div class="pb iaam-tbl">'+
   (data.length===0?(f.search||f.sec||f.mdr||f.compl||f.month?function(x){return x}:function(x){return esAct(x,null,'iaam')})('<div class="es"><p>'+(isEN?'No HAI cases':'Niciun caz IAAM')+' '+(f.search||f.sec||f.mdr||f.compl||f.month?(isEN?'found with selected filters':'gasit cu filtrele selectate'):(isEN?'for ':'pentru ')+A.year)+'.</p><button class="btn bp" onclick="editIAAM()">'+(isEN?'Add first case':'Adauga primul caz')+'</button></div>'):
-    _ipPag+'<table class="dt iaam-dt"><thead><tr><th class="iaam-c-dot"></th>'+
-    (function(){var cols=[['month',isEN?'Month':'Luna'],['reg',isEN?'Reg. No.':'Nr. Inreg.'],['section',isEN?'Ward / Category':'Sectie / Categorie'],['attribution',isEN?'Attribution':'Atribuire'],['germen',isEN?'Pathogen':'Germen'],['patient',isEN?'Patient':'Pacient'],['completion',isEN?'Completion':'Completare']];if(!_iaShowAttr)cols=cols.filter(function(c){return c[0]!=='attribution'});return cols.map(function(c){var arrow=_iaamSort.col===c[0]?(_iaamSort.dir==='asc'?' &#9650;':' &#9660;'):'';return '<th onclick="toggleIaamSort(\''+c[0]+'\')" class="ac-sortable'+(_iaamSort.col===c[0]?' sorted':'')+'">'+c[1]+arrow+'</th>'}).join('')})()+'<th>'+(isEN?'Actions':'Actiuni')+'</th></tr></thead><tbody>'+
+    _ipPag+'<table class="dt iaam-dt'+(_iaX?' iaam-x':'')+'"><thead><tr>'+
+    _iaC.map(c=>'<th onclick="toggleIaamSort('+_jsArg(c.k)+')" class="ac-sortable'+(_iaamSort.col===c.k?' sorted':'')+'">'+c.h[isEN?1:0]+(_iaamSort.col===c.k?(_iaamSort.dir==='asc'?' &#9650;':' &#9660;'):'')+'</th>').join('')+
+    '<th>'+(isEN?'Actions':'Actiuni')+'</th></tr></thead><tbody>'+
     _ipRows.map((r,i)=>{
-      const comp=r.completion||0;
-      const dotCls=comp>=100?'iw-dot-green':comp>=40?'iw-dot-yellow':'iw-dot-grey';
-      const complCls=comp>=100?'compl-100':comp>=40?'compl-60':'compl-30';
       const germs=r.germeni&&r.germeni.length?r.germeni.map(g=>g.name).join(', '):(r.organism||'—');
-      // 1.0+ J4a (W2) - luna se scrie o data pe serie (primul caz al fiecarei luni in ordinea afisata); seria noua incepe cu o linie.
-      // J4e (F1, Fable b63f736): doar cand lista e sortata dupa luna; pe orice alta sortare luna se scrie pe fiecare rand, ca pana la J4a
-      // (sortata dupa germen, „o data pe serie” lasa luna pe 24 de randuri din 39, la intamplare).
+      // 1.0+ J4a (W2) - seria unei luni incepe cu o linie, doar cand lista e sortata dupa luna (J4e, F1). 1.4 (tabelele): luna se scrie pe fiecare
+      // rand (la mijlocul listei primul rand al seriei nu mai e pe ecran), stearsa; ingrosata pe primul caz al seriei.
       const _bySeries=_iaamSort.col==='month';
       const moFirst=!_bySeries||i===0||_ipRows[i-1].month!==r.month;
-      return '<tr'+(_bySeries&&moFirst&&i>0?' class="iaam-mo-first"':'')+'><td><span class="iw-nav-dot iaam-dot '+dotCls+'"></span></td>'+
-        '<td class="iaam-mo">'+(moFirst?(MO[r.month-1]||'?'):'')+'</td>'+
-        '<td class="iaam-reg">'+esc(r.reg_number||'—')+'</td>'+
-        '<td><strong>'+esc(rSec(r.section))+'</strong><br><span class="iaam-sub iaam-cat" title="'+esc(rInf(r.iaam_category||r.infection_type))+'">'+esc(rInf(r.iaam_category||r.infection_type))+'</span></td>'+
-        (_iaShowAttr?'<td class="iaam-attr'+(r.section_attribution&&r.section_attribution!==r.section?' on':'')+'">'+(r.section_attribution&&r.section_attribution!==r.section?esc(rSec(r.section_attribution)):'—')+'</td>':'')+
-        '<td><strong>'+esc(germs)+'</strong>'+(r.mdr?' <span class="bdg bdg-r">MDR</span>':'')+'</td>'+
-        '<td class="iaam-pat">'+esc(r.patient_initials||r.patient||'—')+(r.fo_number&&dpUseFo()?'<br><span class="iaam-sub">'+(r.fo_number.toUpperCase().startsWith('FO')?'':(isEN?'MR: ':'FO: '))+esc(r.fo_number)+'</span>':'')+'</td>'+
-        '<td><span class="compl-badge '+complCls+'">'+esc(comp)+'%</span></td>'+
+      const st=iaamListState(r,isEN);
+      const cell={
+        month:()=>'<td class="iaam-mo'+(moFirst?' iaam-mo-1':'')+'">'+(MO[r.month-1]||'?')+'</td>',
+        reg:()=>'<td class="iaam-reg">'+esc(r.reg_number||'—')+'</td>',
+        section:()=>'<td><strong>'+esc(rSec(r.section))+'</strong><br><span class="iaam-sub iaam-cat" title="'+esc(rInf(r.iaam_category||r.infection_type))+'">'+esc(rInf(r.iaam_category||r.infection_type))+'</span></td>',
+        attribution:()=>'<td class="iaam-attr'+(r.section_attribution&&r.section_attribution!==r.section?' on':'')+'">'+(r.section_attribution&&r.section_attribution!==r.section?esc(rSec(r.section_attribution)):'—')+'</td>',
+        germen:()=>'<td class="iaam-g"><strong>'+esc(germs)+'</strong>'+(r.mdr?' <span class="bdg bdg-r">MDR</span>':'')+'</td>',
+        patient:()=>'<td class="iaam-pat">'+esc(r.patient_initials||r.patient||'—')+(r.fo_number&&dpUseFo()?'<br><span class="iaam-sub">'+(r.fo_number.toUpperCase().startsWith('FO')?'':(isEN?'MR: ':'FO: '))+esc(r.fo_number)+'</span>':'')+'</td>',
+        doctor:()=>'<td class="iaam-ex">'+esc(r.doctor||'—')+'</td>',
+        conf:()=>'<td class="iaam-ex">'+(r.date_confirmed?esc(fmtDate(r.date_confirmed)):'—')+'</td>',
+        adm:()=>'<td class="iaam-ex">'+(r.date_admission?esc(fmtDate(r.date_admission)):'—')+'</td>',
+        cls:()=>'<td class="iaam-ex">'+esc(iaamClsLabel(r.classification,isEN)||r.classification||'—')+'</td>',
+        completion:()=>'<td>'+st.html+'</td>'
+      };
+      return '<tr class="'+(_bySeries&&moFirst&&i>0?'iaam-mo-first':'')+(st.miss?' row-warn':'')+'">'+_iaCk.map(k=>cell[k]()).join('')+
         // 1.0+ J4a (W2) - „Editeaza” cu text (actiunea de rand); fisa, ancheta, dublarea si stergerea raman iconite
         // 1.2 (paginile incarcate) - pe rand raman „Editeaza” si meniul „Mai mult”: fisa, ancheta, dublarea si stergerea, cu numele
         // scrise (inainte patru iconite fara text); handlerele neschimbate
-        '<td class="act"><button class="btn bo bsm iaam-edit" onclick="editIAAM('+_jsArg(r.id)+')">'+(isEN?'Edit':'Editeaza')+'</button>'+
+        '<td class="act"><button class="btn bo bsm iaam-edit" onclick="editIAAM('+_jsArg(r.id)+')"'+(_iaX?' title="'+(isEN?'Edit':'Editeaza')+'" aria-label="'+(isEN?'Edit':'Editeaza')+'">'+ico('pencil','solo'):'>'+(isEN?'Edit':'Editeaza'))+'</button>'+
         menuDD(isEN?'More':'Mai mult',[
           {onclick:'genFisaIAAM('+_jsArg(r.id)+')',ico:'clipboard-list',label:(isEN?'HAI case form':'Fisa IAAM')},
           {onclick:'genAnchetaWord('+_jsArg(r.id)+')',ico:'file-text',label:(isEN?'Epidemiological Investigation':'Ancheta Epidemiologica')},
           {onclick:'duplicateIAAM('+_jsArg(r.id)+')',ico:'copy',label:(isEN?'Duplicate':'Duplica'),title:(isEN?'Duplicate — copies section, doctor, origin; clears patient data':'Duplica — copiaza sectia, doctorul, originea; sterge datele pacient')},
-          {onclick:'delRec(\'iaam\','+_jsArg(r.id)+')',ico:'trash-2',label:(isEN?'Delete':'Sterge')}],{v:'bo'})+'</td></tr>';
+          {onclick:'delRec(\'iaam\','+_jsArg(r.id)+')',ico:'trash-2',label:(isEN?'Delete':'Sterge')}],_iaX?{v:'bo',solo:true,ico:'chevron-down',title:isEN?'More':'Mai mult'}:{v:'bo'})+'</td></tr>';
     }).join('')+
     '</tbody></table>'+_ipPag)+
   '</div></div>';
@@ -720,21 +757,129 @@ async function rIAAM(el){
   plcMount('iaam-play');
 }
 
+// 1.4 (tabelele) - coloanele listei: k = cheia (si a sortarii), h = antetul, n = numele din meniul „Coloane” (cand difera), d = afisata din start.
+// Alegerea (CFG.iaam_cols, {cheie: true / false}, doar abaterile de la inceput) e a calculatorului (protectedKeys), nu a spitalului.
+const IAAM_COLS=[{k:'month',h:['Luna','Month'],d:1},{k:'reg',h:['Nr. Inreg.','Reg. No.'],n:['Nr. inregistrare','Registration number'],d:1},
+  {k:'section',h:['Sectie / Categorie','Ward / Category'],d:1},{k:'attribution',h:['Sectia de dobandire','Ward of acquisition']},
+  {k:'germen',h:['Germen','Pathogen'],d:1},{k:'patient',h:['Pacient','Patient'],d:1},{k:'doctor',h:['Medic curant','Attending physician']},
+  {k:'adm',h:['Internare','Admission'],n:['Data internarii','Admission date']},{k:'conf',h:['Confirmare','Confirmation'],n:['Data confirmarii','Confirmation date']},
+  {k:'cls',h:['Clasificare','Classification'],n:['Clasificarea finala','Final classification']},{k:'completion',h:['Completare','Completion'],d:1}];
+function iaamCols(showAttr){
+  const v=CFG.iaam_cols&&typeof CFG.iaam_cols==='object'?CFG.iaam_cols:{};
+  return IAAM_COLS.map(function(c){return Object.assign({},c,{on:typeof v[c.k]==='boolean'?v[c.k]:c.k==='attribution'?!!showAttr:!!c.d})});
+}
+function iaamColsMenu(showAttr,isEN){
+  const C=iaamCols(showAttr),L=isEN?1:0,it=function(c){return '<label class="mdd-ck"><input type="checkbox"'+(c.on?' checked':'')+' id="iaam-col-'+c.k+'" onchange="iaamColToggle('+_jsArg(c.k)+',this.checked)"> '+(c.n||c.h)[L]+'</label>'};
+  const changed=CFG.iaam_cols&&Object.keys(CFG.iaam_cols).length;
+  return '<details class="mdd iaam-cols" id="iaam-cols" ontoggle="_mddPlace(this)"><summary class="btn bo bsm" aria-haspopup="true">'+(isEN?'Columns':'Coloane')+ico('chevron-down')+'</summary><div class="mdd-list">'+
+    '<div class="mdd-h">'+(isEN?'Usual columns':'Coloanele obisnuite')+'</div>'+C.filter(function(c){return c.d}).map(it).join('')+
+    '<div class="mdd-h">'+(isEN?'Can be added':'De adaugat')+'</div>'+C.filter(function(c){return !c.d}).map(it).join('')+
+    '<div class="mdd-f">'+(isEN?'The choice stays on this computer.':'Alegerea ramane pe calculatorul acesta.')+(changed?' <button type="button" class="btn bo bsm" onclick="iaamColReset()">'+(isEN?'Back to the usual columns':'Revino la coloanele obisnuite')+'</button>':'')+'</div></div></details>';
+}
+async function _iaamColSave(v,focus){
+  if(v&&Object.keys(v).length)CFG.iaam_cols=v;else delete CFG.iaam_cols;
+  const o=document.querySelector('#iaam-cols .mdd-list'),st=o?o.scrollTop:0;
+  await saveCfg();await render();
+  const d=document.getElementById('iaam-cols');if(!d)return;   // meniul ramane deschis, ca sa se aleaga mai multe la rand
+  // asezat imediat (evenimentul toggle vine mai tarziu) si fara derularea paginii la focus, care l-ar inchide
+  d.open=true;_mddPlace(d);const f=document.getElementById(focus);if(f)f.focus({preventScroll:true});
+  const l=d.querySelector('.mdd-list'),keep=function(){l.scrollTop=st};keep();d.addEventListener('toggle',keep,{once:true});
+}
+async function iaamColToggle(k,on){
+  const v=Object.assign({},CFG.iaam_cols),c=IAAM_COLS.find(function(x){return x.k===k});
+  if(k!=='attribution'&&on===!!c.d)delete v[k];else v[k]=on;   // „Sectia de dobandire” n-are un inceput fix (apare cand un caz o are), deci se tine minte mereu
+  // ordonata dupa o coloana scoasa, lista n-ar mai spune dupa ce e ordonata
+  if(!on&&_iaamSort.col===k)_iaamSort={col:'month',dir:'asc'};
+  await _iaamColSave(v,'iaam-col-'+k);
+}
+function iaamColReset(){return _iaamColSave(null,'iaam-col-month')}
+function iaamClsLabel(v,isEN){return {colonizare:isEN?'Colonisation':'Colonizare',infectie:isEN?'Confirmed infection (HAI)':'Infectie confirmata (IAAM)',infirmat:isEN?'Ruled out (not HAI)':'Infirmat (nu este IAAM)'}[v]||''}
+// Starea din lista, pe procentul salvat (cel pe care numara si pastilele „Complete / Incomplete”): 100 = complet; altfel spune CE lipseste, din
+// aceeasi lista ca formularul (IAAM_REQ). Un procent salvat sub 100 la o fisa careia nu-i mai lipseste nimic arata doar procentul, fara galben.
+function iaamListState(r,isEN){
+  const c=+r.completion||0,L=isEN?1:0,m=[],pc=c+'%'+(isEN?' complete':' completat');
+  if(c>=100)return {miss:false,html:'<span class="iaam-ok">'+ico('check')+(isEN?'complete':'complet')+'</span>'};
+  IAAM_SECTIONS.forEach(function(x,i){iaamMissing(r,i).forEach(function(q){m.push(q.n[L])})});
+  if(m.length)return {miss:true,html:'<span class="iaam-miss" title="'+pc+'"><b>'+(isEN?'To complete':'De completat')+'</b>'+esc(m.join(', '))+'</span>'};
+  return {miss:false,html:'<span class="iaam-opt">'+pc+'</span>'};
+}
+
 // ═══ IAAM WIZARD FUNCTIONS ═══
 function _arrLen(v){return Array.isArray(v)&&v.length>0}
+// 1.4 (formularul de caz) - lista unica a campurilor obligatorii: din ea ies steluta de langa camp, „lipseste: …” din lista pasilor, mesajul
+// de sub camp si starea „complet” a pasului (calcIaamCompletion). Fata de lista de pana la 1.3 sunt in plus raspunsurile care se completau
+// singure: infectie sau colonizare, focarul, izolarea si cauza unui deces. n = numele in „lipseste: …”, m = mesajul de sub camp, w = campul
+// conditionat (se cere doar cand e cazul). Factorii de risc si istoricul clinic (hotararea userului, 26.12.2026) sunt obligatorii, cu raspuns si
+// pentru „nu are”: no_risk_factors si no_history, dupa modelul lui no_antibiotic; un raspuns „nu are” nu sta langa un factor sau un istoric scris.
+const _iwMeasures=function(d){return !!(d.measures&&d.measures.length>0)};
+// un contact completat (un rand gol, abia adaugat, nu e raspuns) sau textul scris intr-o versiune veche
+const _iwCtcAny=function(c){return Array.isArray(c)?c.some(function(x){return x&&(x.initials||x.fo||x.interval||x.room||x.date_start||x.date_stop)}):!!(c&&c!=='Fara contacti de salon')};
+const IAAM_REQ={
+  0:[{id:'f-pinit',n:['initialele','initials'],ok:d=>!!d.patient_initials},
+     {id:'f-dob',n:['data nasterii','date of birth'],ok:d=>!!d.date_of_birth},
+     {id:'f-sex',n:['sexul','sex'],m:['Alege sexul.','Choose the sex.'],ok:d=>!!d.sex},
+     {id:'f-mo',n:['luna raportarii','reporting month'],ok:d=>!!d.month}],
+  1:[{id:'f-sec',n:['sectia raportoare','reporting ward'],m:['Alege sectia. Fara ea cazul nu se poate salva.','Choose the ward. The case cannot be saved without it.'],ok:d=>!!d.section},
+     {id:'f-dint',n:['data internarii','admission date'],ok:d=>!!d.date_admission}],
+  2:[{id:'f-iaam-cat',n:['categoria IAAM','HAI category'],ok:d=>!!d.iaam_category},
+     {id:'f-act',n:['infectie sau colonizare','infection or colonisation'],m:['Alege una dintre variante.','Choose one of the options.'],ok:d=>!!d.active_type},
+     {id:'f-dep',n:['modul de depistare','detection method'],m:['Alege cum a fost depistat cazul.','Choose how the case was detected.'],ok:d=>!!d.detection},
+     // pana la 1.3 se punea singura data de azi; lipsa ei scoate cazul din procentul „raportate in cel mult 24 de ore”, deci se cere
+     {id:'f-drap',n:['data raportarii','reporting date'],m:['Alege data sau apasa „Azi”.','Choose the date or press “Today”.'],ok:d=>!!d.date_reported}],
+  3:[{id:'f-germ-search',n:['germenul','organism'],ok:d=>!!((d.germeni&&d.germeni.length>0)||d.organism)}],
+  4:[{id:'f-no-rf',n:['factorii de risc','risk factors'],m:['Alege factorii de risc sau bifeaza ca nu are.','Choose the risk factors or tick that there are none.'],
+      ok:d=>_arrLen(d.risk_factors)||iaamNoRisk(d)}],
+  5:[{id:'f-no-atb',n:['antibioticul sau „fara tratament”','antibiotic or “no treatment”'],ok:d=>!!(d.no_antibiotic||(d.antibiotics&&d.antibiotics.length>0))}],
+  6:[{id:'f-hist',n:['istoricul clinic','clinical history'],m:['Scrie istoricul clinic pe scurt. Daca nu are antecedente, bifeaza casuta.','Write a short clinical history. If there is none, tick the box.'],
+      ok:d=>!!(String(d.clinical_history||'').trim()||d.no_history)}],
+  7:[{id:'f-ctc',n:['contactii de salon','room contacts'],m:['Alege „Nu” sau adauga contactii.','Choose “No” or add the contacts.'],
+      ok:d=>!!(d.no_contacts||_iwCtcAny(d.contacts))},
+     {id:'f-foc',n:['focarul','outbreak'],m:['Alege Da sau Nu.','Choose Yes or No.'],ok:d=>!!d.outbreak}],
+  8:[{id:'f-izolare',n:['izolarea','isolation'],m:['Alege Da sau Nu.','Choose Yes or No.'],ok:d=>_iwMeasures(d)||(d.isolation!==undefined&&d.isolation!==null)},
+     {id:'f-precautiuni',n:['precautiunile','precautions'],ok:d=>_iwMeasures(d)||!!d.precautions}],
+  9:[{id:'f-status-ext',n:['starea la externare','status at discharge'],ok:d=>!!d.status_externare},
+     {id:'f-cauza-deces',n:['cauza decesului','cause of death'],m:['Alege una dintre variante.','Choose one of the options.'],w:d=>d.status_externare==='Decedat',ok:d=>d.status_externare!=='Decedat'||!!d.cauza_deces},
+     {id:'f-orig',n:['originea infectiei','origin of infection'],ok:d=>!!d.origin}]
+};
+function iaamMissing(d,step){return (IAAM_REQ[step]||[]).filter(function(r){return !r.ok(d)})}
+// Datele imposibile: singurele, impreuna cu sectia lipsa, care opresc salvarea. Cat se scrie intr-un camp, anul pe jumatate tastat nu e o greseala;
+// ramas asa dupa ce s-a iesit din camp, da. Externarea poate fi in viitor (planificata). [camp, id, pas, numele, numele in engleza]
+const IAAM_DATES=[['date_of_birth','f-dob',0,'Data nasterii','The date of birth'],['date_admission','f-dint',1,'Data internarii','The admission date'],
+  ['date_discharge','f-dext',1,'Data externarii','The discharge date'],['date_symptom_onset','f-dsimpt',2,'Data debutului','The onset date'],
+  ['date_confirmed','f-dconf',2,'Data confirmarii','The confirmation date'],['date_reported','f-drap',2,'Data raportarii','The reporting date'],
+  ['date_negativare','f-dneg',2,'Data negativarii','The clearance date'],['date_device','f-dev-date',6,'Data dispozitivului sau a interventiei','The device or surgery date'],
+  ['date_deces','f-deces-date',9,'Data decesului','The date of death'],['validated_date','f-valid-date',9,'Data validarii','The validation date']];
+let _iwTyping='';   // campul de data in care se scrie acum
+function iaamDateErrors(d){
+  const E=CFG.lang==='en',o=[],t=todayISO(),ok={};
+  const bad=function(k,ro,en){const x=IAAM_DATES.find(function(y){return y[0]===k});ok[k]=false;o.push({step:x[2],id:x[1],msg:E?en:ro})};
+  IAAM_DATES.forEach(function(x){const v=d[x[0]];if(!v||(x[0]==='date_deces'&&d.status_externare!=='Decedat'))return;
+    if(parseInt(v,10)<1900){if(_iwTyping!==x[1])bad(x[0],x[3]+': anul nu e scris intreg.',x[4]+': the year is not complete.')}
+    else if(v>t&&x[0]!=='date_discharge')bad(x[0],x[3]+' e in viitor.',x[4]+' is in the future.');else ok[x[0]]=true});
+  const before=function(a,b,ro,en){if(ok[a]&&ok[b]&&d[a]<d[b])bad(a,ro+' ('+fmtDate(d[b])+').',en+' ('+fmtDate(d[b])+').')};
+  before('date_admission','date_of_birth','Internarea e inaintea nasterii','The admission is before the date of birth');
+  before('date_discharge','date_admission','Externarea e inaintea internarii','The discharge is before the admission');
+  before('date_symptom_onset','date_of_birth','Debutul e inaintea nasterii','The onset is before the date of birth');
+  before('date_confirmed','date_of_birth','Confirmarea e inaintea nasterii','The confirmation is before the date of birth');
+  before('date_deces','date_admission','Decesul e inaintea internarii','The death is before the admission');
+  return o.sort(function(a,b){return a.step-b.step});
+}
 function calcIaamCompletion(d){
-  const checks=[
-    [!!(d.patient_initials&&d.date_of_birth&&d.sex&&d.month), !!(d.patient_initials||d.date_of_birth||d.sex)],
-    [!!(d.section&&d.date_admission), !!(d.section||d.date_admission||d.doctor)],
-    [!!(d.iaam_category&&d.detection), !!(d.iaam_category||d.detection||d.date_confirmed)],
-    [!!((d.germeni&&d.germeni.length>0)||(d.organism)), !!((d.germeni&&d.germeni.length>0)||d.organism)],
-    [!!(d.risk_factors&&d.risk_factors.length>0), !!(d.risk_factors&&d.risk_factors.length>0)],
-    [!!(d.no_antibiotic||(d.antibiotics&&d.antibiotics.length>0)), !!(d.no_antibiotic||(d.antibiotics&&d.antibiotics.length>0))],
-    [!!(d.clinical_history), !!(d.clinical_history||(d.comorbidities&&d.comorbidities.length>0)||d.procedures)],
-    [!!(d.no_contacts||_arrLen(d.contacts)||(typeof d.contacts==='string'&&d.contacts&&d.contacts!=='Fara contacti de salon')), !!(d.no_contacts||_arrLen(d.contacts)||(typeof d.contacts==='string'&&d.contacts)||d.outbreak==='da')],
-    [!!(d.isolation!==undefined&&d.precautions||(d.measures&&d.measures.length>0)), !!(d.isolation!==undefined||d.precautions||d.ppe_used||d.terminal_cleaning||d.biocide_used||d.retraining||d.measures&&d.measures.length>0||d.suspected_source)],
-    [!!(d.status_externare&&d.origin), !!(d.status_externare||d.origin||d.classification||d.conclusions)]
+  // „complet” = niciun camp obligatoriu lipsa (IAAM_REQ)
+  const full=IAAM_SECTIONS.map(function(x,i){return !iaamMissing(d,i).length});
+  const part=[
+    !!(d.patient_initials||d.date_of_birth||d.sex),
+    !!(d.section||d.date_admission||d.doctor),
+    !!(d.iaam_category||d.detection||d.date_confirmed||d.active_type),
+    !!((d.germeni&&d.germeni.length>0)||d.organism),
+    _arrLen(d.risk_factors)||iaamNoRisk(d),
+    !!(d.no_antibiotic||(d.antibiotics&&d.antibiotics.length>0)),
+    !!(d.clinical_history||d.no_history||(d.comorbidities&&d.comorbidities.length>0)||d.procedures),
+    !!(d.no_contacts||_iwCtcAny(d.contacts)||d.outbreak),
+    !!((d.isolation!==undefined&&d.isolation!==null)||d.precautions||d.ppe_used||d.terminal_cleaning||d.biocide_used||d.retraining||_iwMeasures(d)||d.suspected_source),
+    !!(d.status_externare||d.origin||d.classification||d.conclusions)
   ];
+  const checks=full.map(function(f,i){return [f,part[i]]});
   const sections=checks.map(([full,partial])=>full?'green':partial?'yellow':'grey');
   const filled=sections.filter(s=>s==='green').length;
   const partial=sections.filter(s=>s==='yellow').length;
@@ -747,21 +892,148 @@ function renderIaamNav(){
   const comp=calcIaamCompletion(_iaamDraft);
   const nav=document.getElementById('iw-nav');if(!nav)return;
   let h='';
-  // 1.0+ J4b (W4, hotararea userului 3, DESIGN_SISTEM_J §12) - lista pasilor cu starea de azi (calcIaamCompletion, neschimbata): forma spune
+  // 1.0+ J4b (W4, hotararea userului 3, DESIGN_SISTEM_J §12) - lista pasilor cu starea din calcIaamCompletion: forma spune
   // starea (complet = cerc plin cu bifa, partial = jumatate, necompletat = gol; title cu cuvantul), pasul curent e marcat (aria-current),
-  // pasii fara req au „optional”.
+  // 1.4: toti pasii sunt obligatorii; pasii pe grupe (IAAM_PHASES); un pas vizitat spune ce ii lipseste, unul cu o data imposibila „de corectat”.
   const _stW={green:isEN?'Complete':'Complet',yellow:isEN?'Partial':'Partial',grey:isEN?'Not filled in':'Necompletat'};
+  const wrong=iaamDateErrors(_iaamDraft);
   IAAM_SECTIONS.forEach((sec,i)=>{
     const dot=comp.sections[i];
     const name=isEN?sec.nameEN:sec.name;
+    const ph=IAAM_PHASES.find(function(x){return x.from===i});
+    if(ph)h+='<div class="iw-nav-grp">'+esc(isEN?ph.nameEN:ph.name)+'</div>';
+    const bad=wrong.some(function(x){return x.step===i});
+    const miss=!bad&&i!==_iaamStep&&_iwSeen[i]?iaamMissing(_iaamDraft,i):[];
+    const word=bad?(isEN?'To correct':'De corectat'):_stW[dot];
     h+='<div class="iw-nav-item'+(i===_iaamStep?' active':'')+'"'+(i===_iaamStep?' aria-current="step"':'')+' onclick="iaamNavTo('+i+')">'+
       '<span class="iw-nav-num">'+(i+1)+'</span>'+
-      '<span class="iw-nav-txt">'+esc(name)+(sec.req?'':'<span class="iw-nav-opt">'+(isEN?'optional':'optional')+'</span>')+'</span>'+
-      '<span class="iw-st iw-st-'+dot+'" title="'+_stW[dot]+'" aria-label="'+_stW[dot]+'"></span></div>';
+      '<span class="iw-nav-txt">'+esc(name)+
+        (bad?'<span class="iw-nav-miss iw-nav-bad">'+(isEN?'to correct':'de corectat')+'</span>':'')+
+        (miss.length?'<span class="iw-nav-miss">'+(isEN?'missing: ':'lipseste: ')+miss.map(function(r){return r.n[isEN?1:0]}).join(', ')+'</span>':'')+'</span>'+
+      '<span class="iw-st iw-st-'+(bad?'bad':dot)+'" title="'+word+'" aria-label="'+word+'"></span></div>';
   });
   h+='<div class="iw-nav-pct">'+
     (isEN?'Completion':'Completare')+': <strong>'+comp.total+'%</strong></div>';
   nav.innerHTML=h;
+}
+
+// ═══ 1.4 - piesele formularului de caz ═══
+// Un camp: eticheta, steluta (camp din IAAM_REQ), nota „completat automat”, continutul, explicatia de sub el
+function _iwStar(){return '<span class="iw-star" title="'+(CFG.lang==='en'?'Required':'Obligatoriu')+'">*</span>'}
+function _iwF(id,label,inner,o){
+  o=o||{};const rq=(IAAM_REQ[_iaamStep]||[]).some(function(r){return r.id===id});
+  return '<div class="fg'+(o.cls?' '+o.cls:'')+'" data-f="'+id+'"'+(o.wrap?' id="'+o.wrap+'"':'')+(o.hide?' hidden':'')+'><label>'+label+
+    (rq?_iwStar():'')+(o.auto?'<span class="iw-auto">'+o.auto+'</span>':'')+'</label>'+inner+
+    (o.hint?'<small class="iaamd-ctxtL-fs11-dblock-mt2">'+o.hint+'</small>':'')+'</div>';
+}
+function _iwH(ro,en){return '<h5 class="iw-sec">'+(CFG.lang==='en'?en:ro)+'</h5>'}
+function _iwDate(id,v,attr){return '<input type="date" id="'+id+'" value="'+esc(v||'')+'"'+(attr||'')+'>'}
+function _iwText(id,v,attr){return '<input id="'+id+'" value="'+esc(v||'')+'"'+(attr||'')+'>'}
+// O lista scurta (2-4 variante) ca butoane: radio-uri native, deci merg si din tastatura. Nimic nu e ales din start; inca un click pe varianta
+// aleasa o sterge. val = ce e ales ('' = fara raspuns); on = ce se intampla la schimbare.
+function _iwSeg(id,opts,val,on){
+  const E=CFG.lang==='en';
+  return '<div class="iw-seg" id="'+id+'" role="radiogroup" data-was="'+esc(val||'')+'"'+(on?' onchange="'+on+'"':'')+'>'+opts.map(function(o){
+    return '<label title="'+(E?'Click again to clear the answer':'Inca un click sterge raspunsul')+'"><input type="radio" name="'+id+'" value="'+esc(o[0])+'"'+(val===o[0]?' checked':'')+' onclick="_iwSegClick(this)"><span>'+esc(o[1])+'</span></label>'}).join('')+'</div>';
+}
+function _iwSegClick(inp){
+  const box=inp.closest('[data-was]');if(!box)return;
+  if(box.dataset.was===inp.value){inp.checked=false;box.dataset.was='';inp.dispatchEvent(new Event('change',{bubbles:true}))}
+  else box.dataset.was=inp.value;
+}
+// null = grupul nu e pe pagina; '' = fara raspuns
+function _iwSegVal(id){const box=document.getElementById(id);if(!box)return null;const c=box.querySelector('input:checked');return c?c.value:''}
+// nota de langa ce pune aplicatia singura intr-un caz nou
+function _iwAuto(){return _iaamEditId?'':(CFG.lang==='en'?'filled in automatically':'completat automat')}
+// Raspunsul „nu are” al unui pas obligatoriu: o bifa, inchisa cat timp pasul are deja ceva scris (altfel fisa ar spune si „are”, si „nu are”)
+function _iwNone(id,label,on,has,why){
+  return '<label class="iw-none"'+(has?' title="'+esc(why)+'"':'')+' data-why="'+esc(why)+'"><input type="checkbox" id="'+id+'"'+(on&&!has?' checked':'')+(has?' disabled':'')+' onchange="markFormDirty()"> <span>'+label+'</span></label>';
+}
+function _iwNoneSync(id,has){
+  const c=document.getElementById(id);if(!c)return;
+  if(has)c.checked=false;c.disabled=has;
+  const l=c.closest('label');if(has)l.title=l.dataset.why;else l.removeAttribute('title');
+}
+function _iwHasHist(d){return !!String(d.clinical_history||'').trim()||(_arrLen(d.comorbidities)||(typeof d.comorbidities==='string'&&!!d.comorbidities.trim()))}
+function _iwHasDev(d){return _arrLen(d.invasive_devices)||(typeof d.invasive_devices==='string'&&!!d.invasive_devices.trim())}
+// „fara factori de risc”, asa cum o citesc procentul si documentele: nu langa un factor sau un dispozitiv invaziv
+function iaamNoRisk(d){return !!d.no_risk_factors&&!_arrLen(d.risk_factors)&&!_iwHasDev(d)}
+function _iwHistSync(){const t=document.getElementById('f-hist');_iwNoneSync('f-no-hist',_iwHasHist({clinical_history:t?t.value:'',comorbidities:_iaamDraft.comorbidities}))}
+function _iwYN(v){return v===true||v==='da'?'da':(v===false||v==='nu'?'nu':'')}
+function _iwYNOpts(){return CFG.lang==='en'?[['da','Yes'],['nu','No']]:[['da','Da'],['nu','Nu']]}
+// Propunerile de un click: cele mai folosite sectii si medicii sectiei alese, din cazurile anului si ale anului trecut
+function _iwTop(list,k,n){
+  const m={};list.forEach(function(r){const v=String(r[k]||'').trim();if(v)m[v]=(m[v]||0)+1});
+  return Object.keys(m).sort(function(a,b){return m[b]-m[a]||a.localeCompare(b)}).slice(0,n);
+}
+function _iwChips(boxId,label,items){
+  const b=document.getElementById(boxId);if(!b)return;
+  b.innerHTML=items.length?(label?'<span>'+label+'</span>':'')+items.map(function(x){
+    return '<button type="button" class="iw-chip" onclick="_iwPick('+_jsArg(x.to)+','+_jsArg(x.v)+')">'+esc(x.t)+'</button>'}).join(''):'';
+}
+function _iwPick(id,v){
+  const el=document.getElementById(id);if(!el)return;
+  el.value=v;el.dispatchEvent(new Event('change',{bubbles:true}));
+}
+function _iwWardChips(){
+  const sel=document.getElementById('f-sec');if(!sel)return;
+  const E=CFG.lang==='en',ids=[...sel.options].map(function(o){return o.value});
+  _iwChips('f-sec-chips',E?'Often used:':'Folosite des:',_iwTop(_iwCases.filter(function(r){return ids.indexOf(r.section)>=0}),'section',4).map(function(x){return {to:'f-sec',v:x,t:rSec(x)}}));
+  _iwDocChips();
+}
+function _iwDocChips(){
+  const sel=document.getElementById('f-sec');if(!sel)return;
+  const E=CFG.lang==='en',s=sel.value;
+  _iwChips('f-doc-chips',s?(E?'In this ward:':'In aceasta sectie:'):(E?'Often used:':'Folosite des:'),
+    _iwTop(_iwCases.filter(function(r){return !s||r.section===s}),'doctor',3).map(function(x){return {to:'f-doc',v:x,t:x}}));
+}
+function _iwShow(id,on){const e=document.getElementById(id);if(e)e.hidden=!on}
+// Pasul 8: lista contactilor, atitudinea si detaliile focarului apar la „Da”; ce e deja scris ramane la vedere
+function _iwContactsToggle(){
+  const v=_iwSegVal('f-ctc'),a=document.getElementById('f-attitude');
+  _iaamDraft.no_contacts=v==='nu';_iaamDraft.has_contacts=v==='da';
+  _iwShow('f-contacts-block',v==='da'||_arrLen(_iaamDraft.contacts)||!!(a&&a.value.trim()));
+}
+function _iwFocToggle(){const t=document.getElementById('f-foc-det');_iwShow('f-foc-det-wrap',_iwSegVal('f-foc')==='da'||!!(t&&t.value.trim()))}
+// Starea formularului in timp ce se scrie: pasul deschis se strange intr-o COPIE a ciornei (collectIaamSection scoate randurile goale din
+// liste, iar pe ciorna adevarata ar muta randurile in care se lucreaza), apoi se redeseneaza lista pasilor si mesajele.
+function _iwSync(){
+  if(!document.getElementById('iw-content'))return;
+  const keep=_iaamDraft;
+  try{_iaamDraft=JSON.parse(JSON.stringify(keep));collectIaamSection(_iaamStep);renderIaamNav();_iwPaint()}
+  finally{_iaamDraft=keep}
+}
+// Cat butonul mouse-ului e apasat nu se redeseneaza nimic: iesirea dintr-un camp porneste sincronizarea, iar lista pasilor rescrisa intre apasare
+// si ridicare pierdea clicul (si mesajul aparut langa camp muta ce era sub cursor).
+var _iwSyncTimer=null,_iwPtr=false,_iwPend=false;
+function _iwSyncSoon(){clearTimeout(_iwSyncTimer);_iwSyncTimer=setTimeout(function(){if(_iwPtr){_iwPend=true;return}_iwPend=false;_iwSync()},30)}
+function _iwPtrUp(){_iwPtr=false;if(_iwPend)_iwSyncSoon()}
+// Un an scurt se intregeste la iesirea din camp (26 -> 2026), ca in restul aplicatiei; nu la data nasterii, unde secolul nu se ghiceste
+function _iwDateOut(e){
+  const i=e.target;_iwTyping='';
+  // doar anul de una sau doua cifre: din trei (202) nu se stie ce s-a vrut, deci ramane mesajul „anul nu e scris intreg”
+  if(!i||i.type!=='date'||i.id==='f-dob'||!i.value||parseInt(i.value,10)>=100)return;
+  // si „blur”: datele antibioticelor se scriu in ciorna din onblur, care a rulat deja cu anul vechi
+  const v=i.value;_autoFixYear(i);if(i.value!==v){['input','change'].forEach(function(n){i.dispatchEvent(new Event(n,{bubbles:true}))});i.dispatchEvent(new Event('blur'));_iwTyping=''}
+}
+// Mesajele de langa campuri si randul „Nu se poate salva inca” din bara de jos, pentru _iaamDraft de acum
+function _iwPaint(){
+  const c=document.getElementById('iw-content'),st=document.getElementById('iw-fst');if(!c||!st)return;
+  const E=CFG.lang==='en',L=E?1:0;
+  c.querySelectorAll('.iw-err').forEach(function(e){e.remove()});
+  c.querySelectorAll('.iw-bad').forEach(function(e){e.classList.remove('iw-bad')});
+  const err=function(id,m){
+    const g=c.querySelector('[data-f="'+id+'"]');if(!g||g.classList.contains('iw-bad'))return;
+    g.classList.add('iw-bad');
+    const x=document.createElement('div');x.className='iw-err';x.setAttribute('role','alert');x.innerHTML=ico('triangle-alert','solo')+'<span>'+esc(m)+'</span>';
+    const at=document.getElementById(id);(at&&g.contains(at)?at.closest('label')||at:g.lastElementChild).after(x);
+  };
+  const wrong=iaamDateErrors(_iaamDraft);
+  wrong.forEach(function(x){if(x.step===_iaamStep)err(x.id,x.msg)});
+  if(_iwSeen[_iaamStep])iaamMissing(_iaamDraft,_iaamStep).forEach(function(r){err(r.id,r.id==='f-no-rf'&&_iwHasDev(_iaamDraft)?(E?'Choose the risk factors.':'Alege factorii de risc.'):r.m?r.m[L]:(E?'Fill in: ':'Completeaza: ')+r.n[L]+'.')});
+  const b=wrong.length?wrong[0]:(_iwSaveTried&&!_iaamDraft.section?{step:1,msg:E?'the ward is missing.':'lipseste sectia.'}:null);
+  st.hidden=!b;
+  st.textContent=b?(E?'Cannot be saved yet: ':'Nu se poate salva inca: ')+b.msg.replace(/\.$/,'')+(b.step!==_iaamStep?(E?' (step ':' (pasul ')+(b.step+1)+')':'')+'.':'';
 }
 
 function renderIaamSection(step){
@@ -772,79 +1044,97 @@ function renderIaamSection(step){
   const footer=document.getElementById('iw-footer');
   if(hdr){
     hdr.innerHTML='<h4 class="iaamd-fs14-b700-cneutral-m0">'+(step+1)+'. '+(isEN?sec.nameEN:sec.name)+'</h4>'+
-      (sec.req?'<span class="iw-badge-req">'+(isEN?'Required':'Obligatoriu')+'</span>':'<span class="iw-badge-opt">'+(isEN?'Optional':'Optional')+'</span>');
+      '<span class="iw-leg">'+'<span class="iw-star">*</span> '+(isEN?'required':'obligatoriu')+'</span>';
   }
   let h='';
   switch(step){
   case 0: // Patient data
-    h='<div id="f-iaam-match-banner"></div>'+
-      '<div class="fr"><div class="fg"><label>'+(isEN?'Patient initials</label><input id="f-pinit" value="':T('iaam_contact_initials')+' pacient</label><input id="f-pinit" value="')+esc(d.patient_initials||d.patient||'')+(isEN?'" placeholder="e.g. C.R." maxlength="10" oninput="checkIaamMatch(':'" placeholder="ex: C.R." maxlength="10" oninput="checkIaamMatch(')+_jsArg(_iaamEditId||null)+')"></div>'+
-      (isEN?'<div class="fg"><label>Date of birth</label><input type="date" id="f-dob" value="':'<div class="fg"><label>Data nasterii</label><input type="date" id="f-dob" value="')+esc(d.date_of_birth||'')+'" onchange="_iaamSyncAge(this.value);checkIaamMatch('+_jsArg(_iaamEditId||null)+')"></div></div>'+
-      // v13.54 - Figura 2 cere varsta in LUNI pentru sugarii sub 1 an. Campul de luni apare doar cand e cazul.
-      (isEN?'<div class="fr4"><div class="fg"><label>Age</label><div class="iaamd-dflex-g5-aicenter">':'<div class="fr4"><div class="fg"><label>Varsta</label><div class="iaamd-dflex-g5-aicenter">')+
-        '<input type="number" id="f-age" value="'+(d.age||d.age===0?esc(d.age):'')+'" min="0" max="120" class="iaamd-f1" oninput="_iaamToggleMonths()">'+
-        (isEN?'<span class="iaamd-fs11-ctxtL">years</span></div>':'<span class="iaamd-fs11-ctxtL">ani</span></div>')+
-        '<div id="f-age-mo-wrap" style="display:'+(_iaamNeedsMonths(d)?'flex':'none')+';gap:5px;align-items:center;margin-top:4px">'+
-        '<input type="number" id="f-age-mo" value="'+(d.age_months||d.age_months===0?esc(d.age_months):'')+'" min="0" max="11" class="iaamd-f1" placeholder="0-11">'+
-        (isEN?'<span class="iaamd-fs11-ctxtL">months</span></div></div>':'<span class="iaamd-fs11-ctxtL">luni</span></div></div>')+
-      '<div class="fg"><label>Sex</label><select id="f-sex" onchange="checkIaamMatch('+_jsArg(_iaamEditId||null)+')"><option value="">—</option><option value="M" '+(d.sex==='M'?'selected':'')+'>M</option><option value="F" '+(d.sex==='F'?'selected':'')+'>F</option></select></div>'+
-      '<div class="fg"><label>'+T('iaam_mediu')+'</label><select id="f-mediu"><option value="Urban" '+(d.mediu==='Urban'||!d.mediu?'selected':'')+'>'+T('iaam_urban')+'</option><option value="Rural" '+(d.mediu==='Rural'?'selected':'')+'>'+T('iaam_rural')+'</option></select></div>'+
-      (isEN?'<div class="fg"><label>Reporting month</label><select id="f-mo">':'<div class="fg"><label>Luna raportarii</label><select id="f-mo">')+moOpts(d.month)+'</select></div>'+
+    h='<div id="f-iaam-match-banner"></div>'+_iwH('Pacientul','The patient')+
+      '<div class="iw-r2">'+
+        _iwF('f-pinit',isEN?'Patient initials':T('iaam_contact_initials')+' pacient',_iwText('f-pinit',d.patient_initials||d.patient,' placeholder="'+(isEN?'e.g. C.R.':'ex: C.R.')+'" maxlength="10" oninput="checkIaamMatch('+_jsArg(_iaamEditId||null)+')"'))+
+        _iwF('f-dob',isEN?'Date of birth':'Data nasterii',_iwDate('f-dob',d.date_of_birth,' onchange="_iaamSyncAge(this.value);checkIaamMatch('+_jsArg(_iaamEditId||null)+')"'))+
+      '</div><div class="iw-r3">'+
+        _iwF('f-sex','Sex',_iwSeg('f-sex',[['M','M'],['F','F']],d.sex,'checkIaamMatch('+_jsArg(_iaamEditId||null)+')'))+
+        // v13.54 - Figura 2 cere varsta in LUNI pentru sugarii sub 1 an. Campul de luni apare doar cand e cazul.
+        _iwF('f-age',isEN?'Age':'Varsta','<div class="iaamd-dflex-g5-aicenter"><input type="number" id="f-age" value="'+(d.age||d.age===0?esc(d.age):'')+'" min="0" max="120" class="iaamd-f1" oninput="_iaamToggleMonths()">'+
+          '<span class="iaamd-fs11-ctxtL">'+(isEN?'years':'ani')+'</span></div>'+
+          '<div id="f-age-mo-wrap" style="display:'+(_iaamNeedsMonths(d)?'flex':'none')+';gap:5px;align-items:center;margin-top:4px">'+
+          '<input type="number" id="f-age-mo" value="'+(d.age_months||d.age_months===0?esc(d.age_months):'')+'" min="0" max="11" class="iaamd-f1" placeholder="0-11">'+
+          '<span class="iaamd-fs11-ctxtL">'+(isEN?'months':'luni')+'</span></div>',{auto:isEN?'from the date of birth':'din data nasterii'})+
+        _iwF('f-mediu',T('iaam_mediu'),_iwSeg('f-mediu',[['Urban',T('iaam_urban')],['Rural',T('iaam_rural')]],d.mediu))+
+      '</div>'+_iwH('Raportarea','Reporting')+
       // v13.95 (G-66) - anul raportarii e editabil, precompletat cu anul din bara (sau al fisei, la editare).
       // Inainte se stampila tacit A.year si un caz din alt an nu se putea declara.
       // v13.95 (G-64) - campul „Domiciliu (oras, strada)" a fost scos: ramane doar mediul urban/rural (GDPR).
-      '<div class="fg"><label>'+(CFG.lang==='en'?'Reporting year':'Anul raportarii')+'</label><input type="number" id="f-yr" value="'+(+d.year||A.year)+'" min="2000" max="2100" class="iaamd-w90"></div></div>';
+      '<div class="iw-r2">'+
+        _iwF('f-mo',isEN?'Reporting month':'Luna raportarii','<select id="f-mo">'+moOpts(d.month)+'</select>',{auto:_iwAuto()})+
+        _iwF('f-yr',isEN?'Reporting year':'Anul raportarii','<input type="number" id="f-yr" value="'+(+d.year||A.year)+'" min="2000" max="2100">',{auto:_iwAuto()})+
+      '</div>';
     break;
   case 1: // Hospitalization
-    h='<div class="fg"><label>'+(isEN?'Reporting ward':'Sectia raportoare')+'</label><select id="f-sec"><option value="">—</option>'+secOptsGrouped(d.section)+'</select></div>'+
-      '<div class="fg"><label>'+(isEN?'Attribution ward (epidemiological)':'Sectia de dobandire (atribuire epidemiologica)')+'</label><select id="f-sec-attr"><option value="">'+(isEN?'— Same as reporting —':'— Identica cu raportoarea —')+'</option>'+secOptsGrouped(d.section_attribution||'')+'</select><small class="iaamd-ctxtL-fs11-dblock-mt2">'+(isEN?'Ward where the infection was acquired. Leave empty if it is the same as the reporting ward.':'Sectia unde s-a dobandit infectia. Lasati gol daca e aceeasi cu raportoarea.')+'</small></div>'+
-      (isEN?'<div class="fr"><div class="fg"><label>Registration no. (register)</label><input id="f-regn" value="':'<div class="fr"><div class="fg"><label>Nr. inregistrare (registru)</label><input id="f-regn" value="')+esc(d.reg_number||'')+'" placeholder="optional"></div>'+
-      // 0.26 (3) - fara FO campul lipseste; la salvare valoarea veche ramane (case 1 din salvare)
-      (dpUseFo()?(isEN?'<div class="fg"><label>Medical record no.</label><input id="f-fon" value="':'<div class="fg"><label>Nr. foaie observatie (FO)</label><input id="f-fon" value="')+esc(d.fo_number||'')+'" placeholder="optional"></div>':'')+'</div>'+
-      (isEN?'<div class="fg"><label>Attending physician</label><input id="f-doc" value="':'<div class="fg"><label>Medic curant</label><input id="f-doc" value="')+esc(d.doctor||'')+'"></div>'+
-      (isEN?'<div class="fr3"><div class="fg"><label>Admission date</label><input type="date" id="f-dint" value="':'<div class="fr3"><div class="fg"><label>Data internarii</label><input type="date" id="f-dint" value="')+esc(d.date_admission||'')+'" onchange="autoCalcDays()" oninput="autoCalcDays()"></div>'+
-      (isEN?'<div class="fg"><label>Discharge date</label><input type="date" id="f-dext" value="':'<div class="fg"><label>Data externarii</label><input type="date" id="f-dext" value="')+esc(d.date_discharge||'')+'" onchange="autoCalcDays()" oninput="autoCalcDays()"></div>'+
-      (isEN?'<div class="fg"><label>Length of stay (days)</label><input type="number" id="f-nzi" value="':'<div class="fg"><label>Nr. zile internare</label><input type="number" id="f-nzi" value="')+esc(d.days||'')+'" min="0" class="iaamd-bgbg"><div id="f-days-info" class="iaamd-fs11-ctxtL-mt2">'+(d.date_admission&&d.date_discharge?(isEN?'Calculated automatically: '+calcDays(d.date_admission,d.date_discharge)+' days (editable)':'Calculat automat: '+calcDays(d.date_admission,d.date_discharge)+' zile (editabil)'):'')+'</div></div></div>'+
-      // v13.40 - diagnostice structurate: internare (text+cod), externare principal (text+cod), secundare (lista cu cod)
+    // v13.40 - diagnostice structurate: internare (text+cod), externare principal (text+cod), secundare (lista cu cod)
+    if(!Array.isArray(_iaamDraft.diag_secondary))_iaamDraft.diag_secondary=[];
+    if(typeof d.prev_admissions==='string'&&d.prev_admissions)_iaamDraft.prev_admissions=[{hospital:d.prev_admissions,section:'',interval:''}];
+    else if(!Array.isArray(d.prev_admissions))_iaamDraft.prev_admissions=[];
+    h=_iwH('Sectia si perioada','Ward and period')+
+      '<div class="iw-r2 iw-stack">'+
+        _iwF('f-sec',isEN?'Reporting ward':'Sectia raportoare','<select id="f-sec" onchange="_iwDocChips()"><option value="">—</option>'+secOptsGrouped(d.section)+'</select><div class="iw-chips" id="f-sec-chips"></div>')+
+        _iwF('f-sec-attr',isEN?'Attribution ward (epidemiological)':'Sectia de dobandire (atribuire epidemiologica)','<select id="f-sec-attr"><option value="">'+(isEN?'— Same as reporting —':'— Identica cu raportoarea —')+'</option>'+secOptsGrouped(d.section_attribution||'')+'</select>',
+          {hint:isEN?'Ward where the infection was acquired. Leave empty if it is the same as the reporting ward.':'Sectia unde s-a dobandit infectia. Lasati gol daca e aceeasi cu raportoarea.'})+
+      '</div><div class="iw-r3">'+
+        _iwF('f-dint',isEN?'Admission date':'Data internarii',_iwDate('f-dint',d.date_admission,' onchange="autoCalcDays()" oninput="autoCalcDays()"'))+
+        _iwF('f-dext',isEN?'Discharge date':'Data externarii',_iwDate('f-dext',d.date_discharge,' onchange="autoCalcDays()" oninput="autoCalcDays()"'))+
+        _iwF('f-nzi',isEN?'Length of stay (days)':'Nr. zile internare','<input type="number" id="f-nzi" value="'+esc(d.days||'')+'" min="0" class="iaamd-bgbg"><div id="f-days-info" class="iaamd-fs11-ctxtL-mt2">'+
+          (d.date_admission&&d.date_discharge?(isEN?'Calculated automatically: '+calcDays(d.date_admission,d.date_discharge)+' days (editable)':'Calculat automat: '+calcDays(d.date_admission,d.date_discharge)+' zile (editabil)'):'')+'</div>',{auto:isEN?'calculated':'calculat'})+
+      '</div>'+_iwH('Medicul si registrul','Physician and register')+
+      _iwF('f-doc',isEN?'Attending physician':'Medic curant',_iwText('f-doc',d.doctor)+'<div class="iw-chips" id="f-doc-chips"></div>')+
+      '<div class="iw-r2">'+
+        _iwF('f-regn',isEN?'Registration no. (register)':'Nr. inregistrare (registru)',_iwText('f-regn',d.reg_number,' placeholder="optional"'),{auto:!_iaamEditId&&d.reg_number?(isEN?'the next number':'urmatorul numar'):''})+
+        // 0.26 (3) - fara FO campul lipseste; la salvare valoarea veche ramane (case 1 din salvare)
+        (dpUseFo()?_iwF('f-fon',isEN?'Medical record no.':'Nr. foaie observatie (FO)',_iwText('f-fon',d.fo_number,' placeholder="optional"')):'')+
+      '</div>'+_iwH('Diagnostice si internari anterioare','Diagnoses and previous admissions')+
       // v13.44 - textarea (nu input) ca textul lung de diagnostic sa se vada complet (wrap)
-      (isEN?'<div class="fr iaamd-aiflexstart"><div class="fg iaamd-f4"><label>Admission diagnosis</label><textarea id="f-dgi" rows="2" class="iaamd-resivertical-ffinherit">':'<div class="fr iaamd-aiflexstart"><div class="fg iaamd-f4"><label>Diagnostic internare</label><textarea id="f-dgi" rows="2" class="iaamd-resivertical-ffinherit">')+esc(d.diag_admission||'')+'</textarea></div>'+
-      (isEN?'<div class="fg iaamd-f1"><label>Code</label><input id="f-dgi-cod" value="':'<div class="fg iaamd-f1"><label>Cod</label><input id="f-dgi-cod" value="')+esc(d.diag_admission_code||'')+(isEN?'" placeholder="e.g. M66.5"></div></div>':'" placeholder="ex: M66.5"></div></div>')+
-      (isEN?'<div class="fr iaamd-aiflexstart"><div class="fg iaamd-f4"><label>Discharge diagnosis — main</label><textarea id="f-dge" rows="2" class="iaamd-resivertical-ffinherit">':'<div class="fr iaamd-aiflexstart"><div class="fg iaamd-f4"><label>Diagnostic externare — principal</label><textarea id="f-dge" rows="2" class="iaamd-resivertical-ffinherit">')+esc(d.diag_discharge||'')+'</textarea></div>'+
-      (isEN?'<div class="fg iaamd-f1"><label>Code</label><input id="f-dge-cod" value="':'<div class="fg iaamd-f1"><label>Cod</label><input id="f-dge-cod" value="')+esc(d.diag_discharge_code||'')+(isEN?'" placeholder="e.g. M66.5"></div></div>':'" placeholder="ex: M66.5"></div></div>')+
-      (isEN?'<div class="fg"><label>Secondary diagnoses</label>':'<div class="fg"><label>Diagnostice secundare</label>')+
-      (()=>{if(!Array.isArray(_iaamDraft.diag_secondary)){_iaamDraft.diag_secondary=[]}return ''})()+
-      '<div id="f-dgsec-list">'+renderDiagSecRows()+'</div>'+
-      (isEN?'<button class="btn bo bsm iaamd-mt6" onclick="addDiagSecRow()">+ Add secondary diagnosis</button></div>':'<button class="btn bo bsm iaamd-mt6" onclick="addDiagSecRow()">+ Adauga diagnostic secundar</button></div>')+
-      '<div class="fg"><label>'+T('iaam_prev_admissions')+'</label>'+
-      (()=>{let pa=d.prev_admissions;if(typeof pa==='string'&&pa){_iaamDraft.prev_admissions=[{hospital:pa,section:'',interval:''}]}else if(!Array.isArray(pa)){_iaamDraft.prev_admissions=[]}return ''})()+
-      '<div id="f-prev-list">'+renderPrevAdmRows()+'</div>'+
-      '<button class="btn bo bsm iaamd-mt6" onclick="addPrevAdmRow()">'+T('iaam_add_admission')+'</button></div>';
+      [['f-dgi',isEN?'Admission diagnosis':'Diagnostic internare',d.diag_admission,d.diag_admission_code],['f-dge',isEN?'Discharge diagnosis — main':'Diagnostic externare — principal',d.diag_discharge,d.diag_discharge_code]].map(function(x){
+        return '<div class="fr iaamd-aiflexstart">'+_iwF(x[0],x[1],'<textarea id="'+x[0]+'" rows="2" class="iaamd-resivertical-ffinherit">'+esc(x[2]||'')+'</textarea>',{cls:'iaamd-f4'})+
+          _iwF(x[0]+'-cod',isEN?'Code':'Cod',_iwText(x[0]+'-cod',x[3],' placeholder="'+(isEN?'e.g. M66.5':'ex: M66.5')+'"'),{cls:'iaamd-f1'})+'</div>'}).join('')+
+      _iwF('f-dgsec-list',isEN?'Secondary diagnoses':'Diagnostice secundare','<div id="f-dgsec-list">'+renderDiagSecRows()+'</div>'+
+        '<button class="btn bo bsm iaamd-mt6" onclick="addDiagSecRow()">'+(isEN?'+ Add secondary diagnosis':'+ Adauga diagnostic secundar')+'</button>')+
+      _iwF('f-prev-list',T('iaam_prev_admissions'),'<div id="f-prev-list">'+renderPrevAdmRows()+'</div>'+
+        '<button class="btn bo bsm iaamd-mt6" onclick="addPrevAdmRow()">'+T('iaam_add_admission')+'</button>');
     break;
   case 2: // Infection
-    h=(isEN?'<div class="fg"><label>HAI category (ECDC case definitions)</label><select id="f-iaam-cat" onchange="_iaamOnsetRefresh()">':'<div class="fg"><label>Categorie IAAM (Anexa 9 ECDC)</label><select id="f-iaam-cat" onchange="_iaamOnsetRefresh()">')+iaamCatOpts(d.iaam_category||d.infection_type||'')+'</select></div>'+
+    if(d.bulletin_nr&&typeof d.bulletin_nr==='string'&&!d.bulletins)_iaamDraft.bulletins=[{nr:d.bulletin_nr,date:''}];
+    if(!Array.isArray(_iaamDraft.bulletins))_iaamDraft.bulletins=[];
+    if(!Array.isArray(_iaamDraft.bulletins_neg))_iaamDraft.bulletins_neg=[];
+    h=_iwH('Incadrarea','Classification')+
+      _iwF('f-iaam-cat',isEN?'HAI category (ECDC case definitions)':'Categorie IAAM (Anexa 9 ECDC)','<select id="f-iaam-cat" onchange="_iaamOnsetRefresh()">'+iaamCatOpts(d.iaam_category||d.infection_type||'')+'</select>')+
+      '<div class="iw-r56">'+
+        _iwF('f-act',isEN?'Infection or colonisation':'Infectie sau colonizare',_iwSeg('f-act',isEN?[['infectie','Active infection'],['colonizare','Colonisation']]:[['infectie','Infectie activa'],['colonizare','Colonizare']],d.active_type))+
+        _iwF('f-dep',isEN?'Detection method':'Mod depistare',_iwSeg('f-dep',isEN?[['activa','Active'],['pasiva','Passive'],['pps','PPS'],['screening','Screening']]:[['activa','Activa'],['pasiva','Pasiva'],['pps','PPS'],['screening','Screening']],d.detection),
+          {hint:isEN?'Active = active surveillance; passive = from clinical symptoms; PPS = point prevalence survey':'Activa = supraveghere activa; pasiva = dupa semnele clinice; PPS = studiu de prevalenta'})+
+      '</div>'+_iwH('Datele','Dates')+
       // v13.47 - debutul simptomatologiei precede confirmarea de laborator, deci sta primul in rand
-      (isEN?'<div class="fr3"><div class="fg"><label>Symptom onset date</label><input type="date" id="f-dsimpt" onchange="_iaamOnsetRefresh()" value="':'<div class="fr3"><div class="fg"><label>Data debut simptomatologie</label><input type="date" id="f-dsimpt" onchange="_iaamOnsetRefresh()" value="')+esc(d.date_symptom_onset||'')+(isEN?'"><small class="iaamd-ctxtL-fs11-dblock-mt2">First day with clinical signs</small></div>':'"><small class="iaamd-ctxtL-fs11-dblock-mt2">Prima zi cu semne clinice</small></div>')+
-      (isEN?'<div class="fg"><label>Confirmation date</label><input type="date" id="f-dconf" onchange="_iaamOnsetRefresh()" value="':'<div class="fg"><label>Data confirmarii</label><input type="date" id="f-dconf" onchange="_iaamOnsetRefresh()" value="')+esc(d.date_confirmed||'')+(isEN?'"><small class="iaamd-ctxtL-fs11-dblock-mt2">Laboratory confirmation</small></div>':'"><small class="iaamd-ctxtL-fs11-dblock-mt2">Confirmare laborator</small></div>')+
-      (isEN?'<div class="fg"><label>Date reported to IPC team</label><input type="date" id="f-drap" value="':'<div class="fg"><label>Data raportarii '+esc(_team('g'))+'</label><input type="date" id="f-drap" value="')+esc(d.date_reported||todayISO())+(isEN?'"><small class="iaamd-ctxtL-fs11-dblock-mt2">Date the IPC team was notified</small></div></div>':'"><small class="iaamd-ctxtL-fs11-dblock-mt2">Data la care '+esc(_team('n'))+' a fost notificat'+(_teamIsCpiaam()?'':'a')+'</small></div></div>')+
+      '<div class="iw-r3">'+
+        _iwF('f-dsimpt',isEN?'Symptom onset date':'Data debut simptomatologie',_iwDate('f-dsimpt',d.date_symptom_onset,' onchange="_iaamOnsetRefresh()"'),{hint:isEN?'First day with clinical signs':'Prima zi cu semne clinice'})+
+        _iwF('f-dconf',isEN?'Confirmation date':'Data confirmarii',_iwDate('f-dconf',d.date_confirmed,' onchange="_iaamOnsetRefresh()"'),{hint:isEN?'Laboratory confirmation':'Confirmare laborator'})+
+        _iwF('f-drap',isEN?'Date reported to IPC team':'Data raportarii '+esc(_team('g')),_iwDate('f-drap',d.date_reported)+
+          (d.date_reported?'':'<div class="iw-chips" id="f-drap-chips"><button type="button" class="iw-chip" onclick="_iwPick(\'f-drap\',todayISO());this.parentNode.innerHTML=\'\'">'+(isEN?'Today':'Azi')+'</button></div>'),
+          {hint:isEN?'Date the IPC team was notified':'Data la care '+esc(_team('n'))+' a fost notificat'+(_teamIsCpiaam()?'':'a')})+
+      '</div>'+
       '<div id="f-onset-warn">'+_iaamOnsetHTML(d.date_admission,d.date_symptom_onset,d.date_confirmed,d.iaam_category||d.infection_type||'')+'</div>'+
-      (isEN?'<div class="fg"><label>Infection site</label><input id="f-loc" value="':'<div class="fg"><label>Localizare infectie</label><input id="f-loc" value="')+esc(d.localization||'')+'"></div>'+
-      (isEN?'<div class="fg"><label>Description of symptoms</label><textarea id="f-simpt-desc" rows="3" placeholder="Observed signs and symptoms (e.g. fever 38.5C, watery diarrhoea 5 stools/day, purulent wound discharge)">':'<div class="fg"><label>Descriere simptomatologie</label><textarea id="f-simpt-desc" rows="3" placeholder="Semne si simptome observate (ex: febra 38.5C, diaree apoasa 5 scaune/zi, secretie purulenta plaga)">')+esc(d.symptoms||'')+'</textarea></div>'+
-      '<div class="fg"><label>'+T('iaam_bulletins')+'</label>'+
-      (()=>{if(d.bulletin_nr&&typeof d.bulletin_nr==='string'&&!d.bulletins){_iaamDraft.bulletins=[{nr:d.bulletin_nr,date:''}]}if(!Array.isArray(_iaamDraft.bulletins))_iaamDraft.bulletins=[];return ''})()+
-      '<div id="f-bul-list">'+renderBulletinRows()+'</div>'+
-      '<button class="btn bo bsm iaamd-mt6" onclick="addBulletinRow()">'+T('iaam_add_bulletin')+'</button></div>'+
-      (isEN?'<div class="fr"><div class="fg"><label>Detection method</label><select id="f-dep"><option value="activa" ':'<div class="fr"><div class="fg"><label>Mod depistare</label><select id="f-dep"><option value="activa" ')+(d.detection==='activa'?'selected':'')+(isEN?'>Active (active surveillance)</option><option value="pasiva" ':'>Activa (supraveghere activa)</option><option value="pasiva" ')+(d.detection==='pasiva'?'selected':'')+(isEN?'>Passive (clinical symptoms)</option><option value="pps" ':'>Pasiva (simptomatologie clinica)</option><option value="pps" ')+(d.detection==='pps'?'selected':'')+(isEN?'>Point prevalence survey (PPS)</option><option value="screening" ':'>Studiu de prevalenta (PPS)</option><option value="screening" ')+(d.detection==='screening'?'selected':'')+'>Screening</option></select></div>'+
-      (isEN?'<div class="fg"><label>Colonisation / Active infection</label><select id="f-act"><option value="infectie" ':'<div class="fg"><label>Colonizare / Infectie activa</label><select id="f-act"><option value="infectie" ')+(d.active_type!=='colonizare'?'selected':'')+(isEN?'>Active infection</option><option value="colonizare" ':'>Infectie activa</option><option value="colonizare" ')+(d.active_type==='colonizare'?'selected':'')+(isEN?'>Colonisation</option></select></div></div>':'>Colonizare</option></select></div></div>')+
-      '<hr class="iaamd-bdnone-bt1_solid_varbrd-m18_0_14">'+
-      (isEN?'<div class="fg"><label>Clearance date (negative result)</label><input type="date" id="f-dneg" value="':'<div class="fg"><label>Data negativare</label><input type="date" id="f-dneg" value="')+esc(d.date_negativare||'')+(isEN?'"><small class="iaamd-dblock-mt4-ctxtL-fs11">Optional — date of the negative result confirming microbiological clearance</small></div>':'"><small class="iaamd-dblock-mt4-ctxtL-fs11">Optional — data buletinului negativ care confirma vindecarea microbiologica</small></div>')+
-      (isEN?'<div class="fg"><label>Clearance test results</label>':'<div class="fg"><label>Buletine analize negativare</label>')+
-      (()=>{if(!Array.isArray(_iaamDraft.bulletins_neg))_iaamDraft.bulletins_neg=[];return ''})()+
-      '<div id="f-bulneg-list">'+renderBulletinNegRows()+'</div>'+
-      (isEN?'<button class="btn bo bsm iaamd-mt6" onclick="addBulletinNegRow()">+ Add clearance result</button></div>':'<button class="btn bo bsm iaamd-mt6" onclick="addBulletinNegRow()">+ Adauga buletin negativare</button></div>');
+      _iwH('Semne si analize','Signs and laboratory reports')+
+      _iwF('f-loc',isEN?'Infection site':'Localizare infectie',_iwText('f-loc',d.localization))+
+      _iwF('f-simpt-desc',isEN?'Description of symptoms':'Descriere simptomatologie','<textarea id="f-simpt-desc" rows="3" placeholder="'+(isEN?'Observed signs and symptoms (e.g. fever 38.5C, watery diarrhoea 5 stools/day, purulent wound discharge)':'Semne si simptome observate (ex: febra 38.5C, diaree apoasa 5 scaune/zi, secretie purulenta plaga)')+'">'+esc(d.symptoms||'')+'</textarea>')+
+      _iwF('f-bul-list',T('iaam_bulletins'),'<div id="f-bul-list">'+renderBulletinRows()+'</div>'+
+        '<button class="btn bo bsm iaamd-mt6" onclick="addBulletinRow()">'+T('iaam_add_bulletin')+'</button>')+
+      _iwH('Negativare','Clearance')+
+      _iwF('f-dneg',isEN?'Clearance date (negative result)':'Data negativare',_iwDate('f-dneg',d.date_negativare),{hint:isEN?'Optional — date of the negative result confirming microbiological clearance':'Optional — data buletinului negativ care confirma vindecarea microbiologica'})+
+      _iwF('f-bulneg-list',isEN?'Clearance test results':'Buletine analize negativare','<div id="f-bulneg-list">'+renderBulletinNegRows()+'</div>'+
+        '<button class="btn bo bsm iaamd-mt6" onclick="addBulletinNegRow()">'+(isEN?'+ Add clearance result':'+ Adauga buletin negativare')+'</button>');
     break;
   case 3: // Etiology
-    h=(isEN?'<div class="fg"><label>Add organism (ECDC Annex 11)</label>':'<div class="fg"><label>Adauga germen (Anexa 11 ECDC)</label>')+
-      (isEN?'<div class="iaamd-posrelative"><input id="f-germ-search" placeholder="Search organism (name or code)..." autocomplete="off" class="iaamd-w100p-mb0" oninput="filterGermeniDropdown(this.value)" onfocus="showGermeniDD()" onblur="hideGermeniDD()">':'<div class="iaamd-posrelative"><input id="f-germ-search" placeholder="Cauta germen (nume sau cod)..." autocomplete="off" class="iaamd-w100p-mb0" oninput="filterGermeniDropdown(this.value)" onfocus="showGermeniDD()" onblur="hideGermeniDD()">')+
+    h='<div class="fg" data-f="f-germ-search"><label>'+(isEN?'Add organism (ECDC Annex 11)':'Adauga germen (Anexa 11 ECDC)')+_iwStar()+'</label>'+
+      (isEN?'<div class="iaamd-posrelative"><input id="f-germ-search" data-nofocus placeholder="Search organism (name or code)..." autocomplete="off" class="iaamd-w100p-mb0" oninput="filterGermeniDropdown(this.value)" onfocus="showGermeniDD()" onblur="hideGermeniDD()">':'<div class="iaamd-posrelative"><input id="f-germ-search" data-nofocus placeholder="Cauta germen (nume sau cod)..." autocomplete="off" class="iaamd-w100p-mb0" oninput="filterGermeniDropdown(this.value)" onfocus="showGermeniDD()" onblur="hideGermeniDD()">')+
       '<div id="f-germ-dd" class="iaamd-posabsolute-left0-righ0-top100p-bg" style="display:none"></div></div>'+
       (isEN?'<div class="iaamd-mt6"><button class="btn bo bsm" onclick="addGermenManual()">+ Add manually (free text)</button></div></div>':'<div class="iaamd-mt6"><button class="btn bo bsm" onclick="addGermenManual()">+ Adauga manual (text liber)</button></div></div>')+
       '<div class="fg"><div id="f-germeni-cards" class="iaamd-dflex-fwwrap-g4">'+renderGermeniCards()+'</div></div>';
@@ -853,35 +1143,41 @@ function renderIaamSection(step){
     h=renderRiskSection();
     break;
   case 5: // ATB Treatment
-    h='<div class="fg iaamd-mb14"><label class="iaamd-dflex-aicenter-g8-curpointer"><input type="checkbox" id="f-no-atb" '+(d.no_antibiotic?'checked':'')+' onchange="toggleNoAtb(this.checked)" class="iaamd-acceneutral-w16-h16"> <span class="iaamd-fs13-b600">'+(isEN?'No antibiotic treatment':'Fara tratament antibiotic')+'</span></label></div>'+
+    h='<div class="fg iaamd-mb14" data-f="f-no-atb"><label class="iaamd-dflex-aicenter-g8-curpointer"><input type="checkbox" id="f-no-atb" '+(d.no_antibiotic?'checked':'')+' onchange="toggleNoAtb(this.checked)" class="iaamd-acceneutral-w16-h16"> <span class="iaamd-fs13-b600">'+(isEN?'No antibiotic treatment':'Fara tratament antibiotic')+'</span>'+_iwStar()+'</label></div>'+
       '<div id="f-atb-block" style="'+(d.no_antibiotic?'opacity:0.4;pointer-events:none':'')+'">'+
       '<div class="fg"><div class="iaamd-dflex-g6-mb8"><select id="f-atb-sel" class="iaamd-f1">'+atbOpts()+'</select><select id="f-atb-route" class="iaamd-w130">'+ATB_ROUTES.map(r=>'<option value="'+r.v+'">'+r.n+'</option>').join('')+(isEN?'</select><button class="btn bo bsm" onclick="addIaamAtb()">+ Add</button></div>':'</select><button class="btn bo bsm" onclick="addIaamAtb()">+ Adauga</button></div>')+
       '<div id="f-atb-rows">'+renderAtbRows()+'</div></div></div>';
     break;
   case 6: // Clinical history
-    h=(isEN?'<div class="fg"><label>Clinical history (narrative)</label><textarea id="f-hist" rows="4">':'<div class="fg"><label>Istoric clinic (narativ)</label><textarea id="f-hist" rows="4">')+esc(d.clinical_history||'')+'</textarea></div>'+
-      '<div class="fg"><label>'+T('iaam_comorbidities')+'</label>'+renderComorbSection()+'</div>'+
+    h=_iwF('f-hist',isEN?'Clinical history (narrative)':'Istoric clinic (narativ)','<textarea id="f-hist" rows="4" oninput="_iwHistSync()">'+esc(d.clinical_history||'')+'</textarea>'+
+        _iwNone('f-no-hist',isEN?'No relevant medical history':'Fara antecedente relevante',d.no_history,_iwHasHist(d),isEN?'The history or the comorbidities are already recorded.':'Sunt deja scrise istoricul sau comorbiditatile.'))+
+      '<div class="fg" id="f-comorb"><label>'+T('iaam_comorbidities')+'</label>'+renderComorbSection()+'</div>'+
       // v13.41 - proceduri/interventii ca lista cu data interventiei + buton de adaugat mai multe
       '<div class="fg"><label>'+T('iaam_procedures_label')+'</label>'+
       (()=>{var pl=_iaamDraft.procedures_list;if(!Array.isArray(pl)){if(typeof d.procedures==='string'&&d.procedures.trim()){_iaamDraft.procedures_list=[{proc:d.procedures.trim(),date:''}]}else{_iaamDraft.procedures_list=[]}}return ''})()+
       '<div id="f-proc-list">'+renderProcRows()+'</div>'+
       '<button class="btn bo bsm iaamd-mt6" onclick="addProcRow()">+ '+(isEN?'Add procedure':'Adauga procedura / interventie')+'</button></div>'+
-      '<div class="fg"><label>'+T('iaam_invasive_devices')+'</label>'+renderDevicesSection()+'</div>'+
+      '<div class="fg" id="f-devices"><label>'+T('iaam_invasive_devices')+'</label>'+renderDevicesSection()+'</div>'+
       // v14.1 (decizia 7) - „Data aplicarii dispozitivului medical / interventiei chirurgicale” din Figura 2 era citita din
       // `date_device`, pe care nu-l scria nimeni. Goala: fisa ia data primei proceduri datate (iaamDeviceDate). [CPIAAM 14.12]
-      '<div class="fg iaamd-xw260"><label>'+(isEN?'Device insertion / surgery date':'Data aplicarii dispozitivului / interventiei')+'</label><input type="date" id="f-dev-date" value="'+esc(d.date_device||'')+'"></div>';
+      '<div class="fg iaamd-xw260" data-f="f-dev-date"><label>'+(isEN?'Device insertion / surgery date':'Data aplicarii dispozitivului / interventiei')+'</label><input type="date" id="f-dev-date" value="'+esc(d.date_device||'')+'"></div>';
     break;
   case 7: // Contacts & outbreak
-    {let cArr=d.contacts;if(typeof cArr==='string')cArr=cArr&&cArr!=='Fara contacti de salon'?[{initials:cArr,fo:'',interval:'',room:''}]:[];
+    {if(typeof d.contacts==='string'&&!d.no_contacts&&iaamContactsAnswer(d)==='nu')d.no_contacts=true;   // „Fara contacti de salon” din fisele vechi ramane „Nu”
+    let cArr=d.contacts;if(typeof cArr==='string')cArr=cArr&&cArr!=='Fara contacti de salon'?[{initials:cArr,fo:'',interval:'',room:''}]:[];
     if(!Array.isArray(cArr))cArr=[];_iaamDraft.contacts=cArr;
-    h='<div class="fg"><label class="iaamd-dflex-aicenter-g8-curpointer-mb8"><input type="checkbox" id="f-no-contacts" '+(d.no_contacts?'checked':'')+(isEN?' onchange="toggleNoContacts(this.checked)" class="iaamd-acceinfo-w16-h16"> <span class="iaamd-fs13-b600">No room contacts / Not applicable</span></label></div>':' onchange="toggleNoContacts(this.checked)" class="iaamd-acceinfo-w16-h16"> <span class="iaamd-fs13-b600">Nu sunt contacti de salon / Nu se aplica</span></label></div>')+
-      '<div id="f-contacts-block" style="'+(d.no_contacts?'opacity:0.4;pointer-events:none':'')+'">'+
-      '<div class="fg"><label>'+T('iaam_contacts_add')+'</label><div id="f-contacts-list">'+renderContactRows()+'</div>'+
-      '<button class="btn bo bsm iaamd-mt6" onclick="addContactRow()">+ '+T('iaam_contacts_add')+'</button></div>'+
-      // v14.1 (decizia 7) - „Atitudine” fata de contacti, din Figura 2; era citita din `attitude`, nescris de nimeni. [CPIAAM 14.12]
-      '<div class="fg"><label>'+(isEN?'Action taken for contacts':'Atitudine fata de contacti')+'</label><input id="f-attitude" value="'+esc(d.attitude||'')+'" placeholder="'+(isEN?'e.g. screening, cohorting, surveillance':'ex. screening, cohortare, supraveghere')+'"></div></div>'+
-      (isEN?'<div class="fg"><label>Part of an outbreak?</label><select id="f-foc"><option value="nu" ':'<div class="fg"><label>Face parte din focar?</label><select id="f-foc"><option value="nu" ')+(d.outbreak!=='da'?'selected':'')+(isEN?'>NO</option><option value="da" ':'>NU</option><option value="da" ')+(d.outbreak==='da'?'selected':'')+(isEN?'>YES</option></select></div>':'>DA</option></select></div>')+
-      (isEN?'<div class="fg"><label>Outbreak details (if YES)</label><textarea id="f-foc-det" rows="2">':'<div class="fg"><label>Detalii focar (daca DA)</label><textarea id="f-foc-det" rows="2">')+esc(d.outbreak_details||'')+'</textarea></div>';}
+    const ctc=d.no_contacts?'nu':(cArr.length||d.has_contacts?'da':''),L2=isEN?[['da','Yes'],['nu','No / not applicable']]:[['da','Da'],['nu','Nu / nu se aplica']];
+    h='<div class="iw-r2 iw-stack">'+
+        _iwF('f-ctc',isEN?'Were there room contacts?':'Au existat contacti de salon?',_iwSeg('f-ctc',L2,ctc,'_iwContactsToggle()'))+
+        _iwF('f-foc',isEN?'Is the case part of an outbreak?':'Cazul face parte dintr-un focar?',_iwSeg('f-foc',_iwYNOpts(),d.outbreak,'_iwFocToggle()'))+
+      '</div>'+
+      '<div id="f-contacts-block"'+(ctc==='da'||cArr.length||String(d.attitude||'').trim()?'':' hidden')+'>'+
+        _iwF('f-contacts-list',isEN?'The contacts':'Contactii','<div id="f-contacts-list">'+renderContactRows()+'</div>'+
+          '<button class="btn bo bsm iaamd-mt6" onclick="addContactRow()">+ '+T('iaam_contacts_add')+'</button>')+
+        // v14.1 (decizia 7) - „Atitudine” fata de contacti, din Figura 2; era citita din `attitude`, nescris de nimeni. [CPIAAM 14.12]
+        _iwF('f-attitude',isEN?'Action taken for contacts':'Atitudine fata de contacti',_iwText('f-attitude',d.attitude,' placeholder="'+(isEN?'e.g. screening, cohorting, surveillance':'ex. screening, cohortare, supraveghere')+'"'))+
+      '</div>'+
+      _iwF('f-foc-det',isEN?'Outbreak details':'Detalii despre focar','<textarea id="f-foc-det" rows="2">'+esc(d.outbreak_details||'')+'</textarea>',{wrap:'f-foc-det-wrap',hide:!(d.outbreak==='da'||String(d.outbreak_details||'').trim())});}
     break;
   case 8: // Measures & causality
     {var bioProds=(CFG.biocide_products||[]).map(function(p){return '<option value="'+esc(p.name||p.id)+'">'+esc(p.name||p.id)+'</option>'}).join('');
@@ -893,10 +1189,10 @@ function renderIaamSection(step){
       else{_iaamDraft.biocides_used=[]}
     }
     h='<div class="iaamd-dgrid-grid1fr_1fr-g12">'+
-      (isEN?'<div class="fg"><label>Patient isolation</label><div class="iaamd-mt4"><label class="iaamd-curpointer-dflex-aicenter-g6"><input type="checkbox" id="f-izolare" ':'<div class="fg"><label>Izolare pacient</label><div class="iaamd-mt4"><label class="iaamd-curpointer-dflex-aicenter-g6"><input type="checkbox" id="f-izolare" ')+(d.isolation?'checked':'')+(isEN?' class="iaamd-acceinfo-w16-h16"> YES — patient isolated</label></div></div>':' class="iaamd-acceinfo-w16-h16"> DA — pacient izolat</label></div></div>')+
-      (isEN?'<div class="fg"><label>Precautions implemented</label><select id="f-precautiuni"><option value="">— select —</option><option value="Standard"':'<div class="fg"><label>Precautiuni implementate</label><select id="f-precautiuni"><option value="">— selecteaza —</option><option value="Standard"')+(d.precautions==='Standard'?' selected':'')+'>Standard</option><option value="Contact"'+((d.precautions==='Contact'||d.precautions==='Precautiuni de contact')?' selected':'')+(isEN?'>Contact precautions</option><option value="Aeriene"':'>Precautiuni de contact</option><option value="Aeriene"')+((d.precautions==='Aeriene'||d.precautions==='Precautiuni aeriene')?' selected':'')+(isEN?'>Airborne precautions</option><option value="Picatura"':'>Precautiuni aeriene</option><option value="Picatura"')+((d.precautions==='Picatura'||d.precautions==='Precautiuni de picatura')?' selected':'')+(isEN?'>Droplet precautions</option><option value="Contact+Aeriene"':'>Precautiuni de picatura</option><option value="Contact+Aeriene"')+((d.precautions==='Contact+Aeriene'||d.precautions==='Contact + Aeriene')?' selected':'')+(isEN?'>Contact + Airborne</option><option value="Contact+Picatura"':'>Contact + Aeriene</option><option value="Contact+Picatura"')+((d.precautions==='Contact+Picatura'||d.precautions==='Contact + Picatura')?' selected':'')+(isEN?'>Contact + Droplet</option></select></div>':'>Contact + Picatura</option></select></div>')+
-      (isEN?'<div class="fg"><label>PPE used</label><div class="iaamd-mt4"><label class="iaamd-curpointer-dflex-aicenter-g6"><input type="checkbox" id="f-epp" ':'<div class="fg"><label>Echipamente protectie utilizate</label><div class="iaamd-mt4"><label class="iaamd-curpointer-dflex-aicenter-g6"><input type="checkbox" id="f-epp" ')+(d.ppe_used?'checked':'')+(isEN?' class="iaamd-acceinfo-w16-h16"> YES</label></div></div>':' class="iaamd-acceinfo-w16-h16"> DA</label></div></div>')+
-      (isEN?'<div class="fg"><label>Terminal cleaning performed</label><div class="iaamd-mt4"><label class="iaamd-curpointer-dflex-aicenter-g6"><input type="checkbox" id="f-curatenie" ':'<div class="fg"><label>Curatenie terminala efectuata</label><div class="iaamd-mt4"><label class="iaamd-curpointer-dflex-aicenter-g6"><input type="checkbox" id="f-curatenie" ')+(d.terminal_cleaning?'checked':'')+(isEN?' class="iaamd-acceinfo-w16-h16"> YES</label></div></div>':' class="iaamd-acceinfo-w16-h16"> DA</label></div></div>')+
+      _iwF('f-izolare',isEN?'Patient isolated':'Pacient izolat',_iwSeg('f-izolare',_iwYNOpts(),_iwYN(d.isolation)))+
+      '<div class="fg" data-f="f-precautiuni"><label>'+(isEN?'Precautions implemented':'Precautiuni implementate')+_iwStar()+'</label><select id="f-precautiuni"><option value="">'+(isEN?'— select —':'— selecteaza —')+'</option><option value="Standard"'+(d.precautions==='Standard'?' selected':'')+'>Standard</option><option value="Contact"'+((d.precautions==='Contact'||d.precautions==='Precautiuni de contact')?' selected':'')+(isEN?'>Contact precautions</option><option value="Aeriene"':'>Precautiuni de contact</option><option value="Aeriene"')+((d.precautions==='Aeriene'||d.precautions==='Precautiuni aeriene')?' selected':'')+(isEN?'>Airborne precautions</option><option value="Picatura"':'>Precautiuni aeriene</option><option value="Picatura"')+((d.precautions==='Picatura'||d.precautions==='Precautiuni de picatura')?' selected':'')+(isEN?'>Droplet precautions</option><option value="Contact+Aeriene"':'>Precautiuni de picatura</option><option value="Contact+Aeriene"')+((d.precautions==='Contact+Aeriene'||d.precautions==='Contact + Aeriene')?' selected':'')+(isEN?'>Contact + Airborne</option><option value="Contact+Picatura"':'>Contact + Aeriene</option><option value="Contact+Picatura"')+((d.precautions==='Contact+Picatura'||d.precautions==='Contact + Picatura')?' selected':'')+(isEN?'>Contact + Droplet</option></select></div>':'>Contact + Picatura</option></select></div>')+
+      _iwF('f-epp',isEN?'PPE used':'Echipamente protectie utilizate',_iwSeg('f-epp',_iwYNOpts(),_iwYN(d.ppe_used)))+
+      _iwF('f-curatenie',isEN?'Terminal cleaning performed':'Curatenie terminala efectuata',_iwSeg('f-curatenie',_iwYNOpts(),_iwYN(d.terminal_cleaning)))+
       (isEN?'<div class="fg"><label>Staff retraining</label><select id="f-reinstruire"><option value="">— select —</option><option value="Nu este necesara"'+(d.retraining==='Nu este necesara'?' selected':'')+'>Not required</option><option value="Da - efectuata"'+(d.retraining==='Da - efectuata'?' selected':'')+'>Yes - done</option><option value="Da - programata"'+(d.retraining==='Da - programata'?' selected':'')+'>Yes - scheduled</option></select></div>':'<div class="fg"><label>Reinstruire personal</label><select id="f-reinstruire"><option value="">— selecteaza —</option><option'+(d.retraining==='Nu este necesara'?' selected':'')+'>Nu este necesara</option><option'+(d.retraining==='Da - efectuata'?' selected':'')+'>Da - efectuata</option><option'+(d.retraining==='Da - programata'?' selected':'')+'>Da - programata</option></select></div>')+
     '</div>'+
     // v13.42 - Biocide utilizate: checkbox Conform PO (+ denumire PO) + lista de biocide (poti adauga mai multe)
@@ -911,26 +1207,27 @@ function renderIaamSection(step){
     (isEN?'<div class="fg"><label>Other control measures (optional)</label><textarea id="f-ms" rows="2">':'<div class="fg"><label>Alte masuri de control (optional)</label><textarea id="f-ms" rows="2">')+esc((d.measures||[]).join('\n'))+'</textarea></div>';}
     break;
   case 9: // Discharge & classification
-    h=(isEN?'<div class="fg"><label>Status at discharge</label><select id="f-status-ext" onchange="toggleDecesFields()"><option value="">—</option><option value="Vindecat" '+(d.status_externare==='Vindecat'?'selected':'')+'>Cured</option><option value="Ameliorat" '+(d.status_externare==='Ameliorat'?'selected':'')+'>Improved</option><option value="Transferat" '+(d.status_externare==='Transferat'?'selected':'')+'>Transferred</option><option value="Decedat" '+(d.status_externare==='Decedat'?'selected':'')+'>Deceased</option></select></div>':'<div class="fg"><label>Status la externare</label><select id="f-status-ext" onchange="toggleDecesFields()"><option value="">—</option><option '+(d.status_externare==='Vindecat'?'selected':'')+'>Vindecat</option><option '+(d.status_externare==='Ameliorat'?'selected':'')+'>Ameliorat</option><option '+(d.status_externare==='Transferat'?'selected':'')+'>Transferat</option><option '+(d.status_externare==='Decedat'?'selected':'')+'>Decedat</option></select></div>')+
-      '<div class="fr"><div class="fg" id="f-deces-wrap" style="'+(d.status_externare==='Decedat'?'':'display:none')+(isEN?'"><label>Date of death</label><input type="date" id="f-deces-date" value="':'"><label>Data decesului</label><input type="date" id="f-deces-date" value="')+esc(d.date_deces||'')+'"></div></div>'+
-      '<div id="f-cauza-deces-wrap" style="'+(d.status_externare==='Decedat'?'':'display:none')+(isEN?'"><div class="fg"><label>Cause of death</label><div class="iaamd-dflex-fwwrap-g10-mt4">':'"><div class="fg"><label>Cauza decesului</label><div class="iaamd-dflex-fwwrap-g10-mt4">')+
-      '<label><input type="radio" name="f-cauza-deces" value="IAAM" '+(d.cauza_deces==='IAAM'?'checked':'')+(isEN?' class="iaamd-accealarm"> HAI</label>':' class="iaamd-accealarm"> IAAM</label>')+
-      '<label><input type="radio" name="f-cauza-deces" value="Posibil IAAM" '+(d.cauza_deces==='Posibil IAAM'?'checked':'')+(isEN?' class="iaamd-accewarn"> Possibly caused by HAI</label>':' class="iaamd-accewarn"> Posibil cauzata de IAAM</label>')+
-      '<label><input type="radio" name="f-cauza-deces" value="Fara legatura" '+(!d.cauza_deces||d.cauza_deces==='Fara legatura'?'checked':'')+(isEN?' class="iaamd-acceok"> Unrelated to HAI</label>':' class="iaamd-acceok"> Fara legatura cu IAAM</label>')+
-      '<label><input type="radio" name="f-cauza-deces" value="Necunoscut" '+(d.cauza_deces==='Necunoscut'?'checked':'')+(isEN?' class="iaamd-accetxtL"> Unknown</label></div></div></div>':' class="iaamd-accetxtL"> Necunoscut</label></div></div></div>')+
-      (isEN?'<div class="fg"><label>Origin of infection</label><select id="f-orig"><option value="">—</option>':'<div class="fg"><label>Originea infectiei</label><select id="f-orig"><option value="">—</option>')+optsO(originLabels(isEN),d.origin)+'</select></div>'+
+    h=_iwF('f-status-ext',isEN?'Status at discharge':'Status la externare','<select id="f-status-ext" onchange="toggleDecesFields()"><option value="">—</option>'+
+        [['Vindecat','Cured'],['Ameliorat','Improved'],['Transferat','Transferred'],['Decedat','Deceased']].map(function(x){return '<option value="'+x[0]+'"'+(d.status_externare===x[0]?' selected':'')+'>'+(isEN?x[1]:x[0])+'</option>'}).join('')+'</select>')+
+      '<div class="fr"><div class="fg" id="f-deces-wrap" data-f="f-deces-date" style="'+(d.status_externare==='Decedat'?'':'display:none')+(isEN?'"><label>Date of death</label><input type="date" id="f-deces-date" value="':'"><label>Data decesului</label><input type="date" id="f-deces-date" value="')+esc(d.date_deces||'')+'"></div></div>'+
+      // 1.4 - nicio varianta nu e aleasa din start (pana la 1.3 pornea pe „Fara legatura” si se salva asa la orice deces)
+      '<div id="f-cauza-deces-wrap"'+(d.status_externare==='Decedat'?'':' style="display:none"')+'>'+_iwF('f-cauza-deces',isEN?'Cause of death':'Cauza decesului','<div class="iaamd-dflex-fwwrap-g10-mt4" id="f-cauza-deces" data-was="'+esc(d.cauza_deces||'')+'">'+
+        [['IAAM',isEN?'HAI':'IAAM','iaamd-accealarm'],['Posibil IAAM',isEN?'Possibly caused by HAI':'Posibil cauzata de IAAM','iaamd-accewarn'],['Fara legatura',isEN?'Unrelated to HAI':'Fara legatura cu IAAM','iaamd-acceok'],['Necunoscut',isEN?'Unknown':'Necunoscut','iaamd-accetxtL']].map(function(x){
+          return '<label><input type="radio" name="f-cauza-deces" value="'+x[0]+'" '+(d.cauza_deces===x[0]?'checked':'')+' onclick="_iwSegClick(this)" class="'+x[2]+'"> '+x[1]+'</label>'}).join('')+'</div>')+'</div>'+
+      _iwF('f-orig',isEN?'Origin of infection':'Originea infectiei','<select id="f-orig"><option value="">—</option>'+optsO(originLabels(isEN),d.origin)+'</select>')+
       // v13.48 - clasificarea finala devine dropdown (metodologia cere colonizare/infectie/INFIRMAT).
-      // Pre-completata din "Colonizare / Infectie activa" (pas 3), dar modificabila — evaluarea se poate schimba.
+      // 1.4 - nealeasa = „—”; raspunsul de la pasul 3 e propus alaturi, cu un click (pana la 1.3 se completa si se salva singur).
       // Textul liber introdus in versiunile anterioare NU se pierde: migreaza in "Observatii clasificare".
       (()=>{
         var enums=['colonizare','infectie','infirmat'];
         var isEnum=enums.indexOf(d.classification)>=0;
-        var cur=isEnum?d.classification:(d.active_type==='colonizare'?'colonizare':'infectie');
+        var cur=isEnum?d.classification:'';
         var note=isEnum?(d.classification_note||''):((d.classification||'').trim()||d.classification_note||'');
-        var lbl={colonizare:isEN?'Colonisation':'Colonizare',infectie:isEN?'Confirmed infection (HAI)':'Infectie confirmata (IAAM)',infirmat:isEN?'Ruled out (not HAI)':'Infirmat (nu este IAAM)'};
-        var opts=enums.map(function(e){return '<option value="'+e+'"'+(cur===e?' selected':'')+'>'+lbl[e]+'</option>'}).join('');
-        return (isEN?'<div class="fg"><label>Final classification</label><select id="f-class">':'<div class="fg"><label>Clasificare finala</label><select id="f-class">')+opts+'</select>'+
-          (isEN?'<small class="iaamd-dblock-mt4-ctxtL-fs11">Pre-filled from step 3. Choose <strong>Ruled out</strong> if the investigation excluded HAI.</small></div>':'<small class="iaamd-dblock-mt4-ctxtL-fs11">Pre-completat din pasul 3. Alege <strong>Infirmat</strong> daca ancheta a exclus IAAM.</small></div>')+
+        var lbl={};enums.forEach(function(e){lbl[e]=iaamClsLabel(e,isEN)});
+        var opts='<option value="">—</option>'+enums.map(function(e){return '<option value="'+e+'"'+(cur===e?' selected':'')+'>'+lbl[e]+'</option>'}).join('');
+        var chip=!cur&&lbl[d.active_type]?'<div class="iw-chips"><span>'+(isEN?'As in step 3:':'Ca la pasul 3:')+'</span><button type="button" class="iw-chip" onclick="_iwPick(\'f-class\','+_jsArg(d.active_type)+')">'+lbl[d.active_type]+'</button></div>':'';
+        return _iwF('f-class',isEN?'Final classification':'Clasificare finala','<select id="f-class">'+opts+'</select>'+chip,
+          {hint:isEN?'Choose <strong>Ruled out</strong> if the investigation excluded HAI.':'Alege <strong>Infirmat</strong> daca ancheta a exclus IAAM.'})+
           (isEN?'<div class="fg"><label>Classification notes</label><textarea id="f-class-note" rows="2" placeholder="Reasoning for the classification (especially for ruled-out cases)">':'<div class="fg"><label>Observatii clasificare</label><textarea id="f-class-note" rows="2" placeholder="Motivarea clasificarii (mai ales pentru cazurile infirmate)">')+esc(note)+'</textarea>'+
           (!isEnum&&note?(isEN?'<small class="iaamd-dblock-mt4-cwarnink-fs11">Text taken automatically from the old "Final classification" field — check it and choose the correct value from the list above.</small>':'<small class="iaamd-dblock-mt4-cwarnink-fs11">Text preluat automat din vechiul camp „Clasificare finala" — verifica si alege valoarea corecta din lista de sus.</small>'):'')+'</div>';
       })()+
@@ -943,7 +1240,7 @@ function renderIaamSection(step){
         (isEN?'<div class="fr"><div class="fg"><label>Validated by</label><select id="f-valid-by"><option value="">— not validated —</option>':'<div class="fr"><div class="fg"><label>Validat de</label><select id="f-valid-by"><option value="">— nevalidat —</option>')+
           (CFG.personnel||[]).map(function(p){return '<option value="'+esc(p.name)+'"'+(d.validated_by===p.name?' selected':'')+'>'+esc(p.name)+(p.title?' ('+esc(p.title)+')':'')+'</option>'}).join('')+
         '</select></div>'+
-        (isEN?'<div class="fg"><label>Validation date</label><input type="date" id="f-valid-date" value="':'<div class="fg"><label>Data validarii</label><input type="date" id="f-valid-date" value="')+esc(d.validated_date||'')+'"></div></div>'+
+        (isEN?'<div class="fg" data-f="f-valid-date"><label>Validation date</label><input type="date" id="f-valid-date" value="':'<div class="fg" data-f="f-valid-date"><label>Data validarii</label><input type="date" id="f-valid-date" value="')+esc(d.validated_date||'')+'"></div></div>'+
       '</div>';
     break;
   }
@@ -954,12 +1251,20 @@ function renderIaamSection(step){
     // 1.0+ J4b (W4) - bara de jos: „Inapoi: <pasul>”, „Salveaza si inchide”, „Urmatorul: <pasul>”. „Urmatorul” e singurul buton plin; la ultimul
     // pas „Salveaza si inchide” e cel plin. Fara logica noua: saveIAAM strange toate pasii, salveaza si inchide de la orice pas, ca pana acum.
     const _sn=function(k){var x=IAAM_SECTIONS[k];return x?esc(isEN?x.nameEN:x.name):''};
-    let f='<div class="iw-f-l">';
-    if(step>0)f+='<button class="btn bo" onclick="iaamNavTo('+(_iaamStep-1)+')">&larr; '+(isEN?'Previous':'Inapoi')+': '+_sn(_iaamStep-1)+'</button>';
+    // pe telefon numele pasului iese din buton (.iw-stn), ca bara sa nu ocupe trei randuri; pasii vecini se vad in banda de sus
+    const _st=function(k){return'<span class="iw-stn">: '+_sn(k)+'</span>'};
+    // 1.4: „Nu se poate salva inca: …” sta deasupra butoanelor (_iwPaint). La pasul 4 al unui caz nou declararea se poate incheia: „Salveaza si
+    // inchide” e butonul plin, iar ancheta se poate completa mai tarziu.
+    const _decl=step===3&&!_iaamEditId;
+    let f='<div class="iw-fst" id="iw-fst" role="status" hidden></div><div class="iw-f-l">';
+    if(step>0)f+='<button class="btn bo" title="'+_sn(_iaamStep-1)+'" onclick="iaamNavTo('+(_iaamStep-1)+')">&larr; '+(isEN?'Previous':'Inapoi')+_st(_iaamStep-1)+'</button>';
     f+='</div><div class="iw-f-r">';
-    if(_iaamEditId)f+='<button class="btn bo" onclick="genFisaIAAM('+_jsArg(_iaamEditId)+(isEN?')">'+ico('clipboard-list')+'Form</button><button class="btn bo" onclick="genAnchetaWord(':')">'+ico('clipboard-list')+'Fisa</button><button class="btn bo" onclick="genAnchetaWord(')+_jsArg(_iaamEditId)+(isEN?')">'+ico('file-text')+'Investigation</button>':')">'+ico('file-text')+'Ancheta</button>');
-    f+='<button class="btn '+(step<9?'bo':'bp')+'" onclick="saveIAAM()">'+ico('save')+(isEN?'Save and close':'Salveaza si inchide')+'</button>';
-    if(step<9)f+='<button class="btn bp" onclick="iaamNavTo('+(_iaamStep+1)+')">'+(isEN?'Next':'Urmatorul')+': '+_sn(_iaamStep+1)+' &rarr;</button>';
+    // 1.4: numele intreg sta in title / aria-label; pe buton ramane scurt, cu iconita de descarcare: cu numele intreg bara de 700 px trecea pe inca un rand
+    if(_iaamEditId)f+=[['genFisaIAAM',isEN?'Form':'Fisa',isEN?'Download case form (Word)':'Descarca fisa (Word)'],['genAnchetaWord',isEN?'Investigation':'Ancheta',isEN?'Download investigation (Word)':'Descarca ancheta (Word)']].map(function(b){
+      return '<button class="btn bo" title="'+b[2]+'" aria-label="'+b[2]+'" onclick="'+b[0]+'('+_jsArg(_iaamEditId)+')">'+ico('download')+b[1]+'</button>'}).join('');
+    const _sv='<button class="btn '+(step<9&&!_decl?'bo':'bp')+'" onclick="saveIAAM()">'+ico('save')+(isEN?'Save and close':'Salveaza si inchide')+'</button>';
+    const _nx=step<9?'<button class="btn '+(_decl?'bo':'bp')+'" onclick="iaamNavTo('+(_iaamStep+1)+')"><span>'+(_decl?(isEN?'Continue with the investigation':'Continua cu ancheta'):(isEN?'Next':'Urmatorul')+_st(_iaamStep+1))+' &rarr;</span></button>':'';
+    f+=_decl?_nx+_sv:_sv+_nx;
     f+='</div>';
     footer.innerHTML=f;
   }
@@ -970,7 +1275,17 @@ function renderIaamSection(step){
     if(step===2){addDatePreview('f-dsimpt');addDatePreview('f-dconf')}
     if(step===9)addDatePreview('f-deces-date');
     attachDirtyTracking();
+    // 1.4 - primul camp gata de scris intr-un caz nou (nu pe telefon, unde ar deschide tastatura peste formular)
+    if(content&&!_iaamEditId&&step<3&&window.innerWidth>768&&!content.contains(document.activeElement)){
+      const first=content.querySelector('input:not([type=checkbox]):not([type=radio]),select');if(first)first.focus({preventScroll:true})}
   },50);
+  if(step===1)_iwWardChips();
+  if(content&&!content._iwOn){content._iwOn=true;['input','change','click'].forEach(function(ev){content.addEventListener(ev,_iwSyncSoon)});
+    content.addEventListener('input',function(e){_iwTyping=e.target.type==='date'?e.target.id:''},true);
+    content.addEventListener('focusout',function(e){_iwDateOut(e);_iwSyncSoon()});
+    const box=content.closest('.iw')||content;box.addEventListener('pointerdown',function(){_iwPtr=true});
+    if(!window._iwPtrOn){window._iwPtrOn=true;['pointerup','pointercancel','dragend','blur'].forEach(function(ev){window.addEventListener(ev,_iwPtrUp,ev!=='blur')})}}
+  _iwPaint();
 }
 
 function collectIaamSection(step){
@@ -988,8 +1303,8 @@ function collectIaamSection(step){
     d.date_of_birth=v('f-dob');
     d.age=(v('f-age')===''?null:+v('f-age'));
     d.age_months=(_el('f-age-mo')&&v('f-age-mo')!==''&&String(d.age)==='0')?+v('f-age-mo'):null;
-    d.sex=v('f-sex');
-    d.mediu=v('f-mediu')||'Urban';
+    d.sex=_iwSegVal('f-sex');
+    d.mediu=_iwSegVal('f-mediu');           // 1.4 fara raspuns ramane gol (era „Urban”)
     d.month=+v('f-mo');
     d.year=+v('f-yr')||+d.year||A.year;   // v13.95 (G-66) anul raportarii din formular
     delete d.domiciliu;                    // v13.95 (G-64) adresa nu se mai stocheaza; doar urban/rural
@@ -1003,6 +1318,7 @@ function collectIaamSection(step){
     d.diag_admission_code=(_el('f-dgi-cod')?v('f-dgi-cod').trim():(d.diag_admission_code||''));
     d.diag_discharge_code=(_el('f-dge-cod')?v('f-dge-cod').trim():(d.diag_discharge_code||''));
     if(Array.isArray(d.diag_secondary))d.diag_secondary=d.diag_secondary.filter(x=>x&&((x.diag||'').trim()||(x.code||'').trim()));
+    if(d.no_risk_factors)_rfSyncPrevAdmissions();   // o internare anterioara scrisa dupa „fara factori de risc” e un factor
     break;
   case 2:
     if(!_el('f-iaam-cat'))break;
@@ -1011,7 +1327,7 @@ function collectIaamSection(step){
     // v13.47 - simptomatologie
     d.date_symptom_onset=v('f-dsimpt');d.symptoms=(_el('f-simpt-desc')?v('f-simpt-desc').trim():(d.symptoms||''));
     d.bulletin_nr=(d.bulletins||[]).map(b=>b.nr).filter(Boolean).join(', ');
-    d.detection=v('f-dep');d.active_type=v('f-act');
+    d.detection=_iwSegVal('f-dep');d.active_type=_iwSegVal('f-act');
     d.date_negativare=v('f-dneg');
     break;
   case 3:
@@ -1022,6 +1338,7 @@ function collectIaamSection(step){
     break;
   case 4:
     // risk_factors collected via toggle/add/remove handlers — already in _iaamDraft
+    if(_el('f-no-rf'))d.no_risk_factors=_el('f-no-rf').checked&&!_arrLen(d.risk_factors)&&!_iwHasDev(d);
     break;
   case 5:
     if(_el('f-no-atb'))d.no_antibiotic=!!_el('f-no-atb').checked;
@@ -1031,23 +1348,27 @@ function collectIaamSection(step){
   case 6:
     if(!_el('f-hist'))break;
     d.clinical_history=v('f-hist').trim();
+    d.no_history=!!(_el('f-no-hist')&&_el('f-no-hist').checked)&&!_iwHasHist(d);
     // comorbidities collected via toggle/add/remove handlers — already in _iaamDraft
     // v13.41 - proceduri din lista (filtrate de randuri goale) + string backward-compat pentru rapoarte
     d.procedures_list=Array.isArray(_iaamDraft.procedures_list)?_iaamDraft.procedures_list.filter(p=>p&&((p.proc||'').trim()||(p.date||''))):[];
     d.procedures=d.procedures_list.map(p=>(p.proc||'').trim()+(p.date?' ('+fmtDate(p.date)+')':'')).filter(Boolean).join('; ');
     if(_el('f-dev-date'))d.date_device=v('f-dev-date');   // v14.1
+    if(_iwHasDev(d))d.no_risk_factors=false;   // un dispozitiv invaziv e si factor de risc
     break;
   case 7:
     if(!_el('f-foc'))break;
-    d.no_contacts=_el('f-no-contacts')?_el('f-no-contacts').checked:false;
+    {const c=_iwSegVal('f-ctc');d.no_contacts=c==='nu';d.has_contacts=c==='da'}   // 1.4: amandoua false = fara raspuns
     if(!d.no_contacts)collectContactRows();
-    d.outbreak=v('f-foc');d.outbreak_details=v('f-foc-det').trim();
+    d.outbreak=_iwSegVal('f-foc');d.outbreak_details=v('f-foc-det').trim();
     if(_el('f-attitude'))d.attitude=v('f-attitude').trim();   // v14.1
     break;
   case 8:
     if(!_el('f-izolare'))break;
-    d.isolation=_el('f-izolare').checked;d.precautions=v('f-precautiuni');d.ppe_used=_el('f-epp').checked;
-    d.terminal_cleaning=_el('f-curatenie').checked;d.retraining=v('f-reinstruire');
+    // 1.4 - Da = true, Nu = false (ca bifa de pana la 1.3), fara raspuns = campul lipseste, deci nu iese „Nu” in documente
+    [['isolation','f-izolare'],['ppe_used','f-epp'],['terminal_cleaning','f-curatenie']].forEach(function(x){
+      const a=_iwSegVal(x[1]);if(a)d[x[0]]=a==='da';else delete d[x[0]]});
+    d.precautions=v('f-precautiuni');d.retraining=v('f-reinstruire');
     // v13.42 - biocide: conform PO (+denumire) + lista biocide; string backward-compat
     d.biocide_conform_po=_el('f-bio-po')?_el('f-bio-po').checked:false;
     d.biocide_po_name=(_el('f-bio-po-name')?v('f-bio-po-name').trim():'');
@@ -1074,9 +1395,18 @@ function collectIaamSection(step){
 
 function iaamNavTo(step){
   collectIaamSection(_iaamStep);
+  _iwSeen[_iaamStep]=true;   // 1.4: de acum lista pasilor spune ce ii lipseste, iar la intoarcere mesajul e langa camp
   _iaamStep=step;
   renderIaamSection(step);
   renderIaamNav();
+  _iwNavShow();
+}
+// 1.4 - pasul curent ramane vizibil in lista pasilor (derulata pe un ecran mic; pe telefon lista e pe orizontala)
+function _iwNavShow(){
+  const n=document.getElementById('iw-nav'),a=n&&n.querySelector('.active');if(!a)return;
+  const N=n.getBoundingClientRect(),B=a.getBoundingClientRect();
+  if(B.bottom>N.bottom-46)n.scrollTop+=B.bottom-N.bottom+46;else if(B.top<N.top)n.scrollTop+=B.top-N.top-10;
+  if(B.right>N.right)n.scrollLeft+=B.right-N.right+10;else if(B.left<N.left)n.scrollLeft+=B.left-N.left-10;
 }
 
 // ═══ Risk factor section ═══
@@ -1088,6 +1418,7 @@ function _rfSyncPrevAdmissions(){
   const has=Array.isArray(pa)&&pa.some(function(a){return a&&((a.hospital||'').trim()||(a.section||'').trim()||(a.interval||'').trim())});
   const inList=_iaamDraft.risk_factors.some(rfIsPrevAdm);   // 0.40 M4: si valoarea englezeasca de dinainte de 0.40
   if(has&&!inList&&!_iaamDraft._rfPrevAdmOff)_iaamDraft.risk_factors.push(RF_PREV_ADMISSION);
+  if(_iaamDraft.risk_factors.length||_iwHasDev(_iaamDraft))_iaamDraft.no_risk_factors=false;   // un factor ales (sau pus din internarile anterioare) ori un dispozitiv invaziv scoate „nu are”
 }
 // v13.48 - detalii per factor de risc, structura PARALELA cheiata pe numele factorului.
 // risk_factors rămâne listă de nume (rapoartele si analizele nu se ating) → zero migrare.
@@ -1159,7 +1490,10 @@ function renderRiskSection(){
   const selected=_iaamDraft.risk_factors||[];
   const pinned=rfConfig.filter(f=>f.pinned);
   const unpinned=rfConfig.filter(f=>!f.pinned);
-  let h='<div class="rf-checks">';
+  const isEN=CFG.lang==='en';
+  let h='<div class="fg" data-f="f-no-rf"><label>'+(isEN?'The patient’s risk factors':'Factorii de risc ai pacientului')+_iwStar()+'</label>'+
+    _iwNone('f-no-rf',isEN?'No risk factors identified':'Fara factori de risc identificati',_iaamDraft.no_risk_factors,selected.length>0||_iwHasDev(_iaamDraft),selected.length?(isEN?'Risk factors are already chosen below.':'Sunt deja alesi factori de risc, mai jos.'):(isEN?'An invasive device is recorded at step 7.':'La pasul 7 e trecut un dispozitiv invaziv.'))+
+    (!selected.length&&_iwHasDev(_iaamDraft)?'<small class="iaamd-ctxtL-fs11-dblock-mt2">'+(isEN?'An invasive device is recorded at step 7: choose it here as a risk factor too.':'La pasul 7 e trecut un dispozitiv invaziv: alege-l si aici, ca factor de risc.')+'</small>':'')+'</div><div class="rf-checks">';
   pinned.forEach(f=>{
     const chk=selected.includes(f.name)?'checked':'';
     h+='<label><input type="checkbox" '+chk+' onchange="toggleRiskFactor('+_jsArg(f.name)+',this.checked)"> '+esc(rfLabel(f.name,CFG.lang==='en'))+'</label>';
@@ -1257,34 +1591,36 @@ function renderComorbSection(){
   }
   return h;
 }
+function _comorbRedraw(){
+  const wrap=document.getElementById('f-comorb');
+  if(wrap)wrap.innerHTML='<label>'+T('iaam_comorbidities')+'</label>'+renderComorbSection();
+  _iwHistSync();
+}
 function toggleComorb(name,checked){
   if(!_iaamDraft.comorbidities)_iaamDraft.comorbidities=[];
   if(typeof _iaamDraft.comorbidities==='string')_iaamDraft.comorbidities=_iaamDraft.comorbidities?_iaamDraft.comorbidities.split(/[,\n]+/).map(s=>s.trim()).filter(Boolean):[];
   if(checked&&!_iaamDraft.comorbidities.includes(name))_iaamDraft.comorbidities.push(name);
   if(!checked)_iaamDraft.comorbidities=_iaamDraft.comorbidities.filter(n=>n!==name);
-  markFormDirty();
+  markFormDirty();_iwHistSync();
 }
 function addComorbFromDropdown(){
   const sel=document.getElementById('f-comorb-dd');if(!sel||!sel.value)return;
   if(!_iaamDraft.comorbidities)_iaamDraft.comorbidities=[];
   if(!_iaamDraft.comorbidities.includes(sel.value)){_iaamDraft.comorbidities.push(sel.value);markFormDirty()}
-  const wrap=document.querySelector('#iw-content .fg:nth-child(2)');
-  if(wrap)wrap.innerHTML='<label>'+T('iaam_comorbidities')+'</label>'+renderComorbSection();
+  _comorbRedraw();
 }
 function addComorbCustom(){
   const inp=document.getElementById('f-comorb-custom');if(!inp||!inp.value.trim())return;
   if(!_iaamDraft.comorbidities)_iaamDraft.comorbidities=[];
   const val=inp.value.trim();
   if(!_iaamDraft.comorbidities.includes(val)){_iaamDraft.comorbidities.push(val);markFormDirty()}
-  const wrap=document.querySelector('#iw-content .fg:nth-child(2)');
-  if(wrap)wrap.innerHTML='<label>'+T('iaam_comorbidities')+'</label>'+renderComorbSection();
+  _comorbRedraw();
 }
 function removeComorbChip(name){
   if(!_iaamDraft.comorbidities)return;
   _iaamDraft.comorbidities=_iaamDraft.comorbidities.filter(n=>n!==name);
   markFormDirty();
-  const wrap=document.querySelector('#iw-content .fg:nth-child(2)');
-  if(wrap)wrap.innerHTML='<label>'+T('iaam_comorbidities')+'</label>'+renderComorbSection();
+  _comorbRedraw();
 }
 
 // ═══ Invasive devices section (same pattern as risk factors) ═══
@@ -1344,7 +1680,7 @@ function removeDeviceChip(name){
   markFormDirty();_rerenderDevices();
 }
 function _rerenderDevices(){
-  const wrap=document.querySelector('#iw-content .fg:last-child');
+  const wrap=document.getElementById('f-devices')   /* dupa id: ultimul .fg e data dispozitivului, care se pierdea */;
   if(wrap)wrap.innerHTML='<label>'+T('iaam_invasive_devices')+'</label>'+renderDevicesSection();
 }
 
@@ -1436,12 +1772,6 @@ function toggleNoAtb(checked){
   const block=document.getElementById('f-atb-block');
   if(block){block.style.opacity=checked?'0.4':'';block.style.pointerEvents=checked?'none':''}
 }
-function toggleNoContacts(checked){
-  _iaamDraft.no_contacts=checked;markFormDirty();
-  const block=document.getElementById('f-contacts-block');
-  if(block){block.style.opacity=checked?'0.4':'';block.style.pointerEvents=checked?'none':''}
-}
-
 // ═══ Previous admissions rows ═══
 function renderPrevAdmRows(){
   const arr=_iaamDraft.prev_admissions;
@@ -1600,9 +1930,11 @@ async function editIAAM(id,step){   // 0.43 (L): step = pasul la deschidere (cro
     _iaamEditId=r.id;_editRemember('iaam',r);   // v13.98 garda de conflict la salvare
   } else {
     // Smart defaults — section blank for new cases (user must pick explicitly)
-    _iaamDraft={year:A.year,month:new Date().getMonth()+1,section:'',mediu:'Urban',
-      detection:'activa',active_type:'infectie',risk_factors:[],measures:[],
-      germeni:[],antibiotics:[],contacts:'Fara contacti de salon',outbreak:'nu',
+    // 1.4 - doar luna, anul si numarul din registru vin completate. Mediul, depistarea, infectie sau colonizare, contactii si focarul sunt
+    // raspunsuri ale omului: pana la 1.3 porneau pe Urban / activa / infectie / fara contacti / NU si ajungeau asa in fisa de caz.
+    _iaamDraft={year:A.year,month:new Date().getMonth()+1,section:'',mediu:'',
+      detection:'',active_type:'',risk_factors:[],measures:[],
+      germeni:[],antibiotics:[],contacts:[],outbreak:'',
       prev_admissions:[],bulletins:[],bulletins_neg:[],comorbidities:[],diag_secondary:[],procedures_list:[],biocides_used:[]};
     _iaamEditId=null;
     _iaamDraft.reg_number=await calcRegNumber(A.year);
@@ -1612,6 +1944,9 @@ async function editIAAM(id,step){   // 0.43 (L): step = pasul la deschidere (cro
   // Backward compat: old organism field → convert to germeni
   if(_iaamGermeni.length===0&&_iaamDraft.organism){_iaamGermeni=[{code:'',name:_iaamDraft.organism,mdr:_iaamDraft.mdr?'MRSA':'Nu'}]}
   _iaamStep=0;
+  await _iwOpen(!!_iaamEditId);
+  // 1.4 - o fisa incompleta se deschide la primul pas in care lipseste ceva obligatoriu (daca nu s-a cerut un pas anume)
+  if(_iaamEditId&&step==null){const f=IAAM_SECTIONS.findIndex(function(x,i){return iaamMissing(_iaamDraft,i).length>0});if(f>0)_iaamStep=f}
   // Open modal with wizard layout
   openM(id?(CFG.lang==='en'?'Edit HAI case':'Editare Caz IAAM'):(CFG.lang==='en'?'New HAI case':'Caz IAAM Nou'),
     '<div class="iw">'+
@@ -1628,8 +1963,15 @@ async function editIAAM(id,step){   // 0.43 (L): step = pasul la deschidere (cro
   if(step>0)_iaamStep=step;
   renderIaamNav();
   renderIaamSection(_iaamStep);
+  _iwNavShow();
 }
 
+// 1.4 - starea dialogului la deschidere: o fisa existenta are toti pasii vizitati (lipsurile se vad de la inceput), un caz nou niciunul
+async function _iwOpen(existing){
+  _iwSeen={};_iwSaveTried=false;
+  if(existing)IAAM_SECTIONS.forEach(function(x,i){_iwSeen[i]=true});
+  _iwCases=(await ga('iaam')).filter(function(r){return r.year===A.year||r.year===A.year-1});
+}
 async function duplicateIAAM(id){
   const all=await ga('iaam');const r=all.find(x=>x.id===id);if(!r)return;
   _iaamDraft=JSON.parse(JSON.stringify(r));
@@ -1646,12 +1988,17 @@ async function duplicateIAAM(id){
   _iaamDraft.invasive_devices='';_iaamDraft.domiciliu='';
   // v13.96 (G-55) - tooltip-ul promite „sterge datele pacient"; ramaneau contactii (initiale + FO ale ALTOR
   // pacienti), datele de internare/externare/raportare/debut, simptomele, validarea CPIAAM etc.
-  ['contacts','no_contacts','date_admission','date_discharge','days','date_reported','date_symptom_onset','symptoms','localization','status_externare','validated_by','validated_date','classification_note','risk_factor_details','date_negativare','bulletins_neg','age_months','outbreak_details'].forEach(function(k){delete _iaamDraft[k]});
-  _iaamDraft.contacts='Fara contacti de salon';_iaamDraft.bulletins_neg=[];
+  ['contacts','no_contacts','date_admission','date_discharge','days','date_reported','date_symptom_onset','symptoms','localization','status_externare','validated_by','validated_date','classification_note','risk_factor_details','date_negativare','bulletins_neg','age_months','outbreak_details','attitude','date_device'].forEach(function(k){delete _iaamDraft[k]});
+  _iaamDraft.contacts=[];_iaamDraft.bulletins_neg=[];
+  // 1.4 - raspunsurile despre pacient nu se copiaza: mediul, infectie sau colonizare, contactii si focarul se aleg pentru cazul nou
+  // la fel „fara tratament” si raspunsurile „nu are” (factorii alesi raman, ca pana acum: cazuri din acelasi context)
+  ['_rfPrevAdmOff','no_risk_factors','no_history','no_antibiotic'].forEach(function(k){delete _iaamDraft[k]});
+  delete _iaamDraft.has_contacts;_iaamDraft.mediu='';_iaamDraft.active_type='';_iaamDraft.outbreak='';
   _iaamDraft.classification='';_iaamDraft.conclusions='';_iaamDraft.date_deces='';_iaamDraft.cauza_deces='';
   _iaamDraft.date_confirmed='';_iaamDraft.bulletin_nr='';_iaamDraft.bulletins=[];
   _iaamEditId=null;
   _iaamGermeni=[];_iaamAtb=[];_iaamStep=0;
+  await _iwOpen(false);
   openM((CFG.lang==='en'?'New HAI case (duplicate)':'Caz IAAM Nou (duplicat)'),
     '<div class="iw">'+
       '<div class="iw-nav" id="iw-nav"></div>'+
@@ -1664,7 +2011,7 @@ async function duplicateIAAM(id){
   const md=document.querySelector('.md');if(md)md.classList.add('iw-modal');
   renderIaamNav();renderIaamSection(0);
 }
-function autoCalcDays(){const d1=document.getElementById('f-dint').value,d2=document.getElementById('f-dext').value;const days=calcDays(d1,d2);if(days!==''&&days!==null){document.getElementById('f-nzi').value=days;document.getElementById('f-days-info').textContent=(CFG.lang==='en'?'Calculated automatically: '+days+' days (editable)':'Calculat automat: '+days+' zile (editabil)')}else{document.getElementById('f-days-info').textContent=''}
+function autoCalcDays(){const d1=document.getElementById('f-dint').value,d2=document.getElementById('f-dext').value;const days=calcDays(d1,d2);if(days!==''&&days!==null){document.getElementById('f-nzi').value=days;document.getElementById('f-days-info').textContent=(CFG.lang==='en'?'Calculated automatically: '+days+' days (editable)':'Calculat automat: '+days+' zile (editabil)')}else{document.getElementById('f-days-info').textContent='';if(d1&&d2)document.getElementById('f-nzi').value=''}
   // Auto-sync luna raportarii cu luna internarii
   if(d1){var admDate=new Date(d1+'T00:00:00');var moSel=document.getElementById('f-mo');var _fy=+(document.getElementById('f-yr')||{}).value||+_iaamDraft.year||A.year;if(moSel&&admDate.getFullYear()===_fy){moSel.value=''+(admDate.getMonth()+1);_iaamDraft.month=admDate.getMonth()+1}}}
 function toggleDecesFields(){const s=document.getElementById('f-status-ext').value;document.getElementById('f-deces-wrap').style.display=s==='Decedat'?'':'none';document.getElementById('f-cauza-deces-wrap').style.display=s==='Decedat'?'':'none'}
@@ -1674,10 +2021,12 @@ function checkIaamMatch(editId){
   _iaamMatchTimer=setTimeout(()=>_doIaamMatch(editId),500);
 }
 async function _doIaamMatch(editId){
+  // cat mouse-ul e apasat, banda (care coboara formularul) asteapta: altfel clicul inceput s-ar pierde
+  if(_iwPtr){_iaamMatchTimer=setTimeout(()=>_doIaamMatch(editId),120);return}
   const banner=document.getElementById('f-iaam-match-banner');if(!banner)return;
   const initials=(document.getElementById('f-pinit')?.value||'').trim().toLowerCase();
   const dob=document.getElementById('f-dob')?.value||'';
-  const sex=document.getElementById('f-sex')?.value||'';
+  const sex=_iwSegVal('f-sex')||'';
   if(!initials||!dob||!sex){banner.innerHTML='';return}
   const all=await ga('iaam');
   const matches=all.filter(r=>{
@@ -1711,7 +2060,16 @@ async function saveIAAM(){
   _iaamDraft.antibiotics=JSON.parse(JSON.stringify(_iaamAtb));
   _iaamDraft.prev_antibiotics=_iaamAtb.map(a=>a.name).join(', ');
   // Validate minimum
-  if(!_iaamDraft.section){alert(_M('Completeaza sectia (sectiunea 2 — Spitalizare).'));return}
+  // 1.4 - in locul mesajului din fereastra: formularul trece la pasul cu problema, iar motivul sta langa camp si in bara de jos
+  _iwTyping='';const _bad=iaamDateErrors(_iaamDraft)[0];
+  if(_bad||!_iaamDraft.section){
+    const to=_bad?_bad.step:1;_iwSaveTried=true;if(!_bad)_iwSeen[1]=true;
+    // si pe acelasi pas: strangerea de mai sus a scos randurile goale din liste, iar pe ecran randurile ar ramane numerotate dupa lista veche
+    _iaamStep=to;renderIaamSection(to);
+    renderIaamNav();_iwPaint();
+    const x=document.getElementById(_bad?_bad.id:'f-sec');if(x)x.focus();
+    return;
+  }
   // Calc completion
   const comp=calcIaamCompletion(_iaamDraft);
   // v13.95 (G-66) - anul vine din formular („Anul raportarii"), nu din bara de sus.
@@ -1721,7 +2079,7 @@ async function saveIAAM(){
   // Save last section for smart defaults
   if(rec.section)localStorage.setItem(LSP+'iaam_last_section',rec.section);   // 0.27 (4): sub prefixul editiei, ca resetul sa o stearga
   // v13.98 - daca altcineva a modificat fisa cat timp dialogul era deschis, intreaba inainte sa suprascrii.
-  if(_iaamEditId&&!(await _editCheckConflict('iaam',_iaamEditId)))return;
+  if(_iaamEditId&&!(await _editCheckConflict('iaam',_iaamEditId)))return
   await pt('iaam',rec);
   logActivity((CFG.lang==='en'?(_iaamEditId?'Edited':'Added')+' HAI case — ':(_iaamEditId?'Editat':'Adaugat')+' caz IAAM — ')+rSec(rec.section)+' ('+comp.total+'%)');toastSaved();
   if(rec.year!==A.year)alert(_Mf('Cazul a fost salvat pe anul {y}. Comuta anul din bara de sus pe {y} ca sa-l vezi in lista.',{y:rec.year}));
@@ -1991,7 +2349,7 @@ function _renderTimeline(allData,isEN){
     // Toggle: Reporting section vs Attribution section
     h+='<div class="tl-grp">';
     h+='<span class="tl-grp-l">'+(isEN?'Group by:':'Grupeaza dupa:')+'</span>';
-    h+=tabBar([{id:'section',label:(isEN?'Reporting':'Raportoare'),onclick:"window._tlSecField='section';render()"},{id:'attribution',label:(isEN?'Attribution':'Dobandire'),onclick:"window._tlSecField='attribution';render()"}],_tlSecField==='section'?'section':'attribution','pill','tb-inline');
+    h+=tabBar([{id:'section',label:(isEN?'Reporting ward':'Sectia care raporteaza'),onclick:"window._tlSecField='section';render()"},{id:'attribution',label:(isEN?'Ward of acquisition':'Sectia unde s-a dobandit'),onclick:"window._tlSecField='attribution';render()"}],_tlSecField==='section'?'section':'attribution','pill','tb-inline');
     h+='</div>';
     h+='</div>';
     h+=_tlBuildLegend(DK);
@@ -2151,7 +2509,7 @@ function _renderTimeline(allData,isEN){
   // Toggle: Reporting section vs Attribution section
   h+='<div class="tl-grp">';
   h+='<span class="tl-grp-l">'+(isEN?'Group by:':'Grupeaza dupa:')+'</span>';
-  h+=tabBar([{id:'section',label:(isEN?'Reporting':'Raportoare'),onclick:"window._tlSecField='section';render()"},{id:'attribution',label:(isEN?'Attribution':'Dobandire'),onclick:"window._tlSecField='attribution';render()"}],_tlSecField==='section'?'section':'attribution','pill','tb-inline');
+  h+=tabBar([{id:'section',label:(isEN?'Reporting ward':'Sectia care raporteaza'),onclick:"window._tlSecField='section';render()"},{id:'attribution',label:(isEN?'Ward of acquisition':'Sectia unde s-a dobandit'),onclick:"window._tlSecField='attribution';render()"}],_tlSecField==='section'?'section':'attribution','pill','tb-inline');
   h+='</div>';
   h+='</div>';
 

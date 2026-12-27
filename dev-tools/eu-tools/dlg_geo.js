@@ -39,7 +39,7 @@ const ALLP = FULL.concat(UNLOCKED);
 // proprietatile CSS scrise in stilurile inline si unde le citeste unealta (testul din suita cere ca fiecare proprietate folosita in src/js sa fie aici)
 const COVERS = { 'font-size': 'fs', 'font-weight': 'fw', color: 'c', background: 'bg', 'background-color': 'bg', border: 'borderTop', 'border-color': 'borderTop',
   'border-width': 'borderTop', 'border-style': 'borderTop', flex: 'flexGrow', inset: 'top', 'text-decoration': 'textDecorationLine', transition: 'transitionProperty',
-  animation: 'animationName', font: 'fontFamily', 'list-style': 'listStyle', outline: 'outline', 'grid-template-columns': 'gridTemplateColumns' };
+  animation: 'animationName', 'animation-delay': 'animationName', font: 'fontFamily', 'list-style': 'listStyle', outline: 'outline', 'grid-template-columns': 'gridTemplateColumns' };
 const covered = prop => { if (COVERS[prop]) return COVERS[prop]; const c = prop.replace(/-([a-z])/g, (m, x) => x.toUpperCase()); if (ALLP.includes(c)) return c;
   const m = prop.match(/^(margin|padding)-/); if (m) return m[1]; const b = prop.match(/^border-(top|right|bottom|left)(-|$)/); if (b) return 'border' + b[1][0].toUpperCase() + b[1].slice(1);
   if (/^border-.*radius$/.test(prop)) return 'borderRadius'; return null; };
